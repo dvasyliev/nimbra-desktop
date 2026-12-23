@@ -302,6 +302,12 @@ settings-newest-first = Senaste meddelandet först
 settings-newest-first-detail = Konversationer öppnas med det senaste meddelandet överst.
 settings-conversations = Gruppera meddelanden i konversationer
 settings-conversations-detail = Svar hamnar tillsammans på en rad. Avstängt visar listan varje mejl för sig.
+settings-grouped = Grupperade avsändare
+settings-grouped-what = Deras konversationer delar en rad i inkorgen.
+settings-grouped-how = Högerklicka på en avsändares konversation och välj Gruppera mejl från för att gruppera den.
+settings-grouped-none = Ingen är grupperad
+settings-grouped-remove = Ta bort
+settings-grouped-count-none = Inga
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

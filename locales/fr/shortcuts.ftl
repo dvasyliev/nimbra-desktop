@@ -42,6 +42,7 @@ shortcuts-action-find-from = Trouver les courriels de l’expéditeur
 shortcuts-action-find-with = Trouver tous les courriels avec l’expéditeur
 shortcuts-action-find-subject = Trouver les courriels avec le même objet
 shortcuts-action-copy-sender = Copier l’adresse de l’expéditeur
+shortcuts-action-group-sender = Regrouper les courriels de l’expéditeur
 shortcuts-action-reader-images = Afficher ou masquer les images en mode lecture
 shortcuts-action-undo = Annuler
 shortcuts-action-sidebar-move-up = Monter une ligne de la barre latérale

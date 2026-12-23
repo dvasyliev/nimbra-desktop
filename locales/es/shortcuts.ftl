@@ -42,6 +42,7 @@ shortcuts-action-find-from = Buscar correo del remitente
 shortcuts-action-find-with = Buscar todo el correo con el remitente
 shortcuts-action-find-subject = Buscar correo con el mismo asunto
 shortcuts-action-copy-sender = Copiar la dirección del remitente
+shortcuts-action-group-sender = Agrupar el correo del remitente
 shortcuts-action-reader-images = Mostrar u ocultar imágenes en la vista de lectura
 shortcuts-action-undo = Deshacer
 shortcuts-action-sidebar-move-up = Subir una fila de la barra lateral

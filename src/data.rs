@@ -30,6 +30,9 @@ pub struct Mail {
     /// The sample data's earlier messages: their avatar colour and time label, which real
     /// mail takes from the sender and the date.
     pub sample: Vec<(Tone, &'static str)>,
+    /// Listed for its sender's group alone (`sender_groups`), from the mail kept on this Mac:
+    /// further down than the list has loaded.
+    pub beyond: bool,
 }
 
 impl Deref for Mail {
@@ -1061,6 +1064,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
 const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 
 pub mod sample_accounts;
+pub mod sample_groups;
 
 #[cfg(test)]
 mod tests {

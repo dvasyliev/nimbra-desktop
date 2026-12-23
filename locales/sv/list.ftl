@@ -147,6 +147,9 @@ list-row-messages-a11y =
         [one] { $n } meddelande
        *[other] { $n } meddelanden
     }
+list-row-group-a11y = Grupp
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Tillbaka till Inkorg
 list-row-invite-a11y = Inbjudan
 list-row-attachments-a11y = Bilagor
 list-loading-a11y = Läser in e-post

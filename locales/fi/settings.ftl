@@ -302,6 +302,12 @@ settings-newest-first = Uusin viesti ensin
 settings-newest-first-detail = Keskustelut avautuvat uusin viesti ylimpänä.
 settings-conversations = Ryhmittele viestit keskusteluiksi
 settings-conversations-detail = Vastaukset ovat yhdessä samalla rivillä. Pois päältä lista näyttää jokaisen viestin erikseen.
+settings-grouped = Ryhmitellyt lähettäjät
+settings-grouped-what = Heidän keskustelunsa ovat yhdellä rivillä saapuneissa.
+settings-grouped-how = Ryhmittele lähettäjä napsauttamalla hänen keskusteluaan hiiren kakkospainikkeella ja valitsemalla Ryhmittele viestit lähettäjältä.
+settings-grouped-none = Ketään ei ole ryhmitelty
+settings-grouped-remove = Poista
+settings-grouped-count-none = Ei yhtään
 settings-pictures = Profiilikuvat
 
 # The mail text size's names, in Settings and over each message.

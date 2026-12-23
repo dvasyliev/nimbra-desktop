@@ -147,6 +147,9 @@ list-row-messages-a11y =
         [one] { $n } üzenet
        *[other] { $n } üzenet
     }
+list-row-group-a11y = Csoport
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Vissza a Bejövőbe
 list-row-invite-a11y = Meghívó
 list-row-attachments-a11y = Mellékletek
 list-loading-a11y = Levelek betöltése

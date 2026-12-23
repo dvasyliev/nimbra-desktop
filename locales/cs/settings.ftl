@@ -320,6 +320,12 @@ settings-newest-first = Nejnovější zpráva nahoře
 settings-newest-first-detail = Konverzace se otevírají s nejnovější zprávou nahoře.
 settings-conversations = Seskupovat zprávy do konverzací
 settings-conversations-detail = Odpovědi jsou spolu v jednom řádku. Když je vypnuto, seznam ukazuje každý e-mail zvlášť.
+settings-grouped = Seskupení odesílatelé
+settings-grouped-what = Jejich konverzace jsou v doručené poště v jednom řádku.
+settings-grouped-how = Chcete-li odesílatele seskupit, klikněte na jeho konverzaci pravým tlačítkem a vyberte Seskupovat poštu od.
+settings-grouped-none = Nikdo není seskupený
+settings-grouped-remove = Odebrat
+settings-grouped-count-none = Žádní
 settings-pictures = Profilové obrázky
 
 # The mail text size's names, in Settings and over each message.

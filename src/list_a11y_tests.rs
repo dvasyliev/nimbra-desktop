@@ -366,3 +366,41 @@ fn the_palette_over_the_list_takes_the_announced_focus_from_the_row() {
     redraw(cx);
     assert!(!row_focused(cx), "{}", A11yTree::of(cx).dump());
 }
+
+/// A grouped sender's row: whose, that it is a group, how many conversations, unread.
+#[test]
+fn a_groups_row_is_an_option_said_as_a_group_of_conversations() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = two_threads();
+    let mut t3 = Fake::thread("t3", &["INBOX"], 500);
+    t3.sender_address = "t1@example.com".into();
+    fake.add(t3);
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[fake]);
+    screen_reader_on(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.look.starred_first = false;
+        nimbra.grouped = vec!["t1@example.com".into()];
+        cx.notify();
+    });
+    cx.run_until_parked();
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let rows = options(&tree);
+    assert_eq!(rows.len(), 2, "{}", tree.dump());
+    let said = rows[0].label().unwrap_or_default();
+    for words in [
+        "Sender t1",
+        "Subject t1",
+        &t!("list-row-unread-a11y"),
+        &t!("list-row-group-a11y"),
+        &t!("count-conversations", n = 2),
+    ] {
+        assert!(said.contains(words), "{words:?} in {said:?}");
+    }
+    assert_eq!(
+        rows.iter()
+            .map(|r| (r.position_in_set(), r.size_of_set()))
+            .collect::<Vec<_>>(),
+        [(Some(1), Some(2)), (Some(2), Some(2))]
+    );
+}

@@ -325,7 +325,7 @@ impl Nimbra {
         self.picked.clear();
         self.account_id = account;
         if self.mailbox == mailbox {
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
         } else {
             self.select_mailbox(mailbox, cx);
         }

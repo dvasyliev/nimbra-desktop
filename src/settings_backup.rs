@@ -24,6 +24,7 @@ const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
 const APP_ICON: &str = "app_icon";
 const LIST: &str = "list";
+const GROUPED: &str = "grouped_senders";
 const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
 const SAVING: &str = "saving";
@@ -39,6 +40,7 @@ impl Nimbra {
             sidebar: Some(self.sidebar_prefs),
             icon: Some(crate::app_icon::current().to_string()),
             list: Some(self.look),
+            grouped: Some(self.grouped.clone()),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
                 shown: crate::scrollbars::shown(),
             }),
@@ -117,6 +119,9 @@ impl Nimbra {
         }
         if let Some(look) = part.list {
             self.set_look(look, cx);
+        }
+        if let Some(entries) = part.grouped {
+            self.set_grouped(entries, cx);
         }
         if let Some(prefs) = part.scrollbars {
             crate::scrollbars::set_shown(prefs.shown);
@@ -446,6 +451,8 @@ struct AppPart {
     icon: Option<String>,
     /// Settings › Appearance: the list's layout and Inbox zero (`list_look.rs`).
     list: Option<crate::list_look::ListLook>,
+    /// The senders whose mail shares a row in the inbox (`sender_groups.rs`).
+    grouped: Option<Vec<String>>,
     scrollbars: Option<crate::scrollbars::ScrollbarPrefs>,
     tray: Option<crate::tray::TrayPrefs>,
     /// Where attachments are saved (`SaveTo::here` once read).
@@ -481,6 +488,7 @@ fn app_values(
         (SIDEBAR, json(&part.sidebar)?),
         (APP_ICON, json(&part.icon)?),
         (LIST, json(&part.list)?),
+        (GROUPED, json(&part.grouped)?),
         (SCROLLBARS, json(&part.scrollbars)?),
         (TRAY, json(&part.tray)?),
         (SAVING, json(&part.saving)?),
@@ -511,6 +519,8 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         sidebar: read(app, SIDEBAR),
         icon: read(app, APP_ICON),
         list: read(app, LIST),
+        grouped: read(app, GROUPED)
+            .map(|entries: Vec<String>| crate::sender_groups::normalize(&entries)),
         scrollbars: read(app, SCROLLBARS),
         tray: read(app, TRAY),
         saving: read(app, SAVING),
@@ -807,6 +817,7 @@ mod tests {
                 zero: crate::list_look::ZeroLook::Classic,
                 ..Default::default()
             }),
+            grouped: Some(vec!["news@linear.app".into(), "stripe.com".into()]),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
             tray: Some(crate::tray::TrayPrefs {
                 keep_in_tray: false,
@@ -870,12 +881,13 @@ mod tests {
         app.insert(SWIPES.into(), serde_json::json!("sideways"));
         app.insert(APP_ICON.into(), serde_json::json!(7));
         app.insert(LIST.into(), serde_json::json!({"zero": 3}));
+        app.insert(GROUPED.into(), serde_json::json!("stripe.com"));
         app.insert(AI.into(), serde_json::json!({"provider": "elsewhere"}));
         app.remove(SIDEBAR);
         let part = app_part(&app);
         assert_eq!(part.shortcuts, Some(mark_done_on_d()));
         assert_eq!((part.swipes, part.sidebar, part.icon), (None, None, None));
-        assert_eq!((part.list, part.ai), (None, None));
+        assert_eq!((part.list, part.grouped, part.ai), (None, None, None));
         assert_eq!(part.scrollbars, every_part().scrollbars);
         // Another app's file, or one from before these were kept: nothing.
         assert_eq!(app_part(&Default::default()), AppPart::default());

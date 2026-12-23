@@ -302,6 +302,12 @@ settings-newest-first = Mensaje más reciente primero
 settings-newest-first-detail = Las conversaciones se abren con el último mensaje arriba.
 settings-conversations = Agrupar mensajes en conversaciones
 settings-conversations-detail = Las respuestas van juntas en una fila. Desactivado, la lista muestra cada correo por separado.
+settings-grouped = Remitentes agrupados
+settings-grouped-what = Sus conversaciones comparten una fila en la bandeja de entrada.
+settings-grouped-how = Para agrupar a un remitente, haz clic derecho en su conversación y elige Agrupar el correo de.
+settings-grouped-none = No hay nadie agrupado
+settings-grouped-remove = Quitar
+settings-grouped-count-none = Ninguno
 settings-pictures = Fotos de perfil
 
 # The mail text size's names, in Settings and over each message.

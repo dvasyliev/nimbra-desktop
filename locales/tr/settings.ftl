@@ -302,6 +302,12 @@ settings-newest-first = Önce en yeni ileti
 settings-newest-first-detail = Görüşmeler en son ileti en üstte olacak şekilde açılır.
 settings-conversations = İletileri görüşmeler halinde grupla
 settings-conversations-detail = Yanıtlar tek bir satırda bir arada durur. Kapalıyken liste her e-postayı ayrı gösterir.
+settings-grouped = Gruplanan gönderenler
+settings-grouped-what = Görüşmeleri gelen kutusunda tek satırda durur.
+settings-grouped-how = Bir göndereni gruplamak için görüşmesine sağ tıklayıp postalarını grupla seçeneğini seçin.
+settings-grouped-none = Gruplanan kimse yok
+settings-grouped-remove = Kaldır
+settings-grouped-count-none = Yok
 settings-pictures = Profil Resimleri
 
 # The mail text size's names, in Settings and over each message.

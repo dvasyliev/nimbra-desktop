@@ -42,6 +42,7 @@ shortcuts-action-find-from = Gönderenin postalarını bul
 shortcuts-action-find-with = Gönderenle tüm postaları bul
 shortcuts-action-find-subject = Aynı konudaki postaları bul
 shortcuts-action-copy-sender = Gönderenin adresini kopyala
+shortcuts-action-group-sender = Gönderenin postalarını grupla
 shortcuts-action-reader-images = Okuyucu görünümünde resimleri göster veya gizle
 shortcuts-action-undo = Geri al
 shortcuts-action-sidebar-move-up = Kenar çubuğu satırını yukarı taşı

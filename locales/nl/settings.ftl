@@ -302,6 +302,12 @@ settings-newest-first = Nieuwste bericht eerst
 settings-newest-first-detail = Gesprekken openen met het nieuwste bericht bovenaan.
 settings-conversations = Berichten groeperen in gesprekken
 settings-conversations-detail = Antwoorden staan samen op één rij. Uit, toont de lijst elke e-mail apart.
+settings-grouped = Gegroepeerde afzenders
+settings-grouped-what = Hun gesprekken delen één rij in de inbox.
+settings-grouped-how = Klik met de rechtermuisknop op een gesprek van een afzender en kies Mail groeperen om die te groeperen.
+settings-grouped-none = Niemand is gegroepeerd
+settings-grouped-remove = Verwijder
+settings-grouped-count-none = Geen
 settings-pictures = Profielfoto’s
 
 # The mail text size's names, in Settings and over each message.

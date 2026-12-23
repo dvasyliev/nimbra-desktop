@@ -234,6 +234,10 @@ impl Nimbra {
                 }
             }
             Pane::List => {
+                if let Some(newest) = self.lit_group_row() {
+                    self.open_sender_group_menu_by_keys(newest, window, cx);
+                    return;
+                }
                 let index = self.selected;
                 if self.visible().contains(&index) {
                     self.open_row_menu_by_keys(index, window, cx);
@@ -251,6 +255,42 @@ impl Nimbra {
     ) {
         let at = menu_place(Keyed::Row(index), window);
         self.open_row_menu(index, at, window, cx);
+        self.light_first_item(cx);
+    }
+
+    /// The newest conversation of the group whose row the keys are on.
+    fn lit_group_row(&self) -> Option<usize> {
+        let lit = self.group_cursor.as_ref()?;
+        self.sender_groups_in(&self.shown_rows())
+            .iter()
+            .find(|group| group.entry == *lit)
+            .map(|group| group.rows[0])
+    }
+
+    /// A group's row's menu, from a key or a screen reader, at the row.
+    pub(super) fn open_sender_group_menu_by_keys(
+        &mut self,
+        newest: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = menu_place(Keyed::Row(newest), window);
+        self.open_sender_group_menu(newest, at, window, cx);
+        self.light_first_item(cx);
+    }
+
+    /// "Group mail from" for the open conversation, from its key or the command palette: at
+    /// its row, or in a message window under the ⋯.
+    pub(super) fn open_grouping_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(grouping) = self.grouping_here() else {
+            return;
+        };
+        let at = if window.root::<MessageWindow>().flatten().is_some() {
+            self.under_message_menu(0, window)
+        } else {
+            design(menu_place(Keyed::Row(self.selected), window))
+        };
+        self.open_grouping(grouping, at, window, cx);
         self.light_first_item(cx);
     }
 
@@ -316,7 +356,7 @@ impl Nimbra {
     pub(super) fn toggle_unread_only(&mut self, cx: &mut Context<Self>) {
         if self.unread_only {
             self.set_unread_only(false, cx);
-        } else if self.unread_shown() > 0 {
+        } else if self.unread_here() > 0 {
             self.set_unread_only(true, cx);
         }
     }

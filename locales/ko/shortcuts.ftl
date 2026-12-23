@@ -42,6 +42,7 @@ shortcuts-action-find-from = 보낸 사람의 메일 찾기
 shortcuts-action-find-with = 보낸 사람과 주고받은 모든 메일 찾기
 shortcuts-action-find-subject = 같은 제목의 메일 찾기
 shortcuts-action-copy-sender = 보낸 사람 주소 복사
+shortcuts-action-group-sender = 보낸 사람의 메일 묶기
 shortcuts-action-reader-images = 읽기 도우미에서 이미지 보기 또는 숨기기
 shortcuts-action-undo = 실행 취소
 shortcuts-action-sidebar-move-up = 사이드바 행을 위로 이동

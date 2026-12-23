@@ -302,6 +302,12 @@ settings-newest-first = Legújabb üzenet elöl
 settings-newest-first-detail = A beszélgetések a legutóbbi üzenettel felül nyílnak meg.
 settings-conversations = Üzenetek csoportosítása beszélgetésekbe
 settings-conversations-detail = A válaszok egy sorban vannak együtt. Kikapcsolva a lista minden e-mailt külön mutat.
+settings-grouped = Csoportosított feladók
+settings-grouped-what = Beszélgetéseik egy sorban vannak a beérkezett levelek között.
+settings-grouped-how = Egy feladó csoportosításához kattints jobb gombbal a beszélgetésére, és válaszd a Levelek csoportosítása tőle lehetőséget.
+settings-grouped-none = Senki sincs csoportosítva
+settings-grouped-remove = Eltávolítás
+settings-grouped-count-none = Nincs
 settings-pictures = Profilképek
 
 # The mail text size's names, in Settings and over each message.

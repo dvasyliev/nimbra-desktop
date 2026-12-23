@@ -147,6 +147,9 @@ list-row-messages-a11y =
         [one] { $n } mesazh
        *[other] { $n } mesazhe
     }
+list-row-group-a11y = Grup
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Kthehu te kutia hyrëse
 list-row-invite-a11y = Ftesë
 list-row-attachments-a11y = Bashkëngjitje
 list-loading-a11y = Po ngarkohet posta

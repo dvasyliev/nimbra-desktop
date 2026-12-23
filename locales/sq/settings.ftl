@@ -305,6 +305,12 @@ settings-newest-first = Mesazhi më i ri i pari
 settings-newest-first-detail = Bisedat hapen me mesazhin më të fundit në krye.
 settings-conversations = Grupo mesazhet në biseda
 settings-conversations-detail = Përgjigjet qëndrojnë bashkë në një rresht. Kur është çaktivizuar, lista tregon çdo mesazh më vete.
+settings-grouped = Dërguesit e grupuar
+settings-grouped-what = Bisedat e tyre ndajnë një rresht në kutinë hyrëse.
+settings-grouped-how = Për të grupuar një dërgues, kliko me të djathtën mbi bisedën e tij dhe zgjidh Grupo postën nga.
+settings-grouped-none = Askush nuk është i grupuar
+settings-grouped-remove = Hiqe
+settings-grouped-count-none = Asnjë
 settings-pictures = Fotot e profilit
 
 # The mail text size's names, in Settings and over each message.

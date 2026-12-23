@@ -307,6 +307,12 @@ settings-newest-first = Cel mai nou mesaj primul
 settings-newest-first-detail = Conversațiile se deschid cu ultimul mesaj sus.
 settings-conversations = Grupează mesajele în conversații
 settings-conversations-detail = Răspunsurile stau împreună pe un rând. Dezactivat, lista arată fiecare e-mail separat.
+settings-grouped = Expeditori grupați
+settings-grouped-what = Conversațiile lor stau pe un singur rând în inbox.
+settings-grouped-how = Pentru a grupa un expeditor, dă clic dreapta pe conversația lui și alege Grupează e-mailurile de la.
+settings-grouped-none = Nimeni nu este grupat
+settings-grouped-remove = Elimină
+settings-grouped-count-none = Niciunul
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.

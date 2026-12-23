@@ -42,6 +42,7 @@ shortcuts-action-find-from = 送信者からのメールを検索
 shortcuts-action-find-with = 送信者とのすべてのメールを検索
 shortcuts-action-find-subject = 同じ件名のメールを検索
 shortcuts-action-copy-sender = 送信者のアドレスをコピー
+shortcuts-action-group-sender = 差出人からのメールをまとめる
 shortcuts-action-reader-images = リーダー表示の画像を表示/非表示
 shortcuts-action-undo = 取り消す
 shortcuts-action-sidebar-move-up = サイドバーの行を上へ移動

@@ -302,6 +302,12 @@ settings-newest-first = Prima il messaggio più recente
 settings-newest-first-detail = Le conversazioni si aprono con l’ultimo messaggio in alto.
 settings-conversations = Raggruppa i messaggi in conversazioni
 settings-conversations-detail = Le risposte stanno insieme in una riga. Disattivato, l’elenco mostra ogni email a sé.
+settings-grouped = Mittenti raggruppati
+settings-grouped-what = Le loro conversazioni condividono una riga nella posta in arrivo.
+settings-grouped-how = Per raggruppare un mittente, fai clic destro su una sua conversazione e scegli Raggruppa la posta da.
+settings-grouped-none = Nessuno è raggruppato
+settings-grouped-remove = Rimuovi
+settings-grouped-count-none = Nessuno
 settings-pictures = Immagini del profilo
 
 # The mail text size's names, in Settings and over each message.

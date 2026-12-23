@@ -297,6 +297,12 @@ settings-newest-first = 最新邮件在前
 settings-newest-first-detail = 打开对话时，最新的邮件显示在顶部。
 settings-conversations = 将邮件分组为对话
 settings-conversations-detail = 回复合并在同一行。关闭后，列表会单独显示每封邮件。
+settings-grouped = 已分组的发件人
+settings-grouped-what = 他们的会话在收件箱中合并为一行。
+settings-grouped-how = 要将发件人分组，请右键点按其会话并选择“将邮件分组”。
+settings-grouped-none = 没有已分组的人
+settings-grouped-remove = 移除
+settings-grouped-count-none = 无
 settings-pictures = 头像
 
 # The mail text size's names, in Settings and over each message.
