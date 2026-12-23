@@ -308,6 +308,12 @@ settings-grouped-how = Para agrupar um remetente, clique com o botão direito na
 settings-grouped-none = Ninguém está agrupado
 settings-grouped-remove = Remover
 settings-grouped-count-none = Nenhum
+settings-priority = Remetentes prioritários
+settings-priority-what = O correio novo deles vai para Prioridade, no topo da caixa de entrada.
+settings-priority-how = Para adicionar um remetente, abra um e-mail dele e escolha Priorizar no menu ⋯.
+settings-priority-none = Sem remetentes prioritários
+settings-priority-remove = Remover
+settings-priority-count-none = Nenhum
 settings-pictures = Imagens de perfil
 
 # The mail text size's names, in Settings and over each message.

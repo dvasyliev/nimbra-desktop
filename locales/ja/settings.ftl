@@ -303,6 +303,12 @@ settings-grouped-how = 差出人をまとめるには、会話を右クリック
 settings-grouped-none = まとめている人はいません
 settings-grouped-remove = 削除
 settings-grouped-count-none = なし
+settings-priority = 優先の差出人
+settings-priority-what = この差出人の新着メールは、受信トレイの一番上の「優先」に表示されます。
+settings-priority-how = 差出人を追加するには、その人のメールを開き、⋯メニューから優先を選びます。
+settings-priority-none = 優先の差出人はいません
+settings-priority-remove = 削除
+settings-priority-count-none = なし
 settings-pictures = プロフィール画像
 
 # The mail text size's names, in Settings and over each message.

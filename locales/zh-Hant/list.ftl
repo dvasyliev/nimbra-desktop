@@ -113,6 +113,7 @@ list-mailbox-done = 完成
 
 ## The list's sections
 
+list-section-priority = 優先
 list-section-starred = 已加星號
 list-section-rest = 其他所有郵件
 

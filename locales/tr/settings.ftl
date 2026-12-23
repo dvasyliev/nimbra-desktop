@@ -308,6 +308,12 @@ settings-grouped-how = Bir göndereni gruplamak için görüşmesine sağ tıkla
 settings-grouped-none = Gruplanan kimse yok
 settings-grouped-remove = Kaldır
 settings-grouped-count-none = Yok
+settings-priority = Öncelikli gönderenler
+settings-priority-what = Yeni postaları gelen kutusunun en üstündeki Öncelikli bölümüne gelir.
+settings-priority-how = Gönderen eklemek için bir e-postasını açıp ⋯ menüsünden öncelik vermeyi seçin.
+settings-priority-none = Öncelikli gönderen yok
+settings-priority-remove = Kaldır
+settings-priority-count-none = Yok
 settings-pictures = Profil Resimleri
 
 # The mail text size's names, in Settings and over each message.

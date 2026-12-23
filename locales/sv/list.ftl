@@ -118,6 +118,7 @@ list-mailbox-done = Klart
 
 ## The list's sections
 
+list-section-priority = PRIORITET
 list-section-starred = STJÄRNMÄRKT
 list-section-rest = ALLT ANNAT
 

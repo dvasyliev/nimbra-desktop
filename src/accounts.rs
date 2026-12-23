@@ -1183,6 +1183,7 @@ impl Nimbra {
         self.open_when_listed = None;
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         self.wake_failures.clear();
         self.search_opened = None;
         self.search_found_here = None;
@@ -2062,6 +2063,7 @@ impl Nimbra {
     pub(super) fn detach_account(&mut self, account: &str) {
         self.forget_space_rows(account);
         self.forget_db(account);
+        self.forget_priority_of(account);
         self.left_views.remove(account);
         self.others.remove(account);
         self.notify_feeds.remove(account);
@@ -2114,6 +2116,7 @@ impl Nimbra {
             self.save_settings(cx);
         }
         self.forget_db(&account);
+        self.forget_priority_of(&account);
         self.left_views.remove(&account);
         self.others.remove(&account);
         self.notify_feeds.remove(&account);

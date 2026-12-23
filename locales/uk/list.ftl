@@ -128,6 +128,7 @@ list-mailbox-done = Готові
 
 ## The list's sections
 
+list-section-priority = ПРІОРИТЕТНІ
 list-section-starred = ІЗ ЗІРОЧКОЮ
 list-section-rest = РЕШТА
 

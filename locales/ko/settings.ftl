@@ -303,6 +303,12 @@ settings-grouped-how = 보낸 사람을 묶으려면 대화를 마우스 오른�
 settings-grouped-none = 묶은 사람 없음
 settings-grouped-remove = 삭제
 settings-grouped-count-none = 없음
+settings-priority = 우선 발신자
+settings-priority-what = 이 발신자의 새 메일은 받은편지함 맨 위의 우선에 표시됩니다.
+settings-priority-how = 발신자를 추가하려면 그 사람의 메일을 열고 ⋯ 메뉴에서 우선 지정을 선택하세요.
+settings-priority-none = 우선 발신자가 없습니다
+settings-priority-remove = 제거
+settings-priority-count-none = 없음
 settings-pictures = 프로필 사진
 
 # The mail text size's names, in Settings and over each message.

@@ -690,6 +690,10 @@ fn every_titled_row_drawn_is_in_search() {
         s.grouped_page = true;
     });
     look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.priority_page = true;
+    });
+    look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
         s.activity_page = true;
     });
@@ -722,6 +726,7 @@ fn every_titled_row_drawn_is_in_search() {
         "settings-assistants-no-activity",
         "settings-blocked-none",
         "settings-grouped-none",
+        "settings-priority-none",
         "settings-images-from-none",
         "settings-signature-none",
         // The same words as list items drawn as titles: Gmail's All Mail among an

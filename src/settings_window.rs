@@ -40,6 +40,8 @@ mod settings_smime;
 mod settings_diagnostics;
 #[path = "settings_grouped.rs"]
 mod settings_grouped;
+#[path = "settings_priority.rs"]
+mod settings_priority;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -98,6 +100,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-smime", Tab::Accounts),
     ("settings-grouped", Tab::Appearance),
     ("settings-grouped-row", Tab::Appearance),
+    ("settings-priority", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -451,6 +454,8 @@ pub(super) struct SettingsWindow {
     /// Appearance › Grouped senders is open.
     grouped_page: bool,
     frequent: settings_grouped::Frequent,
+    /// Appearance › Priority senders is open.
+    priority_page: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -966,6 +971,7 @@ impl SettingsWindow {
             blocked_page: false,
             grouped_page: false,
             frequent: Default::default(),
+            priority_page: false,
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -1002,6 +1008,7 @@ impl SettingsWindow {
         self.blocked_page = false;
         self.grouped_page = false;
         self.frequent = Default::default();
+        self.priority_page = false;
         self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
@@ -1628,6 +1635,7 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Appearance if self.grouped_page => Some((tab.label(), t!("settings-grouped"))),
+            Tab::Appearance if self.priority_page => Some((tab.label(), t!("settings-priority"))),
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Assistants if self.activity_page => {
                 Some((tab.label(), t!("settings-assistants-activity-all")))
@@ -3519,11 +3527,16 @@ impl SettingsWindow {
         // From the form opened on an account's page, back to that page; from the page, back
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
-        let on_page =
-            self.blocked_page || self.grouped_page || self.activity_page || adding || editing;
+        let on_page = self.blocked_page
+            || self.grouped_page
+            || self.priority_page
+            || self.activity_page
+            || adding
+            || editing;
         self.blocked_page = false;
         self.grouped_page = false;
         self.frequent = Default::default();
+        self.priority_page = false;
         self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
@@ -4377,6 +4390,9 @@ impl SettingsWindow {
         if self.grouped_page {
             return self.grouped_senders(t, cx);
         }
+        if self.priority_page {
+            return self.priority_senders(t, cx);
+        }
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
@@ -5060,7 +5076,12 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row, self.grouped_row(t, cx)])
+                    .chain([
+                        order_row,
+                        conversations_row,
+                        self.grouped_row(t, cx),
+                        self.priority_row(t, cx),
+                    ])
                     .collect(),
             ),
             group(

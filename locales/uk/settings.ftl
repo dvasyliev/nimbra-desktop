@@ -328,6 +328,12 @@ settings-grouped-frequent-count = { $n ->
 }
 settings-grouped-frequent-all = Вибрати всіх
 settings-grouped-frequent-group = Згрупувати вибраних
+settings-priority = Пріоритетні відправники
+settings-priority-what = Їхні нові листи потрапляють у «Пріоритетні» вгорі вхідних.
+settings-priority-how = Щоб додати відправника, відкрийте його лист і виберіть «Зробити пріоритетним» у меню ⋯.
+settings-priority-none = Немає пріоритетних відправників
+settings-priority-remove = Прибрати
+settings-priority-count-none = Немає
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

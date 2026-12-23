@@ -313,6 +313,12 @@ settings-grouped-how = Pentru a grupa un expeditor, dă clic dreapta pe conversa
 settings-grouped-none = Nimeni nu este grupat
 settings-grouped-remove = Elimină
 settings-grouped-count-none = Niciunul
+settings-priority = Expeditori prioritari
+settings-priority-what = E-mailurile lor noi ajung în Prioritar, în partea de sus a inboxului.
+settings-priority-how = Ca să adaugi un expeditor, deschide un e-mail de la el și alege Prioritizează în meniul ⋯.
+settings-priority-none = Niciun expeditor prioritar
+settings-priority-remove = Elimină
+settings-priority-count-none = Niciunul
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.

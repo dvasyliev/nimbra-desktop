@@ -126,6 +126,7 @@ list-mailbox-done = Terminé
 
 ## The list's sections
 
+list-section-priority = PRIORITAIRES
 list-section-starred = SUIVIS
 list-section-rest = TOUT LE RESTE
 

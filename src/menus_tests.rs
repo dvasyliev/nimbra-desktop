@@ -76,8 +76,8 @@ fn a_rows_menu_stars_it_with_the_arrow_keys_and_return() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
     let menu = right_click(&nimbra, cx, 0);
-    // Mark as unread, then Star.
-    keys(menu, cx, "down down enter");
+    // Mark as unread, Mark as priority, then Star.
+    keys(menu, cx, "down down down enter");
     assert!(!menu_open(&nimbra, cx));
     assert_eq!(asked_of(&work, "w1"), ["Star"]);
     assert_eq!(rows(&nimbra, cx), ["w1+"]);
@@ -464,8 +464,8 @@ fn in_all_inboxes_each_picked_thread_is_changed_on_its_own_accounts_server() {
     let mut app = gpui::TestAppContext::single();
     let (_one, [work, home], nimbra, cx) = both_inboxes_picked(&mut app);
     let menu = right_click(&nimbra, cx, 0);
-    // Mark as unread, Star, then Done.
-    keys(menu, cx, "down down down enter");
+    // Mark as unread, Mark as priority, Star, then Done.
+    keys(menu, cx, "down down down down enter");
     assert_eq!(work.asked(), [("w1".to_string(), "Archive".to_string())]);
     assert_eq!(home.asked(), [("h1".to_string(), "Archive".to_string())]);
     assert!(rows(&nimbra, cx).is_empty());
@@ -1156,7 +1156,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
     assert!(src > print);
     assert!(actions[src + 1..].iter().all(|a| matches!(
         a,
-        MessageAction::Group | MessageAction::Block | MessageAction::Delete
+        MessageAction::Group
+            | MessageAction::Prioritize
+            | MessageAction::Block
+            | MessageAction::Delete
     )));
 
     // Without a key, View source is hidden.

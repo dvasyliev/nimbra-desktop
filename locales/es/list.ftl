@@ -118,6 +118,7 @@ list-mailbox-done = Hechos
 
 ## The list's sections
 
+list-section-priority = PRIORIDAD
 list-section-starred = DESTACADOS
 list-section-rest = TODO LO DEMÁS
 

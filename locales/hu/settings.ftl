@@ -308,6 +308,12 @@ settings-grouped-how = Egy feladó csoportosításához kattints jobb gombbal a 
 settings-grouped-none = Senki sincs csoportosítva
 settings-grouped-remove = Eltávolítás
 settings-grouped-count-none = Nincs
+settings-priority = Kiemelt feladók
+settings-priority-what = Az új leveleik a Kiemelt részbe kerülnek, a beérkezett levelek tetejére.
+settings-priority-how = Feladó hozzáadásához nyisd meg egy levelét, és válaszd a ⋯ menüben a kiemelést.
+settings-priority-none = Nincs kiemelt feladó
+settings-priority-remove = Eltávolítás
+settings-priority-count-none = Nincs
 settings-pictures = Profilképek
 
 # The mail text size's names, in Settings and over each message.

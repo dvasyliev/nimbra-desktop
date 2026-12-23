@@ -118,6 +118,7 @@ list-mailbox-done = Valmiit
 
 ## The list's sections
 
+list-section-priority = TÄRKEÄT
 list-section-starred = TÄHDELLISET
 list-section-rest = KAIKKI MUU
 

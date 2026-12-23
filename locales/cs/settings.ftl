@@ -326,6 +326,12 @@ settings-grouped-how = Chcete-li odesílatele seskupit, klikněte na jeho konver
 settings-grouped-none = Nikdo není seskupený
 settings-grouped-remove = Odebrat
 settings-grouped-count-none = Žádní
+settings-priority = Prioritní odesílatelé
+settings-priority-what = Jejich nová pošta jde do sekce Prioritní nahoře v doručené poště.
+settings-priority-how = Odesílatele přidáte tak, že otevřete jeho e-mail a v nabídce ⋯ zvolíte Upřednostnit.
+settings-priority-none = Žádní prioritní odesílatelé
+settings-priority-remove = Odebrat
+settings-priority-count-none = Žádní
 settings-pictures = Profilové obrázky
 
 # The mail text size's names, in Settings and over each message.

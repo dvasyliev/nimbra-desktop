@@ -118,6 +118,7 @@ list-mailbox-done = Concluídos
 
 ## The list's sections
 
+list-section-priority = PRIORIDADE
 list-section-starred = COM ESTRELA
 list-section-rest = TODO O RESTO
 

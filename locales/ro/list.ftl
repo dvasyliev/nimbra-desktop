@@ -123,6 +123,7 @@ list-mailbox-done = Finalizate
 
 ## The list's sections
 
+list-section-priority = PRIORITAR
 list-section-starred = CU STEA
 list-section-rest = TOATE CELELALTE
 

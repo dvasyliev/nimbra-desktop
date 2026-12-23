@@ -403,6 +403,7 @@ impl Nimbra {
         self.open_when_listed = None;
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         self.picked.clear();
         self.reader_idle = true;
         self.space_revealed.set(false);
@@ -479,6 +480,7 @@ impl Nimbra {
         self.history_groups.clear();
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         self.selected = 0;
         if found {
             self.loaded();
@@ -2149,14 +2151,15 @@ impl Nimbra {
                 if fresh.is_empty() && filed.is_empty() {
                     continue;
                 }
-                let pictures = this
-                    .update(cx, |this, _| {
-                        this.settings
-                            .notifies_account(&account)
-                            .then(|| this.notification_pictures())
-                    })
-                    .ok()
-                    .flatten();
+                let Ok((pictures, priority)) = this.update(cx, |this, _| {
+                    let pictures = this
+                        .settings
+                        .notifies_account(&account)
+                        .then(|| this.notification_pictures());
+                    (pictures, this.priority.senders.clone())
+                }) else {
+                    return;
+                };
                 // Blocked senders' mail is moved away first, and never notifies.
                 let Ok((rows, alerts)) = within(cx.background_executor(), move || {
                     // Sender and subject for the first few; the rest are summed up.
@@ -2167,6 +2170,7 @@ impl Nimbra {
                         filed,
                         notify_filed,
                         only,
+                        &priority,
                     );
                     let rows = arrivals(&*client, &news, &fresh);
                     let alerts = pictures.map(|pictures| {
@@ -2354,6 +2358,7 @@ impl Nimbra {
                     this.screens_filed(),
                     this.notifies_filed(),
                     this.notifies_only(&id),
+                    this.priority.senders.clone(),
                 )
             })
         });
@@ -2369,6 +2374,7 @@ impl Nimbra {
             screen_filed,
             notify_filed,
             only,
+            priority,
         ))) = setup
         else {
             return;
@@ -2423,6 +2429,7 @@ impl Nimbra {
                 filed,
                 notify_filed,
                 only,
+                &priority,
             );
             let rows = arrivals(&*client, &news, &fresh);
             // The inbox's, from the counts when they were just asked (not
@@ -5385,18 +5392,44 @@ fn news_of(
     filed: Vec<String>,
     notify_filed: bool,
     only: nimbra_core::settings::CategoryStyle,
+    priority: &crate::priority_senders::Senders,
 ) -> nimbra_core::notifying::NewMail {
     let filed: Vec<String> = filed.into_iter().filter(|t| !inbox.contains(t)).collect();
     if notify_filed {
         let all = inbox.iter().cloned().chain(filed).collect();
-        return nimbra_core::notifying::new_important_mail(client, store, all, only);
+        return told_of(client, store, all, only, priority);
     }
     if let Some(store) = store
         && !filed.is_empty()
     {
         crate::blocking::screen(client, store, filed);
     }
-    nimbra_core::notifying::new_important_mail(client, store, inbox.to_vec(), only)
+    told_of(client, store, inbox.to_vec(), only, priority)
+}
+
+/// `notifying::new_important_mail`, with a priority sender's mail told however it is sorted.
+fn told_of(
+    client: &mail::Client,
+    store: Option<&nimbra_core::store::Store>,
+    fresh: Vec<String>,
+    only: nimbra_core::settings::CategoryStyle,
+    priority: &crate::priority_senders::Senders,
+) -> nimbra_core::notifying::NewMail {
+    /// As many as the library names.
+    const NAMED: usize = 3;
+    let mut news = nimbra_core::notifying::new_important_mail(client, store, fresh, only);
+    if only != nimbra_core::settings::CategoryStyle::Off
+        && !priority.is_empty()
+        && let Ok(rows) = client.summaries(&news.fresh, false)
+    {
+        let mut told = rows.into_iter().flatten().filter(|row| {
+            nimbra_core::notifying::important(only, &row.labels)
+                || priority.let_in(&row.sender_address, row.authenticity)
+        });
+        news.named = told.by_ref().take(NAMED).collect();
+        news.more = told.count();
+    }
+    news
 }
 
 /// Elapsed wait time using both monotonic and wall-clock time: macOS pauses `Instant`
@@ -6028,6 +6061,7 @@ mod filed_mail_tests {
             vec!["a".into(), "filed".into()],
             true,
             Off,
+            &Default::default(),
         );
         let rows = arrivals(&*client, &news, &inbox);
         let faces = faces_of(&news.named, None);
@@ -6085,15 +6119,53 @@ mod filed_mail_tests {
         let filed = || vec!["filed".to_string()];
 
         // Notify about: Inbox. The filed thread is screened but never told about.
-        let news = news_of(&*client, Some(&store), &inbox, filed(), false, Off);
+        let news = news_of(
+            &*client,
+            Some(&store),
+            &inbox,
+            filed(),
+            false,
+            Off,
+            &Default::default(),
+        );
         assert_eq!(ids(&news.fresh), ["in"]);
         // All folders: both are told about, but only the inbox's goes in the lists.
-        let news = news_of(&*client, Some(&store), &inbox, filed(), true, Off);
+        let news = news_of(
+            &*client,
+            Some(&store),
+            &inbox,
+            filed(),
+            true,
+            Off,
+            &Default::default(),
+        );
         assert_eq!(ids(&news.fresh), ["in", "filed"]);
         let rows = arrivals(&*client, &news, &inbox);
         let listed: Vec<String> = rows.iter().filter_map(|m| m.id.clone()).collect();
         assert_eq!(ids(&listed), ["in"]);
         assert!(!rows[0].loaded, "arrival only needs the summary");
+    }
+
+    #[test]
+    fn a_priority_senders_mail_notifies_however_it_is_sorted() {
+        let fake = Fake::new("me@example.com");
+        for id in ["ana", "shop"] {
+            let labels = ["INBOX", "CATEGORY_PROMOTIONS", "UNREAD"];
+            fake.add(Fake::thread(id, &labels, 1));
+        }
+        let client: Arc<mail::Client> = fake;
+        let inbox = ["ana", "shop"].map(String::from);
+        let mut priority = crate::priority_senders::Senders::default();
+        priority.add("ana@example.com", 0);
+        let only = nimbra_core::settings::CategoryStyle::Categories;
+        let named = |priority| {
+            let news = news_of(&*client, None, &inbox, Vec::new(), false, only, priority);
+            let named: Vec<String> = news.named.into_iter().map(|row| row.id).collect();
+            (named, news.more)
+        };
+        let none = crate::priority_senders::Senders::default();
+        assert_eq!(named(&none), (vec![], 0));
+        assert_eq!(named(&priority), (vec!["ana".to_string()], 0));
     }
 
     #[test]
@@ -6112,6 +6184,7 @@ mod filed_mail_tests {
                 vec!["filed".into()],
                 notify_filed,
                 Off,
+                &Default::default(),
             );
             assert!(news.fresh.is_empty(), "{notify_filed}");
             assert!(news.named.is_empty());

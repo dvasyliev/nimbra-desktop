@@ -57,6 +57,8 @@ pub(super) enum MessageAction {
     Category,
     /// Its sender's conversations in one row of the inbox (`Menu::Grouping`).
     Group,
+    /// Its sender a priority sender, or no longer one (`prioritizing.rs`).
+    Prioritize,
 }
 
 impl MessageAction {
@@ -67,7 +69,12 @@ impl MessageAction {
             Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category | Self::Group | Self::Block | Self::Delete | Self::Restore => 3,
+            Self::Category
+            | Self::Group
+            | Self::Prioritize
+            | Self::Block
+            | Self::Delete
+            | Self::Restore => 3,
         }
     }
 }
@@ -79,6 +86,12 @@ pub(super) enum RowAction {
     MarkUnread,
     Star,
     Unstar,
+    /// Into Priority by hand, or out of it (`prioritizing.rs`).
+    MarkPriority,
+    RemovePriority,
+    /// The thread's sender a priority sender, or no longer one.
+    Prioritize,
+    Unprioritize,
     Done,
     MoveToInbox,
     Trash,
@@ -104,6 +117,11 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => ("star", t!("actions-menu-star")),
             RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
+            RowAction::MarkPriority => ("inbox", t!("actions-menu-mark-priority")),
+            RowAction::RemovePriority => ("inbox", t!("actions-menu-remove-priority")),
+            // Said with the sender's name in the menu.
+            RowAction::Prioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
+            RowAction::Unprioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -126,6 +144,8 @@ impl RowAction {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
+            RowAction::MarkPriority | RowAction::RemovePriority => "mark-priority",
+            RowAction::Prioritize | RowAction::Unprioritize => "prioritize-sender",
             RowAction::Trash => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
@@ -3151,6 +3171,14 @@ impl Nimbra {
                         RowAction::Star
                     },
                 ];
+                if inbox_like(self.mailbox) {
+                    let marked = if self.all_priority(&rows) {
+                        RowAction::RemovePriority
+                    } else {
+                        RowAction::MarkPriority
+                    };
+                    actions.insert(1, marked);
+                }
                 if archivable {
                     actions.push(RowAction::Done);
                 }
@@ -3166,6 +3194,16 @@ impl Nimbra {
                     if !(accounts.all(|a| a == first) && self.only_folders(first)) {
                         actions.push(RowAction::Label);
                     }
+                }
+                let sender = (!many && self.mailbox.base() != View::Drafts)
+                    .then(|| self.priority_sender_at(index))
+                    .flatten();
+                if let Some((_, on)) = &sender {
+                    actions.push(if *on {
+                        RowAction::Unprioritize
+                    } else {
+                        RowAction::Prioritize
+                    });
                 }
                 // Outlook's Find Related, for one thread: what it would search is said.
                 let person = (!many)
@@ -3223,11 +3261,27 @@ impl Nimbra {
                                     address = super::finder::shown_address(address)
                                 ),
                             ),
-                            (RowAction::Group, _) => (
-                                action.label().0,
-                                grouping.as_ref().map(Grouping::title).unwrap_or_default(),
-                            ),
-                            _ => action.label(),
+                            _ => match (action, &sender) {
+                                (RowAction::Prioritize, Some((from, _))) => (
+                                    "zap",
+                                    t!(
+                                        "actions-menu-prioritize-name",
+                                        name = short(from.label(), 32)
+                                    ),
+                                ),
+                                (RowAction::Unprioritize, Some((from, _))) => (
+                                    "zap",
+                                    t!(
+                                        "actions-menu-unprioritize-name",
+                                        name = short(from.label(), 32)
+                                    ),
+                                ),
+                                (RowAction::Group, _) => (
+                                    action.label().0,
+                                    grouping.as_ref().map(Grouping::title).unwrap_or_default(),
+                                ),
+                                _ => action.label(),
+                            },
                         };
                         (name, label, t.text2)
                     })
@@ -4086,11 +4140,21 @@ impl Nimbra {
                 t!("actions-menu-always-show-in"),
             ));
         }
+        let address = header.from.address.trim().to_lowercase();
+        // Someone else's: no prioritizing yourself.
+        if !draft && mail::is_address(&address) && !self.shown_owns(&address) {
+            let name = short(header.from.label(), 32);
+            let label = if self.is_priority_sender(&address) {
+                t!("actions-menu-unprioritize-name", name = name)
+            } else {
+                t!("actions-menu-prioritize-name", name = name)
+            };
+            items.push((MessageAction::Prioritize, "zap", label));
+        }
         if let Some(grouping) = self.grouping_of_message(at) {
             items.push((MessageAction::Group, "fold", grouping.title()));
         }
         // Someone else's: no blocking yourself.
-        let address = header.from.address.trim().to_lowercase();
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
             let name = short(header.from.label(), 32);
             let blocked = self.sender_blocked(self.selected)
@@ -4387,6 +4451,12 @@ impl Nimbra {
                     self.toggle_block_from(from, cx)
                 }
                 Some(MessageAction::ToggleLight) => self.toggle_light(at, cx),
+                Some(MessageAction::Prioritize) => {
+                    if let Some(from) = self.message_header_at(at).map(|h| h.from) {
+                        let on = !self.is_priority_sender(&from.address);
+                        self.set_priority_sender(&from, Some(self.selected), on, cx);
+                    }
+                }
                 Some(MessageAction::TextSize) => self.in_menu_host(cx, move |this, window, cx| {
                     this.toggle_text_size(at, window, cx)
                 }),
@@ -4658,10 +4728,13 @@ impl Nimbra {
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
+            RowAction::MarkPriority | RowAction::RemovePriority => self.toggle_priority(cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
             | RowAction::Find(_)
+            | RowAction::Prioritize
+            | RowAction::Unprioritize
             | RowAction::MoveTo
             | RowAction::Label
             | RowAction::Group => {}
@@ -4703,6 +4776,13 @@ impl Nimbra {
                 if open && self.done[row] {
                     self.open_selected(cx);
                 }
+            }
+            RowAction::MarkPriority | RowAction::RemovePriority => {
+                let on = action == RowAction::MarkPriority;
+                self.mark_priority(&[row], on, cx);
+            }
+            RowAction::Prioritize | RowAction::Unprioritize => {
+                self.toggle_priority_sender(row, cx);
             }
             RowAction::OpenInGmail => self.open_in_gmail_at(row, cx),
             RowAction::CopyLink => {
@@ -4783,6 +4863,7 @@ impl Nimbra {
         // A new pill is for what it says: a message deleted before it is not undone, nor one
         // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.undo_priority = None;
         self.replaced = None;
         self.undo_grouping = None;
         let countdown = sending.map(|(_, countdown)| countdown);

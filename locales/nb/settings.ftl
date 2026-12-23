@@ -308,6 +308,12 @@ settings-grouped-how = For å gruppere en avsender høyreklikker du på samtalen
 settings-grouped-none = Ingen er gruppert
 settings-grouped-remove = Fjern
 settings-grouped-count-none = Ingen
+settings-priority = Prioriterte avsendere
+settings-priority-what = Ny e-post fra dem havner under Prioritert, øverst i innboksen.
+settings-priority-how = Åpne en e-post fra avsenderen, og velg Prioriter i menyen ⋯.
+settings-priority-none = Ingen prioriterte avsendere
+settings-priority-remove = Fjern
+settings-priority-count-none = Ingen
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

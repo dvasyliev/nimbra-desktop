@@ -308,6 +308,12 @@ settings-grouped-how = Ryhmittele lähettäjä napsauttamalla hänen keskustelua
 settings-grouped-none = Ketään ei ole ryhmitelty
 settings-grouped-remove = Poista
 settings-grouped-count-none = Ei yhtään
+settings-priority = Etusijan lähettäjät
+settings-priority-what = Heidän uudet viestinsä tulevat Tärkeät-osioon Saapuneiden yläreunaan.
+settings-priority-how = Lisää lähettäjä avaamalla hänen viestinsä ja valitsemalla ⋯-valikosta Aseta etusijalle.
+settings-priority-none = Ei etusijan lähettäjiä
+settings-priority-remove = Poista
+settings-priority-count-none = Ei yhtään
 settings-pictures = Profiilikuvat
 
 # The mail text size's names, in Settings and over each message.

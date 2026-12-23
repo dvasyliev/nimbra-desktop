@@ -308,6 +308,12 @@ settings-grouped-how = Per raggruppare un mittente, fai clic destro su una sua c
 settings-grouped-none = Nessuno è raggruppato
 settings-grouped-remove = Rimuovi
 settings-grouped-count-none = Nessuno
+settings-priority = Mittenti prioritari
+settings-priority-what = La loro nuova posta va in Priorità, in cima alla posta in arrivo.
+settings-priority-how = Per aggiungere un mittente, apri una sua email e scegli Dai priorità nel menu ⋯.
+settings-priority-none = Nessun mittente prioritario
+settings-priority-remove = Rimuovi
+settings-priority-count-none = Nessuno
 settings-pictures = Immagini del profilo
 
 # The mail text size's names, in Settings and over each message.

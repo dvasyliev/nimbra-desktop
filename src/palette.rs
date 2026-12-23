@@ -80,6 +80,8 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
     ("mark-unread", "mail", true),
+    ("mark-priority", "inbox", true),
+    ("prioritize-sender", "zap", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),
     ("toggle-original", "eye", true),
@@ -332,6 +334,11 @@ impl Nimbra {
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
             .filter(|(id, _, _)| !(folders && *id == "label"))
+            // Priority is the inboxes' section.
+            .filter(|(id, _, _)| *id != "mark-priority" || inbox_like(self.mailbox))
+            .filter(|(id, _, _)| {
+                *id != "prioritize-sender" || self.priority_sender_at(self.selected).is_some()
+            })
             // Only with someone or a subject to go by.
             .filter(|(id, _, _)| {
                 let related = match *id {
@@ -358,6 +365,20 @@ impl Nimbra {
                         (t!("palette-hide-images"), PaletteRun::Command(id))
                     }
                     "reader-images" => (t!("palette-show-images"), PaletteRun::Command(id)),
+                    "mark-priority" if self.marking_removes() => {
+                        (t!("actions-menu-remove-priority"), PaletteRun::Command(id))
+                    }
+                    "mark-priority" => (t!("actions-menu-mark-priority"), PaletteRun::Command(id)),
+                    "prioritize-sender" => {
+                        let (from, on) = self.priority_sender_at(self.selected)?;
+                        let name = short(from.label(), 32);
+                        let said = if on {
+                            t!("actions-menu-unprioritize-name", name = name)
+                        } else {
+                            t!("actions-menu-prioritize-name", name = name)
+                        };
+                        (said, PaletteRun::Command(id))
+                    }
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = crate::shortcuts::label(id);

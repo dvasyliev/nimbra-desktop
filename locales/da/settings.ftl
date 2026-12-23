@@ -308,6 +308,12 @@ settings-grouped-how = Højreklik på en samtale fra en afsender, og vælg Saml 
 settings-grouped-none = Ingen er samlet
 settings-grouped-remove = Fjern
 settings-grouped-count-none = Ingen
+settings-priority = Prioriterede afsendere
+settings-priority-what = Deres nye mails havner under Prioritet øverst i indbakken.
+settings-priority-how = Åbn en mail fra afsenderen, og vælg Prioritér i menuen ⋯.
+settings-priority-none = Ingen prioriterede afsendere
+settings-priority-remove = Fjern
+settings-priority-count-none = Ingen
 settings-pictures = Profilbilleder
 
 # The mail text size's names, in Settings and over each message.

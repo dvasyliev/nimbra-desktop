@@ -311,6 +311,12 @@ settings-grouped-how = Për të grupuar një dërgues, kliko me të djathtën mb
 settings-grouped-none = Askush nuk është i grupuar
 settings-grouped-remove = Hiqe
 settings-grouped-count-none = Asnjë
+settings-priority = Dërgues me përparësi
+settings-priority-what = Posta e tyre e re shkon te Përparësia, në krye të postës hyrëse.
+settings-priority-how = Për të shtuar një dërgues, hapni një email të tij dhe zgjidhni Jepi përparësi te menyja ⋯.
+settings-priority-none = Nuk ka dërgues me përparësi
+settings-priority-remove = Hiq
+settings-priority-count-none = Asnjë
 settings-pictures = Fotot e profilit
 
 # The mail text size's names, in Settings and over each message.

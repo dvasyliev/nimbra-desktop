@@ -308,6 +308,12 @@ settings-grouped-how = Pour regrouper un expéditeur, faites un clic droit sur s
 settings-grouped-none = Personne n’est regroupé
 settings-grouped-remove = Retirer
 settings-grouped-count-none = Aucun
+settings-priority = Expéditeurs prioritaires
+settings-priority-what = Leurs nouveaux e-mails arrivent dans Prioritaires, en haut de la boîte de réception.
+settings-priority-how = Pour ajouter un expéditeur, ouvrez un de ses e-mails et choisissez Donner la priorité dans le menu ⋯.
+settings-priority-none = Aucun expéditeur prioritaire
+settings-priority-remove = Retirer
+settings-priority-count-none = Aucun
 settings-pictures = Photos de profil
 
 # The mail text size's names, in Settings and over each message.

@@ -118,6 +118,7 @@ list-mailbox-done = Færdig
 
 ## The list's sections
 
+list-section-priority = PRIORITET
 list-section-starred = STJERNEMARKERET
 list-section-rest = ALT ANDET
 
