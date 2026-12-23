@@ -118,6 +118,7 @@ list-mailbox-done = Ferdig
 
 ## The list's sections
 
+list-section-priority = PRIORITERT
 list-section-starred = STJERNEMERKET
 list-section-rest = ALT ANNET
 

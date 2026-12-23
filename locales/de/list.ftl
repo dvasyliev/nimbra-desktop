@@ -118,6 +118,7 @@ list-mailbox-done = Erledigt
 
 ## The list's sections
 
+list-section-priority = PRIORITÄT
 list-section-starred = MARKIERT
 list-section-rest = ALLES ANDERE
 

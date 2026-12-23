@@ -308,6 +308,12 @@ settings-grouped-how = Klik met de rechtermuisknop op een gesprek van een afzend
 settings-grouped-none = Niemand is gegroepeerd
 settings-grouped-remove = Verwijder
 settings-grouped-count-none = Geen
+settings-priority = Prioriteitsafzenders
+settings-priority-what = Hun nieuwe e-mail komt in Prioriteit, bovenaan het postvak IN.
+settings-priority-how = Open een e-mail van de afzender en kies Geef prioriteit in het menu ⋯.
+settings-priority-none = Geen prioriteitsafzenders
+settings-priority-remove = Verwijder
+settings-priority-count-none = Geen
 settings-pictures = Profielfoto’s
 
 # The mail text size's names, in Settings and over each message.

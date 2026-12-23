@@ -118,6 +118,7 @@ list-mailbox-done = Klaar
 
 ## The list's sections
 
+list-section-priority = PRIORITEIT
 list-section-starred = MET STER
 list-section-rest = AL HET ANDERE
 

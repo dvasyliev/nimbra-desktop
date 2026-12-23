@@ -308,6 +308,12 @@ settings-grouped-how = Για να ομαδοποιήσετε έναν αποσ�
 settings-grouped-none = Δεν έχει ομαδοποιηθεί κανείς
 settings-grouped-remove = Αφαίρεση
 settings-grouped-count-none = Κανένας
+settings-priority = Αποστολείς με προτεραιότητα
+settings-priority-what = Τα νέα τους μηνύματα πηγαίνουν στην Προτεραιότητα, στην κορυφή των εισερχομένων.
+settings-priority-how = Για να προσθέσετε αποστολέα, ανοίξτε ένα μήνυμά του και επιλέξτε Προτεραιότητα στο μενού ⋯.
+settings-priority-none = Κανένας αποστολέας με προτεραιότητα
+settings-priority-remove = Αφαίρεση
+settings-priority-count-none = Κανένας
 settings-pictures = Εικόνες προφίλ
 
 # The mail text size's names, in Settings and over each message.

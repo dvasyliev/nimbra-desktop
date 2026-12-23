@@ -318,6 +318,12 @@ settings-grouped-how = Aby zgrupować nadawcę, kliknij jego rozmowę prawym prz
 settings-grouped-none = Nikt nie jest zgrupowany
 settings-grouped-remove = Usuń
 settings-grouped-count-none = Brak
+settings-priority = Priorytetowi nadawcy
+settings-priority-what = Ich nowa poczta trafia do sekcji Priorytetowe na górze skrzynki odbiorczej.
+settings-priority-how = Aby dodać nadawcę, otwórz jego e-mail i wybierz Nadaj priorytet w menu ⋯.
+settings-priority-none = Brak priorytetowych nadawców
+settings-priority-remove = Usuń
+settings-priority-count-none = Brak
 settings-pictures = Zdjęcia profilowe
 
 # The mail text size's names, in Settings and over each message.

@@ -318,6 +318,12 @@ settings-grouped-how = Чтобы сгруппировать отправите�
 settings-grouped-none = Никто не сгруппирован
 settings-grouped-remove = Удалить
 settings-grouped-count-none = Нет
+settings-priority = Приоритетные отправители
+settings-priority-what = Их новые письма попадают в раздел «Приоритетные» вверху входящих.
+settings-priority-how = Чтобы добавить отправителя, откройте его письмо и выберите «Сделать приоритетным» в меню ⋯.
+settings-priority-none = Нет приоритетных отправителей
+settings-priority-remove = Убрать
+settings-priority-count-none = Нет
 settings-pictures = Фото профилей
 
 # The mail text size's names, in Settings and over each message.

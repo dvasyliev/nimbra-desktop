@@ -303,6 +303,12 @@ settings-grouped-how = 要将发件人分组，请右键点按其会话并选择
 settings-grouped-none = 没有已分组的人
 settings-grouped-remove = 移除
 settings-grouped-count-none = 无
+settings-priority = 优先发件人
+settings-priority-what = 他们的新邮件会进入收件箱顶部的“优先”。
+settings-priority-how = 要添加发件人，请打开其邮件，在 ⋯ 菜单中选择优先处理。
+settings-priority-none = 没有优先发件人
+settings-priority-remove = 移除
+settings-priority-count-none = 无
 settings-pictures = 头像
 
 # The mail text size's names, in Settings and over each message.

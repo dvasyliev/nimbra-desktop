@@ -118,6 +118,7 @@ list-mailbox-done = Kész
 
 ## The list's sections
 
+list-section-priority = KIEMELT
 list-section-starred = CSILLAGOZOTT
 list-section-rest = MINDEN MÁS
 

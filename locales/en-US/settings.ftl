@@ -323,6 +323,14 @@ settings-grouped-frequent-count = { $n ->
 }
 settings-grouped-frequent-all = Select all
 settings-grouped-frequent-group = Group selected
+settings-priority = Priority senders
+settings-priority-what = Their new mail goes to Priority, at the top of the inbox.
+# "Prioritize" is the menu item actions-menu-prioritize-name.
+settings-priority-how = To add a sender, open their email and choose Prioritize in its ⋯ menu.
+settings-priority-none = No priority senders
+settings-priority-remove = Remove
+# Beside "Priority senders" when there are none (else the number).
+settings-priority-count-none = None
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.

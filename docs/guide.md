@@ -22,6 +22,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - **Inbox categories.** People, Notifications and Newsletters, or Important and Other, each with its unread count: on for Gmail, and off for other accounts until you pick them in **Settings › Accounts**, on the account's page. Gmail's own categories are shown as they are; **Sort on Gmail too**, off until you turn it on, also moves automated mail out of Primary in Gmail itself. Plus Starred, Important, Snoozed, Reminders, Drafts, Sent, Done, All Mail, Spam, Trash and your labels. In the sidebar, a mailbox, label or account that holds unread mail has its name in bold; Drafts, Sent and Trash stay as they are.
 - **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works on every account.
 - **Group a sender's mail.** All the conversations from an address, or from everyone at a domain, share one row in the inbox; see [Grouping a sender's mail](#grouping-a-senders-mail).
+- **Priority senders.** New mail from the people you pick sits in a section of its own at the top of the inbox.
 - **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
 - **Every account in one place.** Several Gmail, Microsoft, IMAP and JMAP accounts, All inboxes merged newest first, one search across every account (or just the ones you pick), and replies that go out from the right address. Nimbra opens again on the account and mailbox you left.
 - **Spaces.** Group your accounts into Spaces, such as Work and Personal, each with its own sidebar, All inboxes, search and From menu, and switch between them with a click, a two-finger swipe or ⌃1 to ⌃9. A muted Space stays quiet; see [Spaces](#spaces).
@@ -104,6 +105,14 @@ Opening a thread marks it read; **Settings › Reading › Mark as read** can wa
 ⌘K opens the command palette: type what you want (an action, a mailbox, a label or an account) and press Return; every action shows its key, and the last row searches your mail for what you typed. See [Keyboard shortcuts](keys.md#command-palette-and-move-to).
 
 `/` or ⌘F opens search: matches from the mail on this Mac appear as you type, and the server's own results join a moment later. The panel shows the newest few; when there are more, its last row, **See all N results** (about N when the server can only estimate), opens them all, as Return on **All results** does. Search uses Gmail's syntax (`from:ana has:attachment newer_than:7d`). As you type a name, **People** offers up to three people: from Apple Contacts first while it is on, then people you write with, learnt from your mail (never your own addresses); picking one searches `with:` their address, which finds everything they sent you and everything you sent them or copied them on, on every kind of account. `with:` can also be typed. From All inboxes it searches every account at once, newest first; with several accounts, the chips under the field (or Tab) pick All accounts or one of them. IMAP servers understand `from:`, `to:`, `subject:`, `is:unread`, `has:attachment`, `newer_than:` and the like, and leave out what only Gmail has (`label:`, `category:`); a Gmail account added with an app password keeps all of Gmail's syntax.
+
+## Priority
+
+**Priority** is a section at the top of the inbox, above Starred and Everything else, on a tinted background. To prioritize a sender, open their mail and pick **Prioritize** and their name in the ⋯ menu (or right-click the conversation). That conversation moves to Priority at once, and so does their new mail; what else was already in the inbox stays where it is. A single conversation goes in or out with **Mark as priority** and **Remove from Priority**, under Mark as unread when you right-click it; the sender does not change. Both actions are in `⌘K` too, and `Z` undoes them.
+
+Reading or answering a conversation leaves it in Priority. One you removed comes back when a priority sender writes in it again. The section folds away with a click on its heading. A message that fails the sender check (DMARC) is not let in by the sender's address.
+
+**Settings › Appearance › Priority senders** lists the senders, each with **Remove**, which takes out what came in because of them and keeps what you marked yourself. With notifications narrowed, mail from a priority sender notifies anyway. The list is kept on this Mac and goes into a settings backup.
 
 ## Snooze and reminders
 

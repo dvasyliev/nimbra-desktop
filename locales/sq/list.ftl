@@ -118,6 +118,7 @@ list-mailbox-done = Kryer
 
 ## The list's sections
 
+list-section-priority = PËRPARËSI
 list-section-starred = TË PREFERUARAT
 list-section-rest = GJITHÇKA TJETËR
 

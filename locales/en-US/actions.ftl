@@ -4,6 +4,17 @@ actions-menu-mark-read = Mark as read
 actions-menu-mark-unread = Mark as unread
 actions-menu-star = Star
 actions-menu-unstar = Remove star
+actions-menu-mark-priority = Mark as priority
+actions-menu-remove-priority = Remove from Priority
+# $name is a sender. Their new mail goes to the Priority section.
+actions-menu-prioritize-name = Prioritize { $name }
+actions-menu-unprioritize-name = Stop prioritizing { $name }
+# In the Undo pill. $name is a sender.
+actions-priority-added = { $name } is now a priority sender
+actions-priority-stopped = Stopped prioritizing { $name }
+actions-priority-marked = Marked as priority
+actions-priority-taken-out = Removed from Priority
+actions-priority-full = The list of priority senders is full
 actions-menu-mark-done = Mark done
 actions-menu-move-to-inbox = Move to inbox
 actions-menu-move-to-trash = Move to trash

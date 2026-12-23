@@ -308,6 +308,12 @@ settings-grouped-how = Um einen Absender zu gruppieren, klicke mit der rechten M
 settings-grouped-none = Niemand ist gruppiert
 settings-grouped-remove = Entfernen
 settings-grouped-count-none = Keine
+settings-priority = Priorisierte Absender
+settings-priority-what = Ihre neuen E-Mails erscheinen unter Priorität, ganz oben im Posteingang.
+settings-priority-how = Öffne eine E-Mail des Absenders und wähle im Menü ⋯ Priorisieren.
+settings-priority-none = Keine priorisierten Absender
+settings-priority-remove = Entfernen
+settings-priority-count-none = Keine
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

@@ -113,6 +113,7 @@ list-mailbox-done = 完了
 
 ## The list's sections
 
+list-section-priority = 優先
 list-section-starred = スター付き
 list-section-rest = その他すべて
 

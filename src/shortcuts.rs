@@ -27,12 +27,13 @@ use crate::app::{
     AddLabel, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back,
     Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender, First,
     FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled,
-    GoSent, GoSnoozed, GoStarred, GroupSender, HideApp, HideWindow, Last, MarkDone, MarkUnread,
-    Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
-    PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll,
-    ReportSpam, SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
-    ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    GoSent, GoSnoozed, GoStarred, GroupSender, HideApp, HideWindow, Last, MarkDone, MarkPriority,
+    MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
+    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage,
+    PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads,
+    SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -210,6 +211,15 @@ pub static TABLE: &[Shortcut] = {
         s("mark-done", Organising, &["e"], M, boxed::<MarkDone>),
         s("mark-unread", Organising, &["u"], M, boxed::<MarkUnread>),
         s("toggle-star", Organising, &["s"], M, boxed::<ToggleStar>),
+        // No keys out of the box, as for the Find commands.
+        s("mark-priority", Organising, &[], M, boxed::<MarkPriority>),
+        s(
+            "prioritize-sender",
+            Organising,
+            &[],
+            M,
+            boxed::<PrioritizeSender>,
+        ),
         s("snooze", Organising, &["h"], None, boxed::<OpenSnooze>),
         s("move-to", Organising, &["v"], M, boxed::<MoveTo>),
         s("label", Organising, &["l"], M, boxed::<AddLabel>),

@@ -116,6 +116,9 @@ mod opened_emails;
 // The last account's mail, read at launch while the window is made.
 #[path = "prefetch.rs"]
 mod prefetch;
+// The inbox's Priority section: the senders and conversations in it.
+#[path = "prioritizing.rs"]
+mod prioritizing;
 pub(crate) use prefetch::start as prefetch;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
@@ -228,6 +231,9 @@ mod openpgp_keys_tests;
 #[path = "place_tests.rs"]
 mod place_tests;
 #[cfg(test)]
+#[path = "priority_tests.rs"]
+mod priority_tests;
+#[cfg(test)]
 #[path = "pull_tests.rs"]
 mod pull_tests;
 #[cfg(test)]
@@ -324,6 +330,8 @@ actions!(
         CopySenderAddress,
         /// The "Group mail from" menu for the thread's sender (`grouping_menu`).
         GroupSender,
+        MarkPriority,
+        PrioritizeSender,
         Compose,
         Reply,
         ReplyAll,
@@ -1610,6 +1618,9 @@ pub struct Nimbra {
     undo_grouping: Option<Vec<String>>,
     /// A label dropped in another (`drag_labels`): where Undo puts it back.
     undo_nested: Option<drag_labels::Nested>,
+    /// What Priority had before its last action, for `Z` to put back.
+    undo_priority: Option<prioritizing::Before>,
+    priority: prioritizing::Priority,
     /// The label being dragged in the sidebar, for its rows to show where it would go.
     dragged_label: Option<View>,
     /// The row that label is held over the middle of, and since when (`drag_labels`).
@@ -2530,6 +2541,7 @@ impl Nimbra {
             undo_message: None,
             undo_grouping: None,
             undo_nested: None,
+            undo_priority: None,
             dragged_label: None,
             nest_holding: Default::default(),
             next_pages: HashMap::new(),
@@ -2833,6 +2845,7 @@ impl Nimbra {
             group_mail_for: None,
             groups_due: false,
             reading_groups: false,
+            priority: prioritizing::Priority::load(&screen),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             sidebar_prefs: crate::sidebar_prefs::load(),
@@ -4393,13 +4406,11 @@ impl Nimbra {
         if self.sample_spaces {
             rows.sort_by_key(|&i| std::cmp::Reverse(self.mails[i].timestamp_ms));
         }
-        // Starred first: in the list's order, a folded section's rows left out (the open
+        // In sections: in the list's order, a folded section's rows left out (the open
         // thread stays open), so the keys move from one section to the next.
         if self.in_sections() {
-            rows.retain(|&i| {
-                i == self.selected || !self.folded_away(list::Section::of(self.mails[i].starred))
-            });
-            rows.sort_by_key(|&i| !self.mails[i].starred);
+            rows.retain(|&i| i == self.selected || !self.folded_away(self.section_at(i)));
+            rows.sort_by_key(|&i| self.section_at(i));
         }
         rows
     }
@@ -4409,9 +4420,7 @@ impl Nimbra {
         i < self.mails.len()
             && self.shows(i, &self.demo_query())
             && !self.is_beyond_the_list(i)
-            && (i == self.selected
-                || !self.folded_away(list::Section::of(self.mails[i].starred))
-                || !self.in_sections())
+            && (i == self.selected || !self.folded_away(self.section_at(i)) || !self.in_sections())
     }
 
     /// How many listed threads are unread, a folded section's too.
@@ -5838,11 +5847,12 @@ impl Nimbra {
         // Empty, with more out there that did not come: asked again in a while.
         self.tend_unlisted(cx);
         self.tend_groups(cx);
+        self.tend_priority(cx);
         // Infinite list: the next page starts loading a few screens before the end of the
         // list (or straight away when the list does not fill the pane yet), and one page is
         // kept ahead: a page that lands within that reach asks for the next one. A check
         // running meanwhile does not hold it up (`load_more` drops a page it outdated).
-        // Not under a folded Everything else (Starred first): its rows are not shown.
+        // Not under a folded Everything else (`in_sections`): its rows are not shown.
         if self.more_to_list()
             && !self.loading_more
             && !(self.in_sections() && self.folded_away(list::Section::Rest))
@@ -6149,6 +6159,16 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {
                 if this.aim(cx) {
                     this.toggle_unread(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &MarkPriority, _, cx| {
+                if this.aim(cx) {
+                    this.toggle_priority(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &PrioritizeSender, _, cx| {
+                if this.aim(cx) {
+                    this.toggle_priority_sender(this.selected, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &Trash, _, cx| {

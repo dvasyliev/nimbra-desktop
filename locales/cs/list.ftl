@@ -128,6 +128,7 @@ list-mailbox-done = Hotovo
 
 ## The list's sections
 
+list-section-priority = PRIORITNÍ
 list-section-starred = S HVĚZDIČKOU
 list-section-rest = VŠE OSTATNÍ
 

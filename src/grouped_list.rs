@@ -47,8 +47,8 @@ impl Stops {
 
 impl Nimbra {
     /// The groups among the `visible` rows, in the list's order. A sender with a single
-    /// conversation keeps its plain row; with Starred first, a starred one stands in
-    /// Starred, out of its group.
+    /// conversation keeps its plain row; one in Priority stands there, and with Starred first
+    /// a starred one in Starred, out of its group.
     ///
     /// None while one is open: the list is its conversations, each with its row.
     pub(super) fn sender_groups_in(&self, visible: &[usize]) -> Vec<SenderGroup> {
@@ -95,7 +95,7 @@ impl Nimbra {
         let grouped = set_of(&self.grouped);
         for &i in rows {
             let mail = &self.mails[i];
-            if self.look.starred_first && mail.starred {
+            if self.section_at(i) != list::Section::Rest {
                 continue;
             }
             let account = self.account_of(mail);

@@ -123,6 +123,8 @@ list-mailbox-done = Done
 
 ## The list's sections
 
+# The first section of an inbox: the new mail of priority senders, and what was marked.
+list-section-priority = PRIORITY
 list-section-starred = STARRED
 list-section-rest = EVERYTHING ELSE
 

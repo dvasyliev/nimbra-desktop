@@ -113,6 +113,7 @@ list-mailbox-done = 완료
 
 ## The list's sections
 
+list-section-priority = 우선
 list-section-starred = 별표 표시됨
 list-section-rest = 그 외 모두
 

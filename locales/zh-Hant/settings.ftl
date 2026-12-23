@@ -306,6 +306,12 @@ settings-grouped-how = 若要將寄件者分組，請在其對話上按右鍵並
 settings-grouped-none = 沒有已分組的人
 settings-grouped-remove = 移除
 settings-grouped-count-none = 無
+settings-priority = 優先寄件者
+settings-priority-what = 他們的新郵件會進入收件匣最上方的「優先」。
+settings-priority-how = 要新增寄件者，請開啟其郵件，在 ⋯ 選單中選擇優先處理。
+settings-priority-none = 沒有優先寄件者
+settings-priority-remove = 移除
+settings-priority-count-none = 無
 settings-pictures = 個人資料圖片
 
 # The mail text size's names, in Settings and over each message.

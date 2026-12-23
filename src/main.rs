@@ -64,6 +64,7 @@ mod popup;
 mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;
+mod priority_senders;
 #[cfg(not(target_os = "macos"))]
 mod program;
 mod quitting;

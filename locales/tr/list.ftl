@@ -118,6 +118,7 @@ list-mailbox-done = Bitenler
 
 ## The list's sections
 
+list-section-priority = ÖNCELİKLİ
 list-section-starred = YILDIZLI
 list-section-rest = DİĞER HER ŞEY
 

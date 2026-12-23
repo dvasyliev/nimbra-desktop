@@ -1,0 +1,249 @@
+//! The Priority section at the top of the inbox: what goes in, what takes it out, and Undo
+//! (in GPUI's test app, with a server in memory, as `app_tests`).
+
+use super::app_tests::{OneApp, launched_with};
+use super::list::Section;
+use super::*;
+use nimbra_core::testing::Fake;
+
+type Launched<'a> = (
+    OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+);
+
+fn settle(cx: &mut gpui::VisualTestContext) {
+    for _ in 0..10 {
+        cx.executor().advance_clock(Duration::from_millis(200));
+        cx.run_until_parked();
+    }
+}
+
+fn mail_from(id: &str, from: &str, at: i64) -> mail::Summary {
+    let mut thread = Fake::thread(id, &["INBOX"], at);
+    thread.sender_address = from.into();
+    thread.people = vec![mail::Met {
+        from: person(from),
+        ..Default::default()
+    }];
+    thread
+}
+
+fn person(address: &str) -> mail::Person {
+    mail::Person {
+        name: String::new(),
+        address: address.into(),
+    }
+}
+
+/// An inbox, newest first: `bob`, `ana`, `ana-older`.
+fn inbox(app: &mut gpui::TestAppContext) -> Launched<'_> {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    fake.add(mail_from("bob", "bob@example.com", now - 60_000));
+    fake.add(mail_from("ana", "ana@example.com", now - 120_000));
+    fake.add(mail_from("ana-older", "ana@example.com", now - 180_000));
+    let (one, _, nimbra, cx) = launched_with(app, std::slice::from_ref(&fake));
+    settle(cx);
+    (one, fake, nimbra, cx)
+}
+
+fn row(nimbra: &Nimbra, id: &str) -> usize {
+    nimbra
+        .mails
+        .iter()
+        .position(|m| m.id.as_deref() == Some(id))
+        .expect("listed")
+}
+
+/// The conversations in Priority, as listed.
+fn priority(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    settle(cx);
+    nimbra.read_with(cx, |nimbra, _| {
+        (nimbra.visible().into_iter())
+            .filter(|&i| nimbra.section_at(i) == Section::Priority)
+            .filter_map(|i| nimbra.mails[i].id.clone())
+            .collect()
+    })
+}
+
+fn arrive(
+    fake: &Fake,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    id: &str,
+    from: &str,
+) {
+    let at = chrono::Utc::now().timestamp_millis() + 60_000;
+    fake.add(mail_from(id, from, at));
+    fake.changes.lock().unwrap().threads = vec![id.to_string()];
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    settle(cx);
+}
+
+fn prioritize(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str, on: bool) {
+    nimbra.update(cx, |nimbra, cx| {
+        let at = row(nimbra, id);
+        let from = nimbra.mails[at].header.from.clone();
+        let from = crate::data::latest_writer(&nimbra.mails[at])
+            .cloned()
+            .unwrap_or(from);
+        nimbra.set_priority_sender(&from, Some(at), on, cx);
+    });
+}
+
+fn mark(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str, on: bool) {
+    nimbra.update(cx, |nimbra, cx| {
+        let at = row(nimbra, id);
+        nimbra.mark_priority(&[at], on, cx);
+    });
+}
+
+fn undo(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
+}
+
+#[test]
+fn prioritizing_a_sender_takes_this_conversation_and_their_new_mail() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    assert!(priority(&nimbra, cx).is_empty());
+    prioritize(&nimbra, cx, "ana", true);
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    nimbra.read_with(cx, |nimbra, _| {
+        let first = nimbra.visible()[0];
+        assert_eq!(nimbra.mails[first].id.as_deref(), Some("ana"));
+    });
+    arrive(&fake, &nimbra, cx, "new", "ana@example.com");
+    assert_eq!(priority(&nimbra, cx), ["new", "ana"]);
+    prioritize(&nimbra, cx, "ana", false);
+    assert!(priority(&nimbra, cx).is_empty());
+    undo(&nimbra, cx);
+    assert_eq!(priority(&nimbra, cx), ["new", "ana"]);
+}
+
+#[test]
+fn undo_of_prioritizing_leaves_the_conversation_and_its_sender_as_before() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    undo(&nimbra, cx);
+    assert!(priority(&nimbra, cx).is_empty());
+    arrive(&fake, &nimbra, cx, "new", "ana@example.com");
+    assert!(priority(&nimbra, cx).is_empty());
+}
+
+#[test]
+fn a_conversation_taken_out_stays_out_until_newer_mail() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    mark(&nimbra, cx, "ana", false);
+    assert!(priority(&nimbra, cx).is_empty());
+    arrive(&fake, &nimbra, cx, "ana", "ana@example.com");
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+}
+
+#[test]
+fn a_conversation_marked_by_hand_needs_no_sender_and_undo_takes_it_out() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    mark(&nimbra, cx, "bob", true);
+    assert_eq!(priority(&nimbra, cx), ["bob"]);
+    undo(&nimbra, cx);
+    assert!(priority(&nimbra, cx).is_empty());
+}
+
+#[test]
+fn what_is_in_priority_is_still_there_once_the_inbox_is_listed_again() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    mark(&nimbra, cx, "bob", true);
+    settle(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.priority.forget_read();
+        nimbra.select_mailbox(View::Trash, cx);
+    });
+    settle(cx);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(priority(&nimbra, cx), ["bob"]);
+}
+
+#[test]
+fn a_rows_menu_marks_under_the_read_item_and_names_the_sender() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    let labels = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            nimbra.update(cx, |nimbra, cx| {
+                let at = row(nimbra, "ana");
+                nimbra.toggle_menu(menus::Menu::Row(at), window, cx);
+            })
+        });
+        settle(cx);
+        nimbra.read_with(cx, |nimbra, _| {
+            (nimbra.row_actions.iter())
+                .map(|a| a.label().1.to_string())
+                .collect::<Vec<_>>()
+        })
+    };
+    let listed = labels(&nimbra, cx);
+    assert_eq!(listed[..2], ["Mark as unread", "Mark as priority"]);
+    nimbra.update(cx, |nimbra, cx| {
+        let at = row(nimbra, "ana");
+        nimbra.click_row(at, Default::default(), 1, cx);
+    });
+    settle(cx);
+    nimbra.update(cx, |nimbra, _| {
+        assert!(
+            (nimbra.message_menu(0).iter()).any(|(_, _, label)| label.starts_with("Prioritize "))
+        );
+    });
+}
+
+#[test]
+fn a_priority_conversation_of_a_grouped_sender_stands_alone() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.set_grouped(vec!["ana@example.com".into()], cx);
+    });
+    settle(cx);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert_eq!(nimbra.sender_groups_in(&nimbra.visible()).len(), 1);
+    });
+    mark(&nimbra, cx, "ana", true);
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    nimbra.read_with(cx, |nimbra, _| {
+        // One conversation left of hers: a plain row, no group of one.
+        assert!(nimbra.sender_groups_in(&nimbra.visible()).is_empty());
+    });
+}
+
+#[test]
+fn the_tinted_ground_runs_from_the_heading_to_the_last_priority_row() {
+    use super::list::{Slot, priority_ground};
+    let slots = [
+        Slot::Section(Section::Priority),
+        Slot::Row(0),
+        Slot::Row(1),
+        Slot::Section(Section::Rest),
+        Slot::Row(2),
+    ];
+    let ground = |k, section| priority_ground(&slots, k, section);
+    assert_eq!(ground(0, Section::Priority), Some((true, false)));
+    assert_eq!(ground(1, Section::Priority), Some((false, false)));
+    assert_eq!(ground(2, Section::Priority), Some((false, true)));
+    assert_eq!(ground(3, Section::Rest), None);
+    assert_eq!(ground(4, Section::Rest), None);
+    // Folded away, its heading is all of it.
+    let folded = [
+        Slot::Section(Section::Priority),
+        Slot::Section(Section::Rest),
+    ];
+    assert_eq!(
+        priority_ground(&folded, 0, Section::Priority),
+        Some((true, true))
+    );
+}
