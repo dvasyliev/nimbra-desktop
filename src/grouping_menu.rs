@@ -40,7 +40,54 @@ impl Grouping {
     }
 }
 
+/// What the screenshot states open beside the grouped list (`NIMBRA_SCREEN`).
+#[derive(Clone, Copy)]
+pub(super) enum OnStart {
+    /// The first group, as its own list.
+    Group,
+    /// The first group's right-click menu.
+    GroupMenu,
+    /// The open conversation's right-click menu.
+    RowMenu,
+    /// The open message's ⋯ menu.
+    MessageMenu,
+    /// Whom to group, by itself.
+    Choices,
+}
+
+impl OnStart {
+    pub(super) fn of(screen: &str) -> Option<Self> {
+        Some(match screen {
+            "grouped-open" => Self::Group,
+            "grouped-menu" => Self::GroupMenu,
+            "grouped-row" => Self::RowMenu,
+            "grouped-message" => Self::MessageMenu,
+            "grouped-choices" => Self::Choices,
+            _ => return None,
+        })
+    }
+}
+
 impl Nimbra {
+    pub(super) fn open_on_start(
+        &mut self,
+        opens: OnStart,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let groups = self.sender_groups_in(&self.shown_rows());
+        let Some(first) = groups.first() else {
+            return;
+        };
+        match opens {
+            OnStart::Group => self.open_group(&first.entry, false, cx),
+            OnStart::GroupMenu => self.open_sender_group_menu_by_keys(first.rows[0], window, cx),
+            OnStart::RowMenu => self.open_row_menu_by_keys(self.selected, window, cx),
+            OnStart::MessageMenu => self.toggle_menu(Menu::Message(0), window, cx),
+            OnStart::Choices => self.open_grouping_here(window, cx),
+        }
+    }
+
     /// The menu for the person the conversation in `row` is with: none when it is only
     /// with yourself.
     pub(super) fn grouping_of_row(&self, row: usize) -> Option<Grouping> {

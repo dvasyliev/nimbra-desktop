@@ -1841,6 +1841,9 @@ pub struct Nimbra {
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
     more_on_start: bool,
+    /// NIMBRA_SCREEN=grouped-open, grouped-menu, grouped-row, grouped-message or
+    /// grouped-choices: what of a grouped sender opens once the window is drawn.
+    grouped_on_start: Option<grouping_menu::OnStart>,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
     queue_on_start: bool,
     /// NIMBRA_SCREEN=queue-toast: the move's Undo pill, not Actions (screenshots).
@@ -2235,6 +2238,7 @@ impl Nimbra {
         // With its Spaces, each sample account has an inbox of its own.
         let mails = match (demo, sample_spaces) {
             (true, true) => crate::data::sample_accounts::inboxes(),
+            (true, false) if screen.contains("grouped") => crate::data::sample_groups::inbox(),
             (true, false) => inbox(),
             (false, _) => Vec::new(),
         };
@@ -2715,6 +2719,7 @@ impl Nimbra {
             snooze_keys: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
+            grouped_on_start: grouping_menu::OnStart::of(&screen),
             queue_on_start: screen.starts_with("queue") && screen != "queue-toast",
             queue_toast_on_start: screen == "queue-toast",
             send_later_on_start: match screen.as_str() {
@@ -2814,7 +2819,12 @@ impl Nimbra {
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
             list_width,
             look: crate::list_look::load(),
-            grouped: crate::sender_groups::load(),
+            // NIMBRA_SCREEN=grouped and its like: the sample's own groups.
+            grouped: if screen.contains("grouped") {
+                crate::data::sample_groups::GROUPED.map(String::from).into()
+            } else {
+                crate::sender_groups::load()
+            },
             grouping: None,
             group_cursor: None,
             open_group: None,
@@ -3250,6 +3260,10 @@ impl Nimbra {
             // settings-accounts-picture: the first account shows as having a picture of the
             // user's own, in memory only, for its ×.
             let chosen = screen == "settings-accounts-picture";
+            // settings-grouped: the grouped senders' page; settings-grouped-row: the row in
+            // Appearance that opens it, scrolled into view.
+            let grouped = screen == "settings-grouped";
+            let row = (screen == "settings-grouped-row").then_some("grouped-senders");
             // After the main window is up.
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -3259,7 +3273,16 @@ impl Nimbra {
                     if chosen && let Some(first) = this.settings.accounts.first() {
                         this.chosen_photos.insert(first.id.clone());
                     }
-                    this.open_settings_on(Some(tab), None, cx)
+                    this.open_settings_with(Some(tab), None, false, row, cx);
+                    if grouped {
+                        // Once the window is there: it opens after this update.
+                        let me = cx.entity();
+                        cx.defer(move |cx| {
+                            if let Some(settings) = me.read(cx).settings_window {
+                                settings.update(cx, |s, _, cx| s.open_grouped_page(cx)).ok();
+                            }
+                        });
+                    }
                 })
                 .ok();
             })
@@ -5627,6 +5650,15 @@ impl Nimbra {
             cx.defer_in(window, |this, window, cx| {
                 this.toggle_menu(Menu::More, window, cx)
             });
+        }
+        if let Some(opens) = self.grouped_on_start.take() {
+            // Once the list and the message are drawn: a menu opens at what it is for.
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                this.update_in(cx, |this, window, cx| this.open_on_start(opens, window, cx))
+                    .ok();
+            })
+            .detach();
         }
         if std::mem::take(&mut self.queue_toast_on_start)
             && let Some(job) = self.jobs.first()

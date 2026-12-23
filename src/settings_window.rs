@@ -96,6 +96,8 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
+    ("settings-grouped", Tab::Appearance),
+    ("settings-grouped-row", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -1014,6 +1016,12 @@ impl SettingsWindow {
     /// Accounts shows `account`'s page (`account_page`).
     pub(super) fn open_account_page(&mut self, account: Option<String>) {
         self.editing_account = account;
+    }
+
+    /// Appearance shows the grouped senders' page (`grouped_page`).
+    pub(super) fn open_grouped_page(&mut self, cx: &mut Context<Self>) {
+        self.grouped_page = true;
+        cx.notify();
     }
 
     /// The control with the stop `id` focused and scrolled into view once the page draws,

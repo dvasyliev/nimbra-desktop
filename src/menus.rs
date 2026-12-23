@@ -373,6 +373,8 @@ pub(super) fn remove_popup<V: 'static>(handle: gpui::WindowHandle<V>, cx: &mut A
 /// What a menu row has beside its label: the card's border (1) and padding (6) and the row's
 /// padding (10) on each side, and the icon (16) with its gap (10).
 pub(super) const MENU_ROW_CHROME: f32 = 2. * (1. + 6. + 10.) + 16. + 10.;
+/// The arrow of a row that opens a submenu (14), with its gap (10).
+const MENU_ARROW: f32 = 14. + 10.;
 
 /// Pop-up windows draw their card's shadow themselves, in a see-through margin, only where
 /// the window server leaves a see-through window alone (macOS, Windows). A Linux compositor
@@ -3367,9 +3369,13 @@ impl Nimbra {
             // signature's name), rather than cutting it off.
             let longest = items
                 .iter()
-                .map(|(_, label, _)| label)
-                .chain(&heading)
-                .map(|label| text_width(label, 13., crate::theme::SANS, cx))
+                .enumerate()
+                .map(|(row, (_, label, _))| (label, arrows.contains(&row)))
+                .chain(heading.iter().map(|heading| (heading, false)))
+                .map(|(label, arrow)| {
+                    let arrow = if arrow { MENU_ARROW } else { 0. };
+                    text_width(label, 13., crate::theme::SANS, cx) + arrow
+                })
                 .fold(0., f32::max);
             let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME).ceil());
             // A label's whole name can be long: the picker cuts it off.

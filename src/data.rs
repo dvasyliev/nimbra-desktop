@@ -1064,6 +1064,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
 const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 
 pub mod sample_accounts;
+pub mod sample_groups;
 
 #[cfg(test)]
 mod tests {
