@@ -268,6 +268,11 @@ impl Nimbra {
         if self.mails.get(i).is_some_and(|m| self.draft_saving(m)) {
             return;
         }
+        // The second click of the two that opened a group, or went back from it, lands on the
+        // list just put there: it chose nothing of it.
+        if std::mem::take(&mut self.list_swapped) && clicks >= 2 {
+            return;
+        }
         // A row chosen: a thread asked for earlier does not take over when it is listed.
         self.open_when_listed = None;
         self.group_cursor = None;
@@ -368,7 +373,7 @@ impl Nimbra {
         if !self.space_lights() {
             return None;
         }
-        self.space_start_in(&self.list_slots(&self.visible()))
+        self.space_start_in(&self.list_slots(&self.shown_rows()))
     }
 
     /// `space_start` among `slots`, the list as shown: the list builds them each frame
@@ -1839,9 +1844,13 @@ impl Nimbra {
     /// and acted on), it stays that way: the next thread is neither opened nor read, as
     /// nobody opened it.
     pub(super) fn after_removed(&mut self, cx: &mut Context<Self>) {
-        // Only groups are left, and nothing of a group opens by itself.
+        // Only groups are left, and nothing of a group opens by itself. Nor does anything
+        // when the one done had no row in the list: none takes its place.
         if self.done.get(self.selected) == Some(&true) && self.any_visible() {
+            let off = self.off_the_list();
+            self.leave_gone_group();
             self.select_first();
+            self.reader_idle |= off;
         }
         if self.no_split() {
             self.show_list(true, cx);
@@ -2185,17 +2194,17 @@ impl Nimbra {
                 .map(|m| self.thread_key(m));
         }
         self.unread_only = unread_only;
-        let visible = self.visible();
-        if !visible.contains(&self.selected) {
+        let nothing = self.shown_rows().is_empty();
+        if !self.visible().contains(&self.selected) {
             // Kept as it is when nothing is listed, to open again back in All.
-            if !visible.is_empty() {
+            if !nothing {
                 self.select_first();
             }
         }
         let now = self.mails.get(self.selected).map(|m| self.thread_key(m));
         if switched && unread_only {
             self.unread_return = open.map(|before| {
-                let picked = (now.as_ref() != Some(&before) && !visible.is_empty())
+                let picked = (now.as_ref() != Some(&before) && !nothing)
                     .then(|| now.clone())
                     .flatten();
                 (before, picked)

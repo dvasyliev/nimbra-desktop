@@ -1256,7 +1256,7 @@ impl Nimbra {
         );
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
-        let visible = self.visible();
+        let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
             let near = [at.checked_sub(1), at.checked_add(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {

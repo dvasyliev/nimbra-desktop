@@ -162,6 +162,8 @@ list-row-messages-a11y =
        *[other] { $n } zpráv
     }
 list-row-group-a11y = Skupina
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Zpět do doručené pošty
 list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
 list-loading-a11y = Načítání pošty

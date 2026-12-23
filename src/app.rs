@@ -185,6 +185,8 @@ mod sample_spaces;
 mod group_row;
 #[path = "grouped_list.rs"]
 mod grouped_list;
+#[path = "open_group.rs"]
+mod open_group;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
@@ -2021,6 +2023,11 @@ pub struct Nimbra {
     /// The group whose row the keys are on, by its entry among `grouped`: nothing of it is
     /// open, and no conversation is aimed at.
     group_cursor: Option<String>,
+    /// The group whose conversations are the list now (`open_group.rs`).
+    open_group: Option<open_group::OpenGroup>,
+    /// A click just put another list under the pointer: a double-click's second half does
+    /// nothing to it.
+    list_swapped: bool,
     /// The groups' conversations in the mail kept on this Mac, by mailbox, and what they
     /// were read for (`grouped_list.rs`).
     group_mail: HashMap<View, Vec<Mail>>,
@@ -2797,6 +2804,8 @@ impl Nimbra {
             look: crate::list_look::load(),
             grouped: crate::sender_groups::load(),
             group_cursor: None,
+            open_group: None,
+            list_swapped: false,
             group_mail: HashMap::new(),
             group_mail_for: None,
             groups_due: false,
@@ -4343,7 +4352,7 @@ impl Nimbra {
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
             .collect();
-        self.drop_unshown_beyond(&mut rows);
+        self.drop_unshown_beyond(&mut rows, true);
         // The sample's arrivals (kept after its other rows) on top, the newest first.
         if self.sample_spaces {
             rows.sort_by_key(|&i| std::cmp::Reverse(self.mails[i].timestamp_ms));
@@ -4414,6 +4423,7 @@ impl Nimbra {
     fn any_visible(&self) -> bool {
         let query = self.demo_query();
         (0..self.mails.len()).any(|i| !self.mails[i].beyond && self.shows(i, &query))
+            || (self.open_group.is_some() && !self.shown_rows().is_empty())
     }
 
     /// The sample data is searched locally, for this.
@@ -4489,8 +4499,13 @@ impl Nimbra {
             // Moved on: a thread asked for earlier does not take over when it is listed.
             self.open_when_listed = None;
             let stops = self.stops();
-            if let Some(pos) = self.cursor_in(&stops) {
-                let next = keyboard::step(pos, delta, stops.slots.len());
+            let next = match self.cursor_in(&stops) {
+                Some(pos) => Some(keyboard::step(pos, delta, stops.slots.len())),
+                None if stops.slots.is_empty() || !self.off_the_list() => None,
+                None if delta.abs() == 1 => Some(0),
+                None => Some(keyboard::step(0, delta, stops.slots.len())),
+            };
+            if let Some(next) = next {
                 match stops.slots[next] {
                     list::Slot::Row(row) => {
                         self.open(row);
@@ -5783,7 +5798,7 @@ impl Nimbra {
         // kept ahead: a page that lands within that reach asks for the next one. A check
         // running meanwhile does not hold it up (`load_more` drops a page it outdated).
         // Not under a folded Everything else (Starred first): its rows are not shown.
-        if self.more().is_some()
+        if self.more_to_list()
             && !self.loading_more
             && !(self.in_sections() && self.folded_away(list::Section::Rest))
             && (!self.list_laid_out()
@@ -6272,7 +6287,11 @@ impl Nimbra {
                     this.leave_sidebar(cx);
                 } else if !this.picked.is_empty() && !this.palette {
                     this.clear_picked(cx);
-                } else if this.list_fills() && this.list_cursor && !this.palette {
+                } else if this.list_fills()
+                    && this.list_cursor
+                    && this.open_group.is_none()
+                    && !this.palette
+                {
                     // No split: the keyboard's lit row goes dark, as when the list first shows.
                     this.list_cursor = false;
                     cx.notify();
@@ -6288,6 +6307,8 @@ impl Nimbra {
                     this.request_close_compose(cx);
                 } else if this.no_split() && !this.list_open && !this.palette {
                     this.show_list(true, cx);
+                } else if this.open_group.is_some() && !this.palette {
+                    this.close_group(cx);
                 } else if !this.no_split() && !this.reader_idle && !this.palette {
                     // Beside the list: the open thread closes, back to the idle pane.
                     this.reader_idle = true;
@@ -6306,6 +6327,8 @@ impl Nimbra {
                     this.run_palette(cx);
                 } else if this.pane == Pane::Sidebar {
                     this.open_sidebar_row(cx);
+                } else if let Some(entry) = this.group_cursor.clone() {
+                    this.open_group(&entry, true, cx);
                 } else if this.list_fills() {
                     // No split: the thread under the cursor, in the list's place.
                     if this.visible().contains(&this.selected) && this.aim(cx) {

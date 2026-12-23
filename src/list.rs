@@ -277,7 +277,7 @@ impl Nimbra {
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
-        self.selecting_all = (self.more().is_some() && self.picked.len() < SELECT_ALL_MOST)
+        self.selecting_all = (self.more_to_list() && self.picked.len() < SELECT_ALL_MOST)
             .then_some((self.mailbox, self.picked.len()));
         cx.notify();
     }
@@ -298,7 +298,7 @@ impl Nimbra {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
         let capped = self.picked.len() >= SELECT_ALL_MOST;
-        let more = self.more().is_some() && !capped;
+        let more = self.more_to_list() && !capped;
         self.selecting_all = more.then_some((view, self.picked.len()));
         if capped {
             self.notice = Some(t!(
@@ -1640,9 +1640,9 @@ impl Nimbra {
         cx.defer(move |cx| {
             this.update(cx, |this, cx| {
                 let none = listed_empty
-                    || (this.unread_shown() == 0
+                    || (this.unread_here() == 0
                         && !this.fetching()
-                        && (this.aimless() || this.visible().is_empty()));
+                        && (this.aimless() || this.shown_rows().is_empty()));
                 if this.unread_only && none {
                     this.set_unread_only(false, cx);
                 }
@@ -1657,13 +1657,14 @@ impl Nimbra {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let unread = self.unread_shown();
+        let unread = self.unread_here();
         if unread == 0 {
             self.leave_empty_unread(false, cx);
         }
         // Words only a screen reader needs, looked up only while one listens.
         let listening = window.is_a11y_active();
-        let slots = self.list_slots(&self.visible());
+        let shown = self.shown_rows();
+        let slots = self.list_slots(&shown);
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
         // fixed width, so the active look behind them can slide from one to the other (and
@@ -1992,6 +1993,7 @@ impl Nimbra {
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t))
+            .children(self.group_heading(t, shown.len(), cx))
             .child(self.rows(t, &slots, window, cx))
     }
 
@@ -2019,7 +2021,7 @@ impl Nimbra {
         }
         let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
         let groups = if slots.iter().any(|s| matches!(s, Slot::Group(_))) {
-            self.sender_groups_in(&self.visible())
+            self.sender_groups_in(&self.shown_rows())
         } else {
             vec![]
         };
@@ -2152,7 +2154,9 @@ impl Nimbra {
             .id("rows")
             // The conversations, for a screen reader: a list named after the mailbox.
             .role(gpui::Role::ListBox)
-            .when(listening, |d| d.aria_label(self.inbox_name()))
+            .when(listening, |d| {
+                d.aria_label(self.open_group_name().unwrap_or_else(|| self.inbox_name()))
+            })
             .accessibility_id("thread-rows")
             .flex()
             .flex_col()
@@ -2217,7 +2221,7 @@ impl Nimbra {
                                 let group = groups.iter().find(|g| g.rows[0] == i);
                                 div()
                                     .children(group.map(|group| {
-                                        self.group_row(t, group, look, spoken)
+                                        self.group_row(t, group, look, spoken, cx)
                                             .when(edged && *slot == target_slot, |row| {
                                                 row.child(crate::ui::focus_edge(t, ROW_RADIUS))
                                             })
@@ -2300,9 +2304,9 @@ impl Nimbra {
 
     /// Whether the list is in sections: Starred first (Settings › Appearance), in an inbox
     /// (All inboxes and Split Inbox's tabs too) with starred threads listed. Without any,
-    /// it is the plain list.
+    /// it is the plain list; so is an open group.
     pub(super) fn in_sections(&self) -> bool {
-        if !self.look.starred_first || !inbox_like(self.mailbox) {
+        if !self.look.starred_first || !inbox_like(self.mailbox) || self.open_entry().is_some() {
             return false;
         }
         let query = self.demo_query();
@@ -2402,12 +2406,12 @@ impl Nimbra {
                     .iter()
                     .map(|&i| (i, self.mails[i].starred, self.mails[i].age)),
                 |section| self.folded_away(section),
-                self.more().is_some(),
+                self.more_to_list(),
             );
         }
         let mut slots = slots(
             visible.iter().map(|&i| (i, self.mails[i].age)),
-            self.more().is_some(),
+            self.more_to_list(),
         );
         // Scheduled is ahead in time, soonest first: no groups over it.
         if self.in_scheduled() {
@@ -2443,7 +2447,7 @@ impl Nimbra {
         if height <= 0. {
             return None;
         }
-        let slots = self.list_slots(&self.visible());
+        let slots = self.list_slots(&self.shown_rows());
         let row_h = self.row_height();
         let lead = self.pull_lead();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
@@ -2458,7 +2462,7 @@ impl Nimbra {
     /// Scrolls the list by as much as the anchor's thread (`list_anchor`) moved, so it stays
     /// where it was on screen.
     pub(super) fn hold_anchor(&self, (key, top): (ThreadKey, f32)) {
-        let slots = self.list_slots(&self.visible());
+        let slots = self.list_slots(&self.shown_rows());
         let Some(k) = slots.iter().position(|s| {
             s.mail()
                 .is_some_and(|i| self.thread_key(&self.mails[i]) == key)

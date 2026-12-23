@@ -141,6 +141,8 @@ list-row-messages-a11y =
        *[other] { $n } 封邮件
     }
 list-row-group-a11y = 分组
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = 返回收件箱
 list-row-invite-a11y = 邀请
 list-row-attachments-a11y = 附件
 list-loading-a11y = 正在载入邮件

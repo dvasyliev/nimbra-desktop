@@ -316,7 +316,7 @@ impl Nimbra {
     pub(super) fn toggle_unread_only(&mut self, cx: &mut Context<Self>) {
         if self.unread_only {
             self.set_unread_only(false, cx);
-        } else if self.unread_shown() > 0 {
+        } else if self.unread_here() > 0 {
             self.set_unread_only(true, cx);
         }
     }

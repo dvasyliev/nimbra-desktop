@@ -1,7 +1,7 @@
 //! The row that stands for a grouped sender's conversations in the inbox: an ordinary
 //! row's look, with how many conversations it holds and the second one's subject where the
-//! start of the email goes. It opens as a list, so it has no pick box, quick actions, swipe
-//! or drag.
+//! start of the email goes. It opens as a list (`open_group.rs`), so it has no pick box,
+//! quick actions, swipe or drag.
 
 use super::grouped_list::SenderGroup;
 use super::*;
@@ -69,6 +69,7 @@ impl Nimbra {
         group: &SenderGroup,
         look: GroupLook,
         spoken: Option<RowSpoken>,
+        cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let GroupLook { striped, lit } = look;
         let said = self.group_said(group);
@@ -190,6 +191,7 @@ impl Nimbra {
         } else {
             t.surface
         };
+        let entry = group.entry.clone();
         div()
             .id(SharedString::from(format!("group-{}", group.entry)))
             .debug_selector(|| "group-row".into())
@@ -202,6 +204,12 @@ impl Nimbra {
                     .when(set.active, |d| d.aria_active_descendant())
             })
             .press(t)
+            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                // Not the second click of the two that went back to the inbox.
+                if event.click_count() < 2 || !this.list_swapped {
+                    this.open_group(&entry, false, cx);
+                }
+            }))
             .relative()
             .flex()
             .flex_none()

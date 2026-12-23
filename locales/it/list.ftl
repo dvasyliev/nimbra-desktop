@@ -148,6 +148,8 @@ list-row-messages-a11y =
        *[other] { $n } messaggi
     }
 list-row-group-a11y = Gruppo
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Torna alla posta in arrivo
 list-row-invite-a11y = Invito
 list-row-attachments-a11y = Allegati
 list-loading-a11y = Caricamento della posta

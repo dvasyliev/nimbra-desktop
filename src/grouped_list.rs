@@ -49,24 +49,19 @@ impl Nimbra {
     /// The groups among the `visible` rows, in the list's order. A sender with a single
     /// conversation keeps its plain row; with Starred first, a starred one stands in
     /// Starred, out of its group.
+    ///
+    /// None while one is open: the list is its conversations, each with its row.
     pub(super) fn sender_groups_in(&self, visible: &[usize]) -> Vec<SenderGroup> {
-        let mut groups: Vec<SenderGroup> = Vec::new();
-        if self.grouped.is_empty() || !inbox_like(self.mailbox) {
-            return groups;
+        if self.open_entry().is_some() {
+            return Vec::new();
         }
-        let mut own: HashMap<&str, Vec<String>> = HashMap::new();
-        for &i in visible {
-            let mail = &self.mails[i];
-            if self.look.starred_first && mail.starred {
-                continue;
-            }
-            let account = self.account_of(mail);
-            let own = own
-                .entry(account)
-                .or_insert_with(|| self.own_addresses(account));
-            let Some(entry) = entry_of(&self.grouped, &mail.row, own) else {
-                continue;
-            };
+        self.groups_among(visible)
+    }
+
+    /// `sender_groups_in`, whether or not a group is open.
+    fn groups_among(&self, rows: &[usize]) -> Vec<SenderGroup> {
+        let mut groups: Vec<SenderGroup> = Vec::new();
+        for (i, entry) in self.entries_among(rows) {
             match groups.iter_mut().find(|g| g.entry == entry) {
                 Some(group) => group.rows.push(i),
                 None => groups.push(SenderGroup {
@@ -79,10 +74,42 @@ impl Nimbra {
         groups
     }
 
-    /// The conversations with a row of their own: `visible` without those in a group. Only
+    /// Those of `rows` grouped under `entry`, in their order.
+    pub(super) fn rows_of(&self, entry: &str, rows: &[usize]) -> Vec<usize> {
+        let of_entry = self.entries_among(rows).into_iter();
+        of_entry
+            .filter(|(_, e)| *e == entry)
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    /// Those of `rows` whose sender is grouped, each with its entry.
+    fn entries_among(&self, rows: &[usize]) -> Vec<(usize, &str)> {
+        let mut found = Vec::new();
+        if self.grouped.is_empty() || !inbox_like(self.mailbox) {
+            return found;
+        }
+        let mut own: HashMap<&str, Vec<String>> = HashMap::new();
+        for &i in rows {
+            let mail = &self.mails[i];
+            if self.look.starred_first && mail.starred {
+                continue;
+            }
+            let account = self.account_of(mail);
+            let own = own
+                .entry(account)
+                .or_insert_with(|| self.own_addresses(account));
+            if let Some(entry) = entry_of(&self.grouped, &mail.row, own) {
+                found.push((i, entry));
+            }
+        }
+        found
+    }
+
+    /// The conversations with a row of their own: `shown_rows` without those in a group. Only
     /// these are selected by themselves, picked, or read ahead.
     pub(super) fn own_rows(&self) -> Vec<usize> {
-        let visible = self.visible();
+        let visible = self.shown_rows();
         let grouped: HashSet<usize> = self
             .sender_groups_in(&visible)
             .into_iter()
@@ -95,7 +122,7 @@ impl Nimbra {
     }
 
     pub(super) fn stops(&self) -> Stops {
-        let visible = self.visible();
+        let visible = self.shown_rows();
         let groups = self.sender_groups_in(&visible);
         Stops {
             slots: stops_of(&visible, &groups),
@@ -159,11 +186,21 @@ impl Nimbra {
         first.is_some_and(|slot| self.light_group(slot, &stops))
     }
 
+    /// The conversation the reader shows has no row here to go on from: a group was opened
+    /// beside it, or it is further down than the list is loaded. The keys start at the top.
+    pub(super) fn off_the_list(&self) -> bool {
+        self.open_entry().is_some() || self.mails.get(self.selected).is_some_and(|m| m.beyond)
+    }
+
     /// The next stop below the keys with unread mail, in the list's order: a conversation,
     /// or a group with any. None at the end of the list: it does not wrap.
     pub(super) fn next_unread_in(&self, stops: &Stops) -> Option<Slot> {
-        let at = self.cursor_in(stops)?;
-        stops.slots[at + 1..]
+        let from = match self.cursor_in(stops) {
+            Some(at) => at + 1,
+            None if self.off_the_list() => 0,
+            None => return None,
+        };
+        stops.slots[from..]
             .iter()
             .copied()
             .find(|&slot| self.unread_at(slot, stops))
@@ -191,7 +228,7 @@ impl Nimbra {
             self.selected = first;
             return true;
         }
-        let visible = self.visible();
+        let visible = self.shown_rows();
         self.selected = visible.first().copied().unwrap_or(0);
         if visible.is_empty() {
             return true;
@@ -203,7 +240,7 @@ impl Nimbra {
     /// The row that takes the place of `index` once it leaves the list: the next one of its
     /// own, else the one before. None when only groups are left.
     pub(super) fn row_after(&self, index: usize) -> Option<usize> {
-        let visible = self.visible();
+        let visible = self.shown_rows();
         let own: HashSet<usize> = self.own_rows().into_iter().collect();
         let at = visible.iter().position(|i| *i == index)?;
         let is_own = |i: &&usize| own.contains(i);
@@ -218,10 +255,11 @@ impl Nimbra {
     /// conversation that joined a group is not picked, nor under the keys by itself.
     pub(super) fn tend_groups(&mut self, cx: &mut Context<Self>) {
         self.read_group_mail(cx);
+        self.leave_gone_group();
         if self.grouped.is_empty() && self.group_cursor.is_none() {
             return;
         }
-        let groups = self.sender_groups_in(&self.visible());
+        let groups = self.sender_groups_in(&self.shown_rows());
         self.group_cursor
             .take_if(|lit| !groups.iter().any(|g| g.entry == *lit));
         let picked = self.picked.len();
@@ -242,13 +280,19 @@ impl Nimbra {
         for mail in list.iter_mut() {
             mail.beyond = false;
         }
-        if self.group_mail_for.as_ref() != Some(&(self.account_gen, self.grouped.clone())) {
-            return;
+        let read = self.group_mail_for.as_ref() == Some(&(self.account_gen, self.grouped.clone()));
+        let kept = self.group_mail.get(&self.mailbox).filter(|_| read);
+        let mut late = kept.cloned().unwrap_or_default();
+        // One open in the reader that has left its group stays open.
+        if let Some(open) = self.mails.get(self.selected).filter(|m| m.beyond)
+            && self.done.get(self.selected) == Some(&false)
+            && !self.reader_waits()
+            && (!read || self.entries_among(&[self.selected]).is_empty())
+        {
+            late.push(open.clone());
         }
-        if let Some(kept) = self.group_mail.get(&self.mailbox) {
-            let key = |mail: &Mail| self.thread_key(mail);
-            crate::listing::insert_by_date(list, kept.clone(), key, |mail| mail.timestamp_ms);
-        }
+        let key = |mail: &Mail| self.thread_key(mail);
+        crate::listing::insert_by_date(list, late, key, |mail| mail.timestamp_ms);
     }
 
     /// `add_whole_groups` for a list just put on screen.
@@ -268,21 +312,30 @@ impl Nimbra {
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
             .collect();
-        self.drop_unshown_beyond(&mut rows);
+        self.drop_unshown_beyond(&mut rows, true);
         !rows.contains(&i)
     }
 
-    /// Leaves out of `rows` those `is_beyond_the_list` says are.
-    pub(super) fn drop_unshown_beyond(&self, rows: &mut Vec<usize>) {
+    /// Leaves out of `rows` those `is_beyond_the_list` says are. `open`: the open group's
+    /// stay, and so does the conversation in the reader.
+    pub(super) fn drop_unshown_beyond(&self, rows: &mut Vec<usize>, open: bool) {
         if !rows.iter().any(|&i| self.mails[i].beyond) {
             return;
         }
-        let shown: HashSet<usize> = self
-            .sender_groups_in(rows)
+        let mut shown: HashSet<usize> = self
+            .groups_among(rows)
             .into_iter()
             .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
             .flat_map(|g| g.rows)
             .collect();
+        if open {
+            if let Some(entry) = self.open_entry() {
+                shown.extend(self.rows_of(entry, rows));
+            }
+            if !self.reader_waits() {
+                shown.insert(self.selected);
+            }
+        }
         rows.retain(|i| !self.mails[*i].beyond || shown.contains(i));
     }
 

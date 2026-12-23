@@ -148,6 +148,8 @@ list-row-messages-a11y =
        *[other] { $n } μηνύματα
     }
 list-row-group-a11y = Ομάδα
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Πίσω στα Εισερχόμενα
 list-row-invite-a11y = Πρόσκληση
 list-row-attachments-a11y = Συνημμένα
 list-loading-a11y = Φόρτωση αλληλογραφίας

@@ -148,6 +148,8 @@ list-row-messages-a11y =
        *[other] { $n } viestiä
     }
 list-row-group-a11y = Ryhmä
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Takaisin saapuneisiin
 list-row-invite-a11y = Kutsu
 list-row-attachments-a11y = Liitteet
 list-loading-a11y = Ladataan postia

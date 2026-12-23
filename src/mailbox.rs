@@ -241,8 +241,10 @@ impl Nimbra {
         })
     }
 
-    /// Saves the current listing (minus threads cleared from it) for a later return.
+    /// Saves the current listing (minus threads cleared from it) for a later return, as the
+    /// mailbox is left: a group open in it closes.
     pub(super) fn remember_mailbox(&mut self) {
+        self.leave_group();
         if self.is_demo() || self.status != Status::Ready {
             return;
         }
@@ -297,6 +299,11 @@ impl Nimbra {
         }
         self.leave_sidebar(cx);
         self.show_list(true, cx);
+        // The mailbox itself, also when a group is open in it.
+        if self.open_group.is_some() {
+            self.close_group(cx);
+            self.group_cursor = None;
+        }
         // Chosen now: where the window was last time no longer matters, nor a thread asked
         // for before (a notification's sets it again after switching).
         self.restore_place = None;
@@ -3789,7 +3796,7 @@ impl Nimbra {
     /// as the list holds none of their messages: moving to one shows it at once. The open one
     /// too when it has a draft, which `load_body` asks the server for first.
     fn read_beside(&self, cx: &mut Context<Self>) {
-        let visible = self.visible();
+        let visible = self.shown_rows();
         let Some(at) = visible.iter().position(|row| *row == self.selected) else {
             return;
         };

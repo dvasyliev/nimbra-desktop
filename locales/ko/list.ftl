@@ -141,6 +141,8 @@ list-row-messages-a11y =
        *[other] 메시지 { $n }개
     }
 list-row-group-a11y = 그룹
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = 받은 편지함으로 돌아가기
 list-row-invite-a11y = 초대
 list-row-attachments-a11y = 첨부 파일
 list-loading-a11y = 메일 불러오는 중
