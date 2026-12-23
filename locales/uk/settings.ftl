@@ -318,6 +318,14 @@ settings-grouped-how = Щоб згрупувати відправника, кл�
 settings-grouped-none = Нікого не згруповано
 settings-grouped-remove = Вилучити
 settings-grouped-count-none = Немає
+settings-grouped-frequent = Найчастіші відправники
+settings-grouped-frequent-count = { $n ->
+    [one] { $n } розмова
+    [few] { $n } розмови
+   *[other] { $n } розмов
+}
+settings-grouped-frequent-all = Вибрати всіх
+settings-grouped-frequent-group = Згрупувати вибраних
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

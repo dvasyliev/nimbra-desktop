@@ -313,6 +313,14 @@ settings-grouped-none = No one is grouped
 settings-grouped-remove = Remove
 # Beside "Grouped senders" when no one is grouped (else the number).
 settings-grouped-count-none = None
+# A heading above the senders with the most conversations, not grouped yet.
+settings-grouped-frequent = Frequent senders
+settings-grouped-frequent-count = { $n ->
+    [one] { $n } conversation
+   *[other] { $n } conversations
+}
+settings-grouped-frequent-all = Select all
+settings-grouped-frequent-group = Group selected
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.

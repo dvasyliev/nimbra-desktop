@@ -3118,3 +3118,38 @@ fn removing_a_group_in_settings_ends_the_undo_offered_for_grouping_it() {
         assert!(!n.can_undo());
     });
 }
+
+#[test]
+fn frequent_senders_are_picked_and_grouped_together() {
+    let mut app = gpui::TestAppContext::single();
+    let server = server_with("me@work.example", "w1");
+    let senders = [("a1", "a@x.com"), ("a2", "a@x.com"), ("a3", "a@x.com")];
+    for (id, address) in senders
+        .into_iter()
+        .chain([("b1", "b@x.com"), ("b2", "b@x.com")])
+    {
+        let mut row = nimbra_core::testing::Fake::thread(
+            id,
+            &["INBOX"],
+            chrono::Utc::now().timestamp_millis(),
+        );
+        row.sender_address = address.into();
+        server.add(row);
+    }
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Appearance, None, cx);
+            s.open_grouped_page(cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    press(settings, cx, ("pick-sender", 0usize), "enter");
+    press(settings, cx, "group-picked", "enter");
+    cx.run_until_parked();
+    assert_eq!(grouped(&nimbra, cx), ["a@x.com"]);
+    press(settings, cx, "pick-all-senders", "enter");
+    press(settings, cx, "group-picked", "enter");
+    assert_eq!(grouped(&nimbra, cx), ["a@x.com", "b@x.com"]);
+}

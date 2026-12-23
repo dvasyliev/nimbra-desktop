@@ -1250,3 +1250,30 @@ fn with_no_split_a_group_opens_in_the_lists_place_and_esc_steps_back_out() {
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["ann", "[news@linear.app ×3]", "bob"]);
 }
+
+#[test]
+fn the_most_frequent_senders_not_grouped_yet_come_first() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("a1", "a@example.org"),
+            ("b1", "b@example.org"),
+            ("a2", "A@example.org"),
+            ("c1", "c@example.org"),
+            ("b2", "b@example.org"),
+            ("d1", "d@stripe.com"),
+            ("d2", "d@stripe.com"),
+            ("b3", "b@example.org"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["stripe.com"]);
+    let count = nimbra.update(cx, |nimbra, cx| nimbra.count_senders(cx));
+    cx.run_until_parked();
+    let top = cx.foreground_executor().block_test(count);
+    // c@ has one conversation: there is nothing to group.
+    let top: Vec<(&str, usize)> = top.iter().map(|(a, n)| (a.as_str(), *n)).collect();
+    assert_eq!(top, [("b@example.org", 3), ("a@example.org", 2)]);
+}

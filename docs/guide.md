@@ -119,7 +119,7 @@ Snoozed threads leave the inbox and come back unread with a notification; a repl
 
 A conversation belongs to whoever wrote its newest message, or, when that was you, to whom you wrote. The row shows how many conversations there are, counting those kept on this computer that the list has not come to yet, and is there from two up. Click it, or press `↵` on it, for the conversations as a list; `esc` or ‹ goes back to where you were. Opening the list marks nothing read. With **Starred first** on, starred conversations stay in Starred.
 
-The groups are the same for all your accounts and are kept on this computer. **Settings › Appearance › Grouped senders** lists them, each with **Remove**, and a backup of your settings includes them.
+The groups are the same for all your accounts and are kept on this computer. **Settings › Appearance › Grouped senders** lists them, each with **Remove**, and a backup of your settings includes them. Under them, **Frequent senders** offers up to 50 ungrouped addresses with the most conversations in the inbox mail kept on this computer: tick some, or **Select all**, then **Group selected**.
 
 ## Blocking senders
 

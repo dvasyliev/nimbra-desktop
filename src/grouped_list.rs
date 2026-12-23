@@ -61,14 +61,16 @@ impl Nimbra {
     /// `sender_groups_in`, whether or not a group is open.
     fn groups_among(&self, rows: &[usize]) -> Vec<SenderGroup> {
         let mut groups: Vec<SenderGroup> = Vec::new();
+        let mut at: HashMap<&str, usize> = HashMap::new();
         for (i, entry) in self.entries_among(rows) {
-            match groups.iter_mut().find(|g| g.entry == entry) {
-                Some(group) => group.rows.push(i),
-                None => groups.push(SenderGroup {
+            let at = *at.entry(entry).or_insert_with(|| {
+                groups.push(SenderGroup {
                     entry: entry.to_string(),
-                    rows: vec![i],
-                }),
-            }
+                    rows: Vec::new(),
+                });
+                groups.len() - 1
+            });
+            groups[at].rows.push(i);
         }
         groups.retain(|g| g.rows.len() >= 2);
         groups
@@ -90,6 +92,7 @@ impl Nimbra {
             return found;
         }
         let mut own: HashMap<&str, Vec<String>> = HashMap::new();
+        let grouped = set_of(&self.grouped);
         for &i in rows {
             let mail = &self.mails[i];
             if self.look.starred_first && mail.starred {
@@ -99,7 +102,7 @@ impl Nimbra {
             let own = own
                 .entry(account)
                 .or_insert_with(|| self.own_addresses(account));
-            if let Some(entry) = entry_of(&self.grouped, &mail.row, own) {
+            if let Some(entry) = entry_of(&grouped, &mail.row, own) {
                 found.push((i, entry));
             }
         }
@@ -424,6 +427,68 @@ impl Nimbra {
     }
 }
 
+/// How many senders "Frequent senders" offers.
+const TOP_SENDERS: usize = 50;
+
+impl Nimbra {
+    /// The senders with the most conversations in the inbox's kept mail who are not grouped
+    /// yet, with how many each has: two or more, as one alone makes no group.
+    pub(super) fn count_senders(&self, cx: &App) -> gpui::Task<Vec<(String, usize)>> {
+        let view = if inbox_like(self.mailbox) {
+            self.mailbox.base()
+        } else {
+            View::Inbox
+        };
+        let accounts: Vec<KeptMailbox> = self
+            .settings
+            .space_accounts()
+            .filter_map(|a| self.kept_mailbox(a.id.clone(), None, false))
+            .collect();
+        let messages = self.messages_in(view);
+        let grouped = self.grouped.clone();
+        // The sample mail is kept nowhere: what is listed is all of it.
+        let sample: Vec<crate::data::Row> = if self.is_demo() {
+            let listed = self.mails.iter().map(|m| {
+                let row: &crate::data::Row = m;
+                row.clone()
+            });
+            listed.collect()
+        } else {
+            Vec::new()
+        };
+        let own = self.own_addresses(&self.account_id);
+        cx.background_executor().spawn(async move {
+            let grouped = set_of(&grouped);
+            let mut counts: HashMap<String, usize> = HashMap::new();
+            let mut count = |rows: &[crate::data::Row], own: &[String]| {
+                for row in rows {
+                    let Some(address) = finder::related_person(row, own) else {
+                        continue;
+                    };
+                    if crate::sender_groups::group_in(&grouped, address).is_none() {
+                        *counts.entry(address.to_lowercase()).or_default() += 1;
+                    }
+                }
+            };
+            count(&sample, &own);
+            for kept in &accounts {
+                kept.look_through(view, messages, |mut rows| {
+                    super::mailbox::screened(kept.store.as_deref(), view, &mut rows);
+                    count(&rows, &kept.own);
+                });
+            }
+            let mut top: Vec<(String, usize)> = counts.into_iter().filter(|c| c.1 >= 2).collect();
+            top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            top.truncate(TOP_SENDERS);
+            top
+        })
+    }
+}
+
+fn set_of(entries: &[String]) -> HashSet<&str> {
+    entries.iter().map(String::as_str).collect()
+}
+
 /// A mailbox as one account keeps it on this Mac.
 struct KeptMailbox {
     db: Arc<MailStore>,
@@ -440,8 +505,31 @@ impl KeptMailbox {
     /// those of `known` further down stay, as long as they are still in it, so a group's
     /// number does not drop and climb again. Blocking (disk).
     fn grouped(&self, view: View, messages: bool, grouped: &[String], known: &[Mail]) -> Vec<Mail> {
+        let grouped = set_of(grouped);
         let mut found = Vec::new();
-        let mut unlisted = false;
+        let unlisted = self.look_through(view, messages, |mut rows| {
+            rows.retain(|row| entry_of(&grouped, row, &self.own).is_some());
+            super::mailbox::screened(self.store.as_deref(), view, &mut rows);
+            found.extend(rows.into_iter().map(|row| {
+                let mut mail = kept::kept_mail(row, self.account.as_deref());
+                mail.beyond = true;
+                mail
+            }));
+        });
+        if unlisted {
+            found.extend(self.still_there(view, &grouped, known, &found));
+        }
+        found
+    }
+
+    /// Gives `take` the mailbox's kept rows, a page at a time, newest first. Whether the
+    /// store lists them only part of the way. Blocking (disk).
+    fn look_through(
+        &self,
+        view: View,
+        messages: bool,
+        mut take: impl FnMut(Vec<crate::data::Row>),
+    ) -> bool {
         let mut cursor: Option<String> = None;
         for _ in 0..LOOK_THROUGH / LOOK_PAGE {
             let label = self.label.as_deref();
@@ -450,31 +538,20 @@ impl KeptMailbox {
                 .page_of(view, label, cursor.as_deref(), LOOK_PAGE, messages);
             // One that cannot be read leaves the group with what is loaded.
             let Ok(page) = page else { break };
-            let mut rows = page.rows;
-            rows.retain(|row| entry_of(grouped, row, &self.own).is_some());
-            super::mailbox::screened(self.store.as_deref(), view, &mut rows);
-            found.extend(rows.into_iter().map(|row| {
-                let mut mail = kept::kept_mail(row, self.account.as_deref());
-                mail.beyond = true;
-                mail
-            }));
             cursor = page.cursor;
+            take(page.rows);
             if page.at_edge || cursor.is_none() {
-                unlisted = !page.end;
-                break;
+                return !page.end;
             }
         }
-        if unlisted {
-            found.extend(self.still_there(view, grouped, known, &found));
-        }
-        found
+        false
     }
 
     /// Those of `known` not `found` that the store still has in the mailbox, as it has them.
     fn still_there(
         &self,
         view: View,
-        grouped: &[String],
+        grouped: &HashSet<&str>,
         known: &[Mail],
         found: &[Mail],
     ) -> Vec<Mail> {
@@ -530,18 +607,23 @@ fn as_listed(
 
 /// The entry a conversation is grouped under: whom it is with, `own` being the account's
 /// addresses.
-fn entry_of<'a>(grouped: &'a [String], row: &crate::data::Row, own: &[String]) -> Option<&'a str> {
+fn entry_of<'a>(
+    grouped: &HashSet<&'a str>,
+    row: &crate::data::Row,
+    own: &[String],
+) -> Option<&'a str> {
     let address = finder::related_person(row, own)?;
-    crate::sender_groups::group_of(grouped, address)
+    crate::sender_groups::group_in(grouped, address)
 }
 
 /// The `visible` rows with each group's drawn as one, where its newest conversation is.
 pub(super) fn stops_of(visible: &[usize], groups: &[SenderGroup]) -> Vec<Slot> {
     let grouped: HashSet<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
+    let newest: HashSet<usize> = groups.iter().map(|g| g.rows[0]).collect();
     visible
         .iter()
         .filter_map(|&i| {
-            if groups.iter().any(|g| g.rows[0] == i) {
+            if newest.contains(&i) {
                 Some(Slot::Group(i))
             } else {
                 (!grouped.contains(&i)).then_some(Slot::Row(i))

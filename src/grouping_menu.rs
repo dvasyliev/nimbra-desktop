@@ -214,6 +214,15 @@ impl Nimbra {
         self.set_grouped(entries, cx);
     }
 
+    /// Settings › Appearance › Grouped senders › Group selected.
+    pub(super) fn group_addresses(&mut self, addresses: &[String], cx: &mut Context<Self>) {
+        let mut entries = self.grouped.clone();
+        for address in addresses {
+            entries = choose(&entries, address, Choice::Address);
+        }
+        self.set_grouped(entries, cx);
+    }
+
     /// The addresses and domains grouped from now on, kept. An Undo still offered for the
     /// change before goes: it would bring back the list as it was then.
     pub(super) fn set_grouped(&mut self, entries: Vec<String>, cx: &mut Context<Self>) {

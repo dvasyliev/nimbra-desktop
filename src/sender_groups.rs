@@ -4,6 +4,7 @@
 
 pub use nimbra_core::remote_images::normalize;
 use nimbra_core::remote_images::{MAX_ENTRIES, entry};
+use std::collections::HashSet;
 
 /// What "Group mail from" offers for a sender.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +23,17 @@ pub fn group_of<'a>(entries: &'a [String], address: &str) -> Option<&'a str> {
         .iter()
         .map(String::as_str)
         .find(|kept| *kept == address || *kept == domain)
+}
+
+/// `group_of` for many senders at once: the entries as a set, so each is found without going
+/// through them all.
+pub fn group_in<'a>(entries: &HashSet<&'a str>, address: &str) -> Option<&'a str> {
+    let address = entry(address, false)?;
+    let domain = address.rsplit_once('@')?.1;
+    entries
+        .get(address.as_str())
+        .or_else(|| entries.get(domain))
+        .copied()
 }
 
 /// The domain "Everyone at" offers for `address`: none for a personal mail provider's.
@@ -169,6 +181,26 @@ mod tests {
     fn at_the_most_entries_kept_another_leaves_the_rest_as_they_were() {
         let full: Vec<String> = (0..MAX_ENTRIES).map(|n| format!("a{n}@b.com")).collect();
         assert_eq!(choose(&full, "new@c.com", Choice::Address), full);
+    }
+
+    #[test]
+    fn looked_up_in_a_set_a_sender_falls_under_the_same_entry() {
+        let grouped = entries(&["stripe.com", "news@linear.app"]);
+        let set = grouped.iter().map(String::as_str).collect();
+        let senders = [
+            "A@Stripe.com",
+            "news@linear.app",
+            "team@linear.app",
+            "a@mail.stripe.com",
+            "",
+        ];
+        for address in senders {
+            assert_eq!(
+                group_in(&set, address),
+                group_of(&grouped, address),
+                "{address:?}"
+            );
+        }
     }
 
     #[test]

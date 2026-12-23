@@ -450,6 +450,7 @@ pub(super) struct SettingsWindow {
     blocked_page: bool,
     /// Appearance › Grouped senders is open.
     grouped_page: bool,
+    frequent: settings_grouped::Frequent,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -964,6 +965,7 @@ impl SettingsWindow {
             openpgp_passphrase,
             blocked_page: false,
             grouped_page: false,
+            frequent: Default::default(),
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -999,6 +1001,7 @@ impl SettingsWindow {
         self.forget_usage();
         self.blocked_page = false;
         self.grouped_page = false;
+        self.frequent = Default::default();
         self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
@@ -3520,6 +3523,7 @@ impl SettingsWindow {
             self.blocked_page || self.grouped_page || self.activity_page || adding || editing;
         self.blocked_page = false;
         self.grouped_page = false;
+        self.frequent = Default::default();
         self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
