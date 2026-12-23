@@ -318,6 +318,8 @@ settings-grouped-how = Щоб згрупувати відправника, кл�
 settings-grouped-none = Нікого не згруповано
 settings-grouped-remove = Вилучити
 settings-grouped-count-none = Немає
+settings-grouped-more = Показати ще { $n }
+settings-grouped-less = Згорнути
 settings-grouped-frequent = Найчастіші відправники
 settings-grouped-frequent-count = { $n ->
     [one] { $n } розмова

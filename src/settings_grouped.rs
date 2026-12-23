@@ -9,6 +9,10 @@ use std::collections::HashSet;
 /// Who was grouped when the senders were counted, and each sender with their conversations.
 type Counted = (Vec<String>, Vec<(String, usize)>);
 
+/// How many of the grouped are shown before "Show more", so the frequent senders under them
+/// stay near.
+const SHOWN: usize = 5;
+
 /// The frequent senders the page offers.
 #[derive(Default)]
 pub(super) struct Frequent {
@@ -16,6 +20,8 @@ pub(super) struct Frequent {
     counted: Option<Counted>,
     counting: bool,
     picked: HashSet<String>,
+    /// All the grouped are shown.
+    all_grouped: bool,
 }
 
 impl SettingsWindow {
@@ -84,8 +90,17 @@ impl SettingsWindow {
             let none = note_row(t, &t!("settings-grouped-none"), &how);
             return vec![group(t, None, vec![none])];
         }
+        // One alone is not worth hiding: its button would take as much room.
+        let more = entries.len().saturating_sub(SHOWN);
+        let folds = more > 1;
+        let shown = if folds && !self.frequent.all_grouped {
+            SHOWN
+        } else {
+            entries.len()
+        };
         let rows = entries
             .into_iter()
+            .take(shown)
             .enumerate()
             .map(|(i, entry)| {
                 let removed = entry.clone();
@@ -107,8 +122,31 @@ impl SettingsWindow {
             })
             .collect();
         let what = format!("{} {how}", t!("settings-grouped-what"));
-        vec![
-            group(t, None, rows),
+        let fold = folds.then(|| {
+            let said = if self.frequent.all_grouped {
+                t!("settings-grouped-less")
+            } else {
+                t!("settings-grouped-more", n = more)
+            };
+            div()
+                .flex()
+                .justify_end()
+                .child(
+                    button(t, ButtonKind::Secondary, &said, None)
+                        .id("fold-grouped")
+                        .a11y_button(said.clone())
+                        .stop(self.stops.get("fold-grouped", cx), t)
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.frequent.all_grouped = !this.frequent.all_grouped;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+        });
+        let mut list = vec![group(t, None, rows)];
+        list.extend(fold);
+        list.push(
             div()
                 .id("grouped-what")
                 .role(Role::Label)
@@ -117,7 +155,8 @@ impl SettingsWindow {
                 .mt(dp(-4.))
                 .child(meta(what, t.text3))
                 .into_any_element(),
-        ]
+        );
+        list
     }
 
     /// Counts the frequent senders, in the background, unless they were counted with

@@ -313,6 +313,8 @@ settings-grouped-none = No one is grouped
 settings-grouped-remove = Remove
 # Beside "Grouped senders" when no one is grouped (else the number).
 settings-grouped-count-none = None
+settings-grouped-more = Show { $n } more
+settings-grouped-less = Show less
 # A heading above the senders with the most conversations, not grouped yet.
 settings-grouped-frequent = Frequent senders
 settings-grouped-frequent-count = { $n ->

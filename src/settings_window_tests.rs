@@ -3153,3 +3153,27 @@ fn frequent_senders_are_picked_and_grouped_together() {
     press(settings, cx, "group-picked", "enter");
     assert_eq!(grouped(&nimbra, cx), ["a@x.com", "b@x.com"]);
 }
+
+#[test]
+fn a_long_list_of_grouped_senders_is_folded_until_asked_for() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let entries: Vec<String> = (0..8).map(|n| format!("s{n}@x.com")).collect();
+    nimbra.update(cx, |n, cx| n.set_grouped(entries, cx));
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Appearance, None, cx);
+            s.open_grouped_page(cx);
+        })
+        .unwrap();
+    settle(&mut scx, 2);
+    // Folded, the sixth has no Remove to press.
+    press(settings, cx, ("ungroup-sender", 5usize), "enter");
+    assert_eq!(grouped(&nimbra, cx).len(), 8);
+    press(settings, cx, "fold-grouped", "enter");
+    settle(&mut scx, 2);
+    press(settings, cx, ("ungroup-sender", 5usize), "enter");
+    assert_eq!(grouped(&nimbra, cx).len(), 7);
+}
