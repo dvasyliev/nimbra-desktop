@@ -1738,7 +1738,7 @@ impl Nimbra {
             self.selected = only;
         }
         if self.done.get(self.selected) == Some(&true) {
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
         }
         if let Some(anchor) = anchor {
             self.hold_anchor(anchor);

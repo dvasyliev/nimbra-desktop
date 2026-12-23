@@ -1,0 +1,506 @@
+//! The inbox with senders grouped ("Group mail from"): which conversations share a row, and
+//! what the keys do on it (in GPUI's test app, with a server in memory, as `app_tests`).
+
+use super::app_tests::{launched_after, launched_with, left_on_all_inboxes, open_the_top, rows};
+use super::list::Slot;
+use super::*;
+use nimbra_core::testing::Fake;
+
+const MINUTE: i64 = 60_000;
+const DAY: i64 = 24 * 60 * MINUTE;
+
+/// A conversation `id` from `address`, `ago` milliseconds old.
+fn from(id: &str, address: &str, labels: &[&str], ago: i64) -> mail::Summary {
+    let mut row = Fake::thread(id, labels, chrono::Utc::now().timestamp_millis() - ago);
+    row.sender_address = address.into();
+    row.senders = vec![address.into()];
+    row
+}
+
+/// An account with these conversations in its inbox, `(id, address)`, the newest first, a
+/// minute apart. An id ending in `*` is unread.
+fn inbox_of(email: &str, listed: &[(&str, &str)]) -> Arc<Fake> {
+    let fake = Fake::new(email);
+    for (n, (id, address)) in listed.iter().enumerate() {
+        let labels: &[&str] = if id.ends_with('*') {
+            &["INBOX", "UNREAD"]
+        } else {
+            &["INBOX"]
+        };
+        let id = id.trim_end_matches('*');
+        fake.add(from(id, address, labels, (n as i64 + 1) * MINUTE));
+    }
+    fake
+}
+
+fn group(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, entries: &[&str]) {
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.grouped = entries.iter().map(|e| e.to_string()).collect();
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+/// The list as shown, without its days: a conversation by its id, a group as what it is
+/// grouped under and how many conversations it has. The one the keys are on is in brackets.
+fn shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |nimbra, _| {
+        let visible = nimbra.visible();
+        let groups = nimbra.sender_groups_in(&visible);
+        nimbra
+            .list_slots(&visible)
+            .into_iter()
+            .filter_map(|slot| match slot {
+                Slot::Row(i) => {
+                    let id = nimbra.mails[i].id.clone().unwrap_or_default();
+                    let lit =
+                        i == nimbra.selected && !nimbra.aimless() && nimbra.group_cursor.is_none();
+                    Some(if lit { format!("[{id}]") } else { id })
+                }
+                Slot::Group(i) => {
+                    let group = groups.iter().find(|g| g.rows[0] == i).expect("its group");
+                    let said = format!("{} ×{}", group.entry, group.rows.len());
+                    let lit = nimbra.group_cursor.as_ref() == Some(&group.entry);
+                    Some(if lit { format!("[{said}]") } else { said })
+                }
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+fn check(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    cx.run_until_parked();
+}
+
+fn changed(fake: &Fake, id: &str) {
+    fake.changes.lock().unwrap().threads = vec![id.to_string()];
+}
+
+/// Two from `news@linear.app` around one from someone else, and one from a third.
+fn mixed() -> Arc<Fake> {
+    inbox_of(
+        "me@example.com",
+        &[
+            ("n1", "news@linear.app"),
+            ("ann", "ann@example.com"),
+            ("n2", "News@Linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    )
+}
+
+#[test]
+fn a_grouped_senders_conversations_share_a_row_and_one_alone_stays_plain() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    assert_eq!(shown(&nimbra, cx), ["n1", "ann", "n2", "bob"]);
+    group(&nimbra, cx, &["news@linear.app", "ann@example.com"]);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "ann", "bob"]);
+    // The mailbox still holds every one of them.
+    assert_eq!(rows(&nimbra, cx), ["n1", "ann", "n2", "bob"]);
+    group(&nimbra, cx, &[]);
+    assert_eq!(shown(&nimbra, cx), ["n1", "ann", "n2", "bob"]);
+}
+
+#[test]
+fn a_domain_groups_everyone_at_it_and_no_one_at_its_subdomain() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("a", "a@stripe.com"),
+            ("b", "b@stripe.com"),
+            ("c", "c@mail.stripe.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["stripe.com"]);
+    assert_eq!(shown(&nimbra, cx), ["stripe.com ×2", "c"]);
+}
+
+#[test]
+fn a_group_stands_under_the_day_of_its_newest_mail() {
+    let fake = Fake::new("me@example.com");
+    fake.add(from("ann", "ann@example.com", &["INBOX"], 40 * DAY));
+    fake.add(from("n1", "news@linear.app", &["INBOX"], 80 * DAY));
+    fake.add(from("n2", "news@linear.app", &["INBOX"], 160 * DAY));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    let headings = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            nimbra
+                .list_slots(&nimbra.visible())
+                .iter()
+                .filter(|slot| matches!(slot, Slot::Header(_)))
+                .count()
+        })
+    };
+    // Nothing is left under the day of its older one.
+    assert_eq!(shown(&nimbra, cx), ["ann", "news@linear.app ×2"]);
+    let before = headings(cx);
+    // New mail of theirs lifts it to the top.
+    fake.add(from("n3", "news@linear.app", &["INBOX"], MINUTE));
+    changed(&fake, "n3");
+    check(&nimbra, cx);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×3", "ann"]);
+    assert!(headings(cx) <= before + 1);
+}
+
+fn person(address: &str) -> mail::Person {
+    mail::Person {
+        name: String::new(),
+        address: address.into(),
+    }
+}
+
+/// `row` with its newest message one of mine to `to`.
+fn answered(mut row: mail::Summary, to: &str) -> mail::Summary {
+    row.sender_address = "me@example.com".into();
+    row.people = vec![mail::Met {
+        from: person("me@example.com"),
+        to: vec![person(to)],
+        cc: Vec::new(),
+        timestamp_ms: row.timestamp_ms,
+        sent: true,
+    }];
+    row
+}
+
+#[test]
+fn a_conversation_is_with_whoever_wrote_last_or_whom_i_answered() {
+    let fake = mixed();
+    fake.add(answered(
+        from("mine", "", &["INBOX"], 5 * MINUTE),
+        "news@linear.app",
+    ));
+    // Mail to myself is no one's.
+    fake.add(answered(
+        from("note", "", &["INBOX"], 6 * MINUTE),
+        "me@example.com",
+    ));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app", "example.com"]);
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["news@linear.app ×3", "example.com ×2", "note"]
+    );
+    // Someone else answers in it: it is theirs. Both grouped, it is in one group only.
+    fake.add(from("mine", "ann@example.com", &["INBOX"], 0));
+    changed(&fake, "mine");
+    check(&nimbra, cx);
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["example.com ×3", "news@linear.app ×2", "note"]
+    );
+    fake.add(from("mine", "news@linear.app", &["INBOX"], 0));
+    changed(&fake, "mine");
+    check(&nimbra, cx);
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["news@linear.app ×3", "example.com ×2", "note"]
+    );
+}
+
+#[test]
+fn with_conversations_off_a_message_is_grouped_by_who_wrote_it() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    // Each message's sender is its own id at example.com.
+    fake.add_message("t", "ann", &["INBOX"], now - 3 * MINUTE);
+    fake.add_message("t", "bob", &["INBOX"], now - 2 * MINUTE);
+    fake.add_message("u", "ann", &["INBOX"], now - MINUTE);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["ann@example.com"]);
+    let bob = mail::message_row_id("t", "bob");
+    assert_eq!(shown(&nimbra, cx).len(), 2, "one of ann's, one of bob's");
+    nimbra.update(cx, |nimbra, cx| nimbra.set_conversations(false, cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["ann@example.com ×2", bob.as_str()]);
+}
+
+#[test]
+fn a_group_takes_in_every_account_in_all_inboxes() {
+    let work = inbox_of(
+        "me@work.example",
+        &[("w1", "news@linear.app"), ("w2", "ann@example.com")],
+    );
+    let home = inbox_of("me@home.example", &[("h1", "news@linear.app")]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) =
+        launched_after(&mut app, &[work, home], |ids| left_on_all_inboxes(&ids[0]));
+    group(&nimbra, cx, &["news@linear.app"]);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "w2"]);
+}
+
+#[test]
+fn under_unread_a_group_is_its_unread_mail() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("n1*", "news@linear.app"),
+            ("n2", "news@linear.app"),
+            ("n3*", "news@linear.app"),
+            ("ann*", "ann@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    let counts = |cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, _| {
+            nimbra.count_listed();
+            (nimbra.unread_shown(), nimbra.inbox_unread())
+        })
+    };
+    // Grouped or not, the unread are counted alike.
+    let grouped = counts(cx);
+    group(&nimbra, cx, &[]);
+    assert_eq!(grouped, counts(cx));
+    assert_eq!(grouped, (3, 3));
+    group(&nimbra, cx, &["news@linear.app"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(true, cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "ann"]);
+}
+
+#[test]
+fn with_starred_first_a_starred_conversation_stands_apart_from_its_group() {
+    let fake = mixed();
+    fake.add(from(
+        "star",
+        "news@linear.app",
+        &["INBOX", "STARRED"],
+        9 * MINUTE,
+    ));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×3", "ann", "bob"]);
+    nimbra.update(cx, |nimbra, cx| {
+        let mut look = nimbra.look;
+        look.starred_first = true;
+        nimbra.set_look(look, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["star", "news@linear.app ×2", "ann", "bob"]
+    );
+}
+
+#[test]
+fn only_an_inbox_groups_senders() {
+    let fake = inbox_of("me@example.com", &[("ann", "ann@example.com")]);
+    for id in ["a", "b"] {
+        fake.add(from(id, "news@linear.app", &["TRASH"], MINUTE));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Trash, cx));
+    cx.run_until_parked();
+    let mut listed = shown(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["a", "b"]);
+}
+
+#[test]
+fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1*", "news@linear.app"),
+            ("n2*", "news@linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    assert_eq!(shown(&nimbra, cx), ["[ann]", "news@linear.app ×2", "bob"]);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["ann", "[news@linear.app ×2]", "bob"]);
+    // The reader keeps what was open, nothing is read, and a key that acts does nothing.
+    cx.simulate_keystrokes("e backspace s x");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["ann", "n1*", "n2*", "bob"]);
+    assert!(fake.asked().is_empty(), "{:?}", fake.asked());
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["ann", "news@linear.app ×2", "[bob]"]);
+    cx.simulate_keystrokes("k k");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["[ann]", "news@linear.app ×2", "bob"]);
+}
+
+#[test]
+fn the_first_key_lights_a_group_at_the_top_and_opens_nothing() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[("n1*", "news@linear.app"), ("n2*", "news@linear.app")],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    assert_eq!(shown(&nimbra, cx), ["[news@linear.app ×2]"]);
+    assert_eq!(rows(&nimbra, cx), ["n1*", "n2*"]);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
+}
+
+#[test]
+fn the_next_unread_after_the_open_one_can_be_a_group() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("r1", "read@example.com"),
+            ("r2", "read@example.com"),
+            ("n1", "news@linear.app"),
+            ("n2*", "news@linear.app"),
+            ("bob*", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app", "read@example.com"]);
+    open_the_top(cx);
+    nimbra.update(cx, |nimbra, cx| nimbra.open_next_unread(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["ann", "read@example.com ×2", "[news@linear.app ×2]", "bob"]
+    );
+    nimbra.update(cx, |nimbra, cx| nimbra.open_next_unread(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        shown(&nimbra, cx),
+        ["ann", "read@example.com ×2", "news@linear.app ×2", "[bob]"]
+    );
+}
+
+#[test]
+fn done_moves_past_a_group_and_with_only_groups_left_nothing_opens() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1*", "news@linear.app"),
+            ("n2*", "news@linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "[bob]"]);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2"]);
+    assert_eq!(rows(&nimbra, cx), ["n1*", "n2*"], "none of it is read");
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
+}
+
+#[test]
+fn select_all_leaves_the_groups_out() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_all(cx));
+    cx.run_until_parked();
+    let mut picked: Vec<String> = nimbra.read_with(cx, |nimbra, _| {
+        let picked = nimbra.picked.iter();
+        picked.filter_map(|&i| nimbra.mails[i].id.clone()).collect()
+    });
+    picked.sort();
+    assert_eq!(picked, ["ann", "bob"]);
+}
+
+#[test]
+fn a_picked_conversation_that_joins_a_group_is_picked_no_more() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |nimbra, cx| nimbra.select_all(cx));
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |nimbra, _| nimbra.picked.len()), 4);
+    group(&nimbra, cx, &["news@linear.app"]);
+    assert_eq!(nimbra.read_with(cx, |nimbra, _| nimbra.picked.len()), 2);
+}
+
+#[test]
+fn an_inbox_of_groups_alone_is_not_empty() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[("n1", "news@linear.app"), ("n2", "news@linear.app")],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.any_visible()));
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2"]);
+}
+
+#[test]
+fn with_no_split_the_keys_move_along_the_groups_too() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |nimbra, cx| {
+        let mut look = nimbra.look;
+        look.no_split = true;
+        nimbra.set_look(look, cx);
+    });
+    group(&nimbra, cx, &["news@linear.app"]);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["[news@linear.app ×2]", "ann", "bob"]);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "[ann]", "bob"]);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.list_fills()));
+}
+
+#[test]
+fn mail_back_from_a_snooze_is_in_its_group_again() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    group(&nimbra, cx, &["news@linear.app"]);
+    let mut left = shown(&nimbra, cx);
+    left.iter_mut()
+        .for_each(|row| *row = row.trim_matches(['[', ']']).to_string());
+    assert_eq!(left, ["ann", "n2", "bob"]);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.snoozed[0].until_ms = 0;
+        nimbra.wake_due(cx);
+    });
+    cx.run_until_parked();
+    changed(&fake, "n1");
+    check(&nimbra, cx);
+    assert!(
+        shown(&nimbra, cx).contains(&"news@linear.app ×2".to_string()),
+        "{:?}",
+        shown(&nimbra, cx)
+    );
+}

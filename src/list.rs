@@ -201,7 +201,7 @@ impl Nimbra {
     /// header's place, where the reader's toolbar is when one is open, `width` wide.
     fn bulk_bar(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let targets = self.targets();
-        let all = targets.len() >= self.visible().len();
+        let all = targets.len() >= self.own_rows().len();
         let starred = targets.iter().all(|i| self.mails[*i].starred);
         let count = if all {
             t!("list-all-selected", n = targets.len())
@@ -271,7 +271,7 @@ impl Nimbra {
     /// of it loads page after page, each picked as it comes (`keep_selecting_all`), up to
     /// `SELECT_ALL_MOST`.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let visible = self.visible();
+        let visible = self.own_rows();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
@@ -291,7 +291,7 @@ impl Nimbra {
             self.selecting_all = None;
             return false;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
@@ -944,7 +944,11 @@ impl Nimbra {
     /// Whether row `i` is lit: as the open one (not while several are picked), or as
     /// `start`, the one Space would open (`space_start`, only while none is picked).
     fn row_selected(&self, i: usize, start: Option<usize>) -> bool {
-        start == Some(i) || (i == self.selected && self.picked.len() < 2 && !self.aimless())
+        start == Some(i)
+            || (i == self.selected
+                && self.picked.len() < 2
+                && self.group_cursor.is_none()
+                && !self.aimless())
     }
 
     /// The colour at the left of a row in a list of several accounts: the one chosen for
@@ -2007,9 +2011,11 @@ impl Nimbra {
             self.space_revealed.set(false);
         }
         let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
+        let lit_group = self.lit_group();
+        let target_slot = lit_group.map_or(Slot::Row(target), Slot::Group);
         if view_h > 0.
             && (self.reveal_row.replace(false) || lights)
-            && let Some(k) = slots.iter().position(|s| *s == Slot::Row(target))
+            && let Some(k) = slots.iter().position(|s| *s == target_slot)
         {
             self.space_revealed.set(start.is_some());
             let top = lead + slot_top(slots, k, row_h);
@@ -2091,7 +2097,7 @@ impl Nimbra {
         // For a screen reader: each row's place among the rows (headings not counted), and
         // the one the keyboard is on, announced as it moves. Counted only while one listens.
         let listening = window.is_a11y_active();
-        let is_row = |s: &Slot| matches!(s, Slot::Row(_));
+        let is_row = |s: &Slot| s.mail().is_some();
         let set_size = if listening {
             slots.iter().filter(|s| is_row(s)).count()
         } else {
@@ -2102,7 +2108,8 @@ impl Nimbra {
         } else {
             0
         };
-        let keyed = (start.is_some() || !self.aimless()) && self.list_has_keys();
+        let keyed =
+            (start.is_some() || lit_group.is_some() || !self.aimless()) && self.list_has_keys();
         // Where the keys are, once a key moved them (`ui::keyboard_focus`), and only while
         // the list has them (not the sidebar, nor the reader's stops): the sidebar's own
         // 2 pt edge (`cursor_on`) on the row.
@@ -2169,15 +2176,16 @@ impl Nimbra {
                                 let spoken = listening.then_some(RowSpoken {
                                     position,
                                     size: set_size,
-                                    active: keyed && i == target,
+                                    active: keyed && *slot == target_slot,
                                 });
                                 let row = self
                                     .row(t, i, striped, start, picked.as_ref(), spoken, cx)
-                                    .when(edged && i == target, |row| {
+                                    .when(edged && *slot == target_slot, |row| {
                                         row.child(crate::ui::focus_edge(t, ROW_RADIUS))
                                     });
                                 self.swipe_row(t, i, row, window, cx)
                             }
+                            Slot::Group(i) => self.group_row(t, i).into_any_element(),
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
                             Slot::Waiting(n) => waiting_row(t, n),
@@ -2318,8 +2326,29 @@ impl Nimbra {
             .into_any_element()
     }
 
-    /// The list's entries for the `visible` rows.
+    /// The list's entries for the `visible` rows, a group's conversations as one.
     pub(super) fn list_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        let groups = self.sender_groups_in(visible);
+        if groups.is_empty() {
+            return self.row_slots(visible);
+        }
+        let newest: Vec<usize> = super::grouped_list::stops_of(visible, &groups)
+            .into_iter()
+            .filter_map(Slot::mail)
+            .collect();
+        let mut slots = self.row_slots(&newest);
+        for slot in &mut slots {
+            if let Slot::Row(i) = *slot
+                && groups.iter().any(|g| g.rows[0] == i)
+            {
+                *slot = Slot::Group(i);
+            }
+        }
+        slots
+    }
+
+    /// The list's entries with each of `rows` a row of its own.
+    fn row_slots(&self, visible: &[usize]) -> Vec<Slot> {
         if self.in_sections() {
             return sectioned(
                 visible
@@ -3439,6 +3468,8 @@ pub(super) enum Slot {
     Section(Section),
     Header(Age),
     Row(usize),
+    /// A grouped sender's conversations, by the newest one's row (`grouped_list.rs`).
+    Group(usize),
     Waiting(usize),
 }
 
@@ -3447,8 +3478,16 @@ impl Slot {
     fn height(self, row_h: f32) -> f32 {
         match self {
             Slot::Section(_) | Slot::Header(_) => HEADER_H,
-            Slot::Row(_) => row_h,
+            Slot::Row(_) | Slot::Group(_) => row_h,
             Slot::Waiting(_) => WAITING_H,
+        }
+    }
+
+    /// The conversation it shows: a row's own, or a group's newest.
+    fn mail(self) -> Option<usize> {
+        match self {
+            Slot::Row(i) | Slot::Group(i) => Some(i),
+            _ => None,
         }
     }
 }
@@ -3884,7 +3923,7 @@ pub(super) fn classic_text(size: f32) -> Div {
 /// counted from the top of the list and on past the headings. So a row keeps its stripe as
 /// the list scrolls, and the pattern is the same on both sides of a heading.
 fn striped_rows(slots: &[Slot], range: std::ops::Range<usize>) -> Vec<bool> {
-    let is_row = |slot: &Slot| matches!(slot, Slot::Row(_));
+    let is_row = |slot: &Slot| slot.mail().is_some();
     let mut above = slots[..range.start].iter().filter(|s| is_row(s)).count();
     slots[range]
         .iter()

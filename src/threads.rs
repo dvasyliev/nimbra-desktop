@@ -90,8 +90,9 @@ impl Nimbra {
                 self.done[index] = true;
             }
             self.picked.clear();
-            let visible = self.visible();
-            select_listed(&mut self.selected, &visible);
+            if !self.visible().contains(&self.selected) {
+                self.select_first();
+            }
             self.load_selected(cx);
         }
         // All waiting for the connection: emptied once it is back.
@@ -269,6 +270,7 @@ impl Nimbra {
         }
         // A row chosen: a thread asked for earlier does not take over when it is listed.
         self.open_when_listed = None;
+        self.group_cursor = None;
         // A row open on its swipe buttons shuts.
         self.close_swipe(cx);
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
@@ -286,7 +288,7 @@ impl Nimbra {
         }
         if modifiers.platform || modifiers.control {
             // Beside the reader, the open thread is picked with it; with no split, none is.
-            if self.picked.is_empty() && !self.aimless() && self.visible().contains(&self.selected)
+            if self.picked.is_empty() && !self.aimless() && self.own_rows().contains(&self.selected)
             {
                 self.picked.insert(self.selected);
             }
@@ -295,12 +297,13 @@ impl Nimbra {
             if self.aimless() {
                 return self.toggle_pick(i, cx);
             }
-            let visible = self.visible();
+            let visible = self.own_rows();
             let (Some(a), Some(b)) = (
                 visible.iter().position(|x| *x == self.selected),
                 visible.iter().position(|x| *x == i),
             ) else {
-                return;
+                // The open one is in a group, which no range takes in.
+                return self.toggle_pick(i, cx);
             };
             // Added to those already picked, as a checkbox adds one.
             self.picked
@@ -356,7 +359,7 @@ impl Nimbra {
     /// With Space opens the next unread on, no thread is aimed at, so a row is lit for Space
     /// instead (`space_start`).
     pub(super) fn space_lights(&self) -> bool {
-        self.settings.space_next_unread && self.aimless()
+        self.settings.space_next_unread && self.group_cursor.is_none() && self.aimless()
     }
 
     /// With Space opens the next unread on and no thread aimed at, the first unread one
@@ -374,10 +377,19 @@ impl Nimbra {
         if !self.space_lights() {
             return None;
         }
-        slots.iter().find_map(|slot| match *slot {
+        let row = slots.iter().find_map(|slot| match *slot {
             super::list::Slot::Row(i) if self.mails[i].unread => Some(i),
             _ => None,
-        })
+        })?;
+        // None when a group above it has unread mail: Space stops there first.
+        let above = slots
+            .iter()
+            .take_while(|s| **s != super::list::Slot::Row(row));
+        let grouped = above
+            .into_iter()
+            .any(|s| matches!(s, super::list::Slot::Group(_)));
+        (!grouped || self.first_unread_in(&self.stops()) == Some(super::list::Slot::Row(row)))
+            .then_some(row)
     }
 
     /// Beside the list, the reader shows its idle pane: no thread is open in it.
@@ -388,8 +400,16 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // A group has no conversation to act on: its row stays lit.
+        if self.group_cursor.is_some() {
+            return false;
+        }
         if !self.aimless() {
             return true;
+        }
+        if self.aim_at_group() {
+            cx.notify();
+            return false;
         }
         // The row already lit for Space (`space_start`), else the top one beside the reader.
         let start = self.space_start();
@@ -400,7 +420,7 @@ impl Nimbra {
         self.reveal_row.set(true);
         // Beside the reader, the thread opens, so what a key acts on is seen first.
         if !self.list_fills()
-            && let Some(row) = start.or_else(|| self.visible().first().copied())
+            && let Some(row) = start.or_else(|| self.own_rows().first().copied())
         {
             self.selected = row;
             self.open_selected(cx);
@@ -435,7 +455,7 @@ impl Nimbra {
         self.undo_in_place = None;
         self.undo_nested = None;
         self.picked.clear();
-        self.selected = self.visible().first().copied().unwrap_or(0);
+        self.select_first();
         self.after_removed(cx);
         // With how many, as one Undo brings them all back.
         let n = targets.len();
@@ -587,8 +607,11 @@ impl Nimbra {
             }
             self.picked.clear();
             if self.done.get(self.selected) == Some(&true) {
-                self.selected = self.visible().first().copied().unwrap_or(0);
-                self.open_selected(cx);
+                if self.select_first() {
+                    self.open_selected(cx);
+                } else {
+                    self.load_selected(cx);
+                }
             }
             // Undo cancels the snooze and puts back in the inbox what was there.
             if !in_place.is_empty() {
@@ -1517,10 +1540,10 @@ impl Nimbra {
 
     /// Shift with Up or Down: picks from the open thread to one further along.
     pub(super) fn pick_more(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar {
+        if self.palette || self.pane == Pane::Sidebar || self.group_cursor.is_some() {
             return;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         let Some(open) = visible.iter().position(|i| *i == self.selected) else {
             return;
         };
@@ -1816,6 +1839,10 @@ impl Nimbra {
     /// and acted on), it stays that way: the next thread is neither opened nor read, as
     /// nobody opened it.
     pub(super) fn after_removed(&mut self, cx: &mut Context<Self>) {
+        // Only groups are left, and nothing of a group opens by itself.
+        if self.done.get(self.selected) == Some(&true) && self.any_visible() {
+            self.select_first();
+        }
         if self.no_split() {
             self.show_list(true, cx);
             self.load_selected(cx);
@@ -1879,7 +1906,7 @@ impl Nimbra {
 
     /// `take_out_row` without its counts (the caller moves them).
     pub(super) fn lift_row(&mut self, index: usize, change: mail::Change) {
-        let visible = self.visible();
+        let next = self.row_after(index);
         self.done[index] = true;
         self.history.push(index);
         self.history_groups.push(1);
@@ -1889,12 +1916,9 @@ impl Nimbra {
             self.removed_by.insert(key, change);
         }
         if index == self.selected
-            && let Some(pos) = visible.iter().position(|i| *i == index)
-            && let Some(next) = visible
-                .get(pos + 1)
-                .or(pos.checked_sub(1).map(|p| &visible[p]))
+            && let Some(next) = next
         {
-            self.selected = *next;
+            self.selected = next;
         }
         self.picked.remove(&index);
         if self.picked.len() < 2 {
@@ -2128,12 +2152,12 @@ impl Nimbra {
             return;
         }
         let visible = self.visible();
-        let Some(&first) = visible.first() else {
-            return;
-        };
         if visible.contains(&self.selected) {
             return;
         }
+        let Some(&first) = self.own_rows().first() else {
+            return;
+        };
         self.selected = first;
         let picked = self.thread_key(&self.mails[first]);
         if let Some((_, was)) = &mut self.unread_return
@@ -2164,8 +2188,8 @@ impl Nimbra {
         let visible = self.visible();
         if !visible.contains(&self.selected) {
             // Kept as it is when nothing is listed, to open again back in All.
-            if let Some(&first) = visible.first() {
-                self.selected = first;
+            if !visible.is_empty() {
+                self.select_first();
             }
         }
         let now = self.mails.get(self.selected).map(|m| self.thread_key(m));

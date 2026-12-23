@@ -219,7 +219,7 @@ impl Nimbra {
     /// would otherwise download again on the way back.
     pub(super) fn listed_light(&self) -> Vec<Mail> {
         let keep: HashSet<usize> = self
-            .visible()
+            .own_rows()
             .into_iter()
             .take(PREFETCH_AHEAD)
             .chain([self.selected])
@@ -307,7 +307,7 @@ impl Nimbra {
         if self.is_demo() {
             self.enter_mailbox(view);
             // The sample data only has an inbox; Done shows what was cleared from it.
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
             cx.notify();
             return;
         }
@@ -420,6 +420,7 @@ impl Nimbra {
         self.remember_mailbox();
         self.page_failures = 0;
         self.picked.clear();
+        self.group_cursor = None;
         self.mailbox = view;
         // What is listed from here is this mailbox's, in the Space shown.
         self.space_rows_stale = false;
@@ -1006,7 +1007,7 @@ impl Nimbra {
         let mut accounts = Vec::new();
         let mut sources = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
-        for i in self.visible().into_iter().take(PREFETCH_AHEAD) {
+        for i in self.own_rows().into_iter().take(PREFETCH_AHEAD) {
             if i == self.selected {
                 continue; // the one on show is loaded by itself
             }
@@ -1805,7 +1806,7 @@ impl Nimbra {
                 }
             }
             if self.done.get(self.selected) == Some(&true) {
-                self.selected = self.visible().first().copied().unwrap_or(0);
+                self.select_first();
                 self.load_selected(cx);
             }
         }
@@ -3616,6 +3617,7 @@ impl Nimbra {
     /// then; see `load_selected`.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
         self.reader_idle = false;
+        self.group_cursor = None;
         self.images_on_open(cx);
         self.kept_unread = None;
         // One left before its content came is read now.
