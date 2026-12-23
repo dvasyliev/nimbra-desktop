@@ -305,6 +305,14 @@ settings-newest-first = Newest message first
 settings-newest-first-detail = Conversations open with the latest message at the top.
 settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
+settings-grouped = Grouped senders
+settings-grouped-what = Their conversations share one row in the inbox.
+# "Group mail from" is the menu item actions-menu-group-from.
+settings-grouped-how = To group a sender, right-click their conversation and choose Group mail from.
+settings-grouped-none = No one is grouped
+settings-grouped-remove = Remove
+# Beside "Grouped senders" when no one is grouped (else the number).
+settings-grouped-count-none = None
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.

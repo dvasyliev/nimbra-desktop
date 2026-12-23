@@ -302,6 +302,12 @@ settings-newest-first = Nyeste melding først
 settings-newest-first-detail = Samtaler åpnes med den nyeste meldingen øverst.
 settings-conversations = Grupper meldinger i samtaler
 settings-conversations-detail = Svar står samlet på én rad. Slått av viser listen hver e-post for seg.
+settings-grouped = Grupperte avsendere
+settings-grouped-what = Samtalene deres deler én rad i innboksen.
+settings-grouped-how = For å gruppere en avsender høyreklikker du på samtalen og velger Grupper e-post fra.
+settings-grouped-none = Ingen er gruppert
+settings-grouped-remove = Fjern
+settings-grouped-count-none = Ingen
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

@@ -297,6 +297,12 @@ settings-newest-first = 최신 메시지 먼저
 settings-newest-first-detail = 대화를 열면 최신 메시지가 맨 위에 표시됩니다.
 settings-conversations = 메시지를 대화로 묶기
 settings-conversations-detail = 답장이 한 줄에 함께 표시됩니다. 끄면 목록에 이메일이 하나씩 따로 표시됩니다.
+settings-grouped = 묶은 보낸 사람
+settings-grouped-what = 받은편지함에서 대화가 한 줄에 함께 표시됩니다.
+settings-grouped-how = 보낸 사람을 묶으려면 대화를 마우스 오른쪽 버튼으로 클릭하고 메일 묶기를 선택하세요.
+settings-grouped-none = 묶은 사람 없음
+settings-grouped-remove = 삭제
+settings-grouped-count-none = 없음
 settings-pictures = 프로필 사진
 
 # The mail text size's names, in Settings and over each message.

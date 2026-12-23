@@ -312,6 +312,12 @@ settings-newest-first = Спершу найновіший лист
 settings-newest-first-detail = Розмови відкриваються з останнім листом угорі.
 settings-conversations = Групувати листи в розмови
 settings-conversations-detail = Відповіді стоять разом в одному рядку. Якщо вимкнено, список показує кожен лист окремо.
+settings-grouped = Згруповані відправники
+settings-grouped-what = Їхні розмови стоять одним рядком у вхідних.
+settings-grouped-how = Щоб згрупувати відправника, клацніть правою кнопкою на його розмові й виберіть «Групувати листи від».
+settings-grouped-none = Нікого не згруповано
+settings-grouped-remove = Вилучити
+settings-grouped-count-none = Немає
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

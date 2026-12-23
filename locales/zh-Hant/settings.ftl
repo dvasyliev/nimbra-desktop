@@ -300,6 +300,12 @@ settings-newest-first = 最新郵件優先
 settings-newest-first-detail = 打開對話時，最新的郵件會顯示在最上方。
 settings-conversations = 將郵件分組為對話
 settings-conversations-detail = 回覆會合併在同一列。關閉後，列表會個別顯示每封郵件。
+settings-grouped = 已分組的寄件者
+settings-grouped-what = 他們的對話在收件匣中合併為一列。
+settings-grouped-how = 若要將寄件者分組，請在其對話上按右鍵並選擇「將郵件分組」。
+settings-grouped-none = 沒有已分組的人
+settings-grouped-remove = 移除
+settings-grouped-count-none = 無
 settings-pictures = 個人資料圖片
 
 # The mail text size's names, in Settings and over each message.

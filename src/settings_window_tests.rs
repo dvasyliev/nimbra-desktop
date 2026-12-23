@@ -686,6 +686,10 @@ fn every_titled_row_drawn_is_in_search() {
         s.blocked_page = true;
     });
     look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.grouped_page = true;
+    });
+    look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
         s.activity_page = true;
     });
@@ -717,6 +721,7 @@ fn every_titled_row_drawn_is_in_search() {
         "settings-assistants-loading",
         "settings-assistants-no-activity",
         "settings-blocked-none",
+        "settings-grouped-none",
         "settings-images-from-none",
         "settings-signature-none",
         // The same words as list items drawn as titles: Gmail's All Mail among an
@@ -3057,4 +3062,59 @@ fn a_list_stays_on_the_screen() {
     assert_eq!(list_left(50., 600., (0., 500.)), 8.);
     // A window hanging off the left keeps its list with it.
     assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
+}
+
+/// The senders grouped, as `Nimbra` has them.
+fn grouped(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| n.grouped.clone())
+}
+
+#[test]
+fn grouped_senders_are_found_opened_and_removed_and_the_way_back_is_appearance() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, cx| {
+        n.set_grouped(vec!["news@linear.app".into(), "stripe.com".into()], cx)
+    });
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    for words in ["grouped senders", "domain"] {
+        search_for(settings, cx, words);
+        settle(&mut scx, 2);
+        let found = scx.debug_bounds("settings-result-grouped-senders");
+        assert!(found.is_some(), "{words:?} finds it");
+        keys(settings, cx, "secondary-a backspace");
+    }
+    settings
+        .update(cx, |s, _, cx| s.show(Tab::Appearance, None, cx))
+        .unwrap();
+    cx.run_until_parked();
+    press(settings, cx, "grouped-senders", "enter");
+    let on_page = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| (s.tab == Tab::Appearance, s.grouped_page))
+            .unwrap()
+    };
+    assert_eq!(on_page(cx), (true, true));
+    press(settings, cx, ("ungroup-sender", 0usize), "enter");
+    assert_eq!(grouped(&nimbra, cx), ["stripe.com"]);
+    press(settings, cx, ("ungroup-sender", 0usize), "enter");
+    assert!(grouped(&nimbra, cx).is_empty());
+    assert_eq!(on_page(cx), (true, true), "the empty page stays");
+    settings.update(cx, |s, _, cx| s.page_back(cx)).unwrap();
+    assert_eq!(on_page(cx), (true, false));
+}
+
+#[test]
+fn removing_a_group_in_settings_ends_the_undo_offered_for_grouping_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, cx| {
+        n.set_grouped(vec!["news@linear.app".into()], cx);
+        n.offer_undo("Grouped", cx);
+        n.undo_grouping = Some(Vec::new());
+        n.ungroup("news@linear.app", cx);
+        assert!(n.undo_grouping.is_none());
+        assert!(!n.can_undo());
+    });
 }

@@ -302,6 +302,12 @@ settings-newest-first = Message le plus récent en premier
 settings-newest-first-detail = Les conversations s’ouvrent avec le dernier message en haut.
 settings-conversations = Regrouper les messages en conversations
 settings-conversations-detail = Les réponses sont réunies sur une seule ligne. Désactivé, la liste affiche chaque e-mail séparément.
+settings-grouped = Expéditeurs regroupés
+settings-grouped-what = Leurs conversations partagent une seule ligne dans la boîte de réception.
+settings-grouped-how = Pour regrouper un expéditeur, faites un clic droit sur sa conversation et choisissez Regrouper les courriels de.
+settings-grouped-none = Personne n’est regroupé
+settings-grouped-remove = Retirer
+settings-grouped-count-none = Aucun
 settings-pictures = Photos de profil
 
 # The mail text size's names, in Settings and over each message.

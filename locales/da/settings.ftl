@@ -302,6 +302,12 @@ settings-newest-first = Nyeste besked først
 settings-newest-first-detail = Samtaler åbner med den seneste besked øverst.
 settings-conversations = Saml beskeder i samtaler
 settings-conversations-detail = Svar står samlet i én række. Slået fra viser listen hver mail for sig.
+settings-grouped = Samlede afsendere
+settings-grouped-what = Deres samtaler deler én række i indbakken.
+settings-grouped-how = Højreklik på en samtale fra en afsender, og vælg Saml mail fra for at samle dem.
+settings-grouped-none = Ingen er samlet
+settings-grouped-remove = Fjern
+settings-grouped-count-none = Ingen
 settings-pictures = Profilbilleder
 
 # The mail text size's names, in Settings and over each message.

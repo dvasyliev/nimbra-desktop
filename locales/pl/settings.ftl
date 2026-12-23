@@ -312,6 +312,12 @@ settings-newest-first = Najnowsza wiadomość na górze
 settings-newest-first-detail = Wątki otwierają się z najnowszą wiadomością na górze.
 settings-conversations = Grupuj wiadomości w wątki
 settings-conversations-detail = Odpowiedzi są razem w jednym wierszu. Po wyłączeniu lista pokazuje każdą wiadomość osobno.
+settings-grouped = Zgrupowani nadawcy
+settings-grouped-what = Ich rozmowy zajmują jeden wiersz w skrzynce odbiorczej.
+settings-grouped-how = Aby zgrupować nadawcę, kliknij jego rozmowę prawym przyciskiem i wybierz Grupuj pocztę od.
+settings-grouped-none = Nikt nie jest zgrupowany
+settings-grouped-remove = Usuń
+settings-grouped-count-none = Brak
 settings-pictures = Zdjęcia profilowe
 
 # The mail text size's names, in Settings and over each message.

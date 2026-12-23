@@ -312,6 +312,12 @@ settings-newest-first = Сначала новые письма
 settings-newest-first-detail = Цепочки открываются с последним письмом вверху.
 settings-conversations = Группировать письма в цепочки
 settings-conversations-detail = Ответы собраны в одной строке. Если выключено, список показывает каждое письмо отдельно.
+settings-grouped = Сгруппированные отправители
+settings-grouped-what = Их переписка стоит одной строкой во входящих.
+settings-grouped-how = Чтобы сгруппировать отправителя, щёлкните его переписку правой кнопкой и выберите «Группировать письма от».
+settings-grouped-none = Никто не сгруппирован
+settings-grouped-remove = Удалить
+settings-grouped-count-none = Нет
 settings-pictures = Фото профилей
 
 # The mail text size's names, in Settings and over each message.

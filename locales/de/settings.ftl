@@ -302,6 +302,12 @@ settings-newest-first = Neueste Nachricht zuerst
 settings-newest-first-detail = Konversationen öffnen mit der neuesten Nachricht oben.
 settings-conversations = Nachrichten zu Konversationen gruppieren
 settings-conversations-detail = Antworten stehen zusammen in einer Zeile. Aus, zeigt die Liste jede E-Mail einzeln.
+settings-grouped = Gruppierte Absender
+settings-grouped-what = Ihre Unterhaltungen teilen sich eine Zeile im Posteingang.
+settings-grouped-how = Um einen Absender zu gruppieren, klicke mit der rechten Maustaste auf seine Unterhaltung und wähle „E-Mails gruppieren“.
+settings-grouped-none = Niemand ist gruppiert
+settings-grouped-remove = Entfernen
+settings-grouped-count-none = Keine
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

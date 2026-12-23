@@ -2,7 +2,8 @@
 //! addresses and domains picked, for every account alike, and the rules that say which one
 //! a sender falls under. Kept next to the settings.
 
-use nimbra_core::remote_images::{MAX_ENTRIES, entry, normalize};
+pub use nimbra_core::remote_images::normalize;
+use nimbra_core::remote_images::{MAX_ENTRIES, entry};
 
 /// What "Group mail from" offers for a sender.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

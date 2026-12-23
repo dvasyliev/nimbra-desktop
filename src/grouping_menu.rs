@@ -160,8 +160,19 @@ impl Nimbra {
         self.undo_grouping = Some(before);
     }
 
-    /// The addresses and domains grouped from now on, kept.
+    /// Settings › Appearance › Grouped senders › Remove.
+    pub(super) fn ungroup(&mut self, entry: &str, cx: &mut Context<Self>) {
+        let mut entries = self.grouped.clone();
+        entries.retain(|kept| kept != entry);
+        self.set_grouped(entries, cx);
+    }
+
+    /// The addresses and domains grouped from now on, kept. An Undo still offered for the
+    /// change before goes: it would bring back the list as it was then.
     pub(super) fn set_grouped(&mut self, entries: Vec<String>, cx: &mut Context<Self>) {
+        if self.undo_grouping.take().is_some() {
+            self.close_undo(cx);
+        }
         crate::sender_groups::changed(&entries);
         self.grouped = entries;
         cx.background_spawn(async { crate::sender_groups::save() })

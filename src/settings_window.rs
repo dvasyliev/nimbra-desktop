@@ -38,6 +38,8 @@ mod settings_smime;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
 #[path = "settings_diagnostics.rs"]
 mod settings_diagnostics;
+#[path = "settings_grouped.rs"]
+mod settings_grouped;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -444,6 +446,8 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Appearance › Grouped senders is open.
+    grouped_page: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -957,6 +961,7 @@ impl SettingsWindow {
             openpgp: Default::default(),
             openpgp_passphrase,
             blocked_page: false,
+            grouped_page: false,
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -991,6 +996,7 @@ impl SettingsWindow {
         self.blocked = None;
         self.forget_usage();
         self.blocked_page = false;
+        self.grouped_page = false;
         self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
@@ -1610,6 +1616,7 @@ impl Render for SettingsWindow {
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
+            Tab::Appearance if self.grouped_page => Some((tab.label(), t!("settings-grouped"))),
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Assistants if self.activity_page => {
                 Some((tab.label(), t!("settings-assistants-activity-all")))
@@ -3501,8 +3508,10 @@ impl SettingsWindow {
         // From the form opened on an account's page, back to that page; from the page, back
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
-        let on_page = self.blocked_page || self.activity_page || adding || editing;
+        let on_page =
+            self.blocked_page || self.grouped_page || self.activity_page || adding || editing;
         self.blocked_page = false;
+        self.grouped_page = false;
         self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
@@ -4353,6 +4362,9 @@ impl SettingsWindow {
     }
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.grouped_page {
+            return self.grouped_senders(t, cx);
+        }
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
@@ -5036,7 +5048,7 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row])
+                    .chain([order_row, conversations_row, self.grouped_row(t, cx)])
                     .collect(),
             ),
             group(

@@ -297,6 +297,12 @@ settings-newest-first = 新しいメッセージを先頭に
 settings-newest-first-detail = 会話を開くと、最新のメッセージがいちばん上に表示されます。
 settings-conversations = メッセージを会話にまとめる
 settings-conversations-detail = 返信を1行にまとめて表示します。オフにすると、メールを1通ずつ表示します。
+settings-grouped = まとめている差出人
+settings-grouped-what = 受信トレイで会話が1行にまとまります。
+settings-grouped-how = 差出人をまとめるには、会話を右クリックして「からのメールをまとめる」を選びます。
+settings-grouped-none = まとめている人はいません
+settings-grouped-remove = 削除
+settings-grouped-count-none = なし
 settings-pictures = プロフィール画像
 
 # The mail text size's names, in Settings and over each message.

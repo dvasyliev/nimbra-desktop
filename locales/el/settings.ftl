@@ -302,6 +302,12 @@ settings-newest-first = Πρώτα το νεότερο μήνυμα
 settings-newest-first-detail = Οι συζητήσεις ανοίγουν με το πιο πρόσφατο μήνυμα στην κορυφή.
 settings-conversations = Ομαδοποίηση μηνυμάτων σε συζητήσεις
 settings-conversations-detail = Οι απαντήσεις μένουν μαζί σε μία γραμμή. Όταν είναι ανενεργό, η λίστα δείχνει κάθε email χωριστά.
+settings-grouped = Ομαδοποιημένοι αποστολείς
+settings-grouped-what = Οι συνομιλίες τους μοιράζονται μία γραμμή στα εισερχόμενα.
+settings-grouped-how = Για να ομαδοποιήσετε έναν αποστολέα, κάντε δεξί κλικ στη συνομιλία του και επιλέξτε «Ομαδοποίηση μηνυμάτων από».
+settings-grouped-none = Δεν έχει ομαδοποιηθεί κανείς
+settings-grouped-remove = Αφαίρεση
+settings-grouped-count-none = Κανένας
 settings-pictures = Εικόνες προφίλ
 
 # The mail text size's names, in Settings and over each message.
