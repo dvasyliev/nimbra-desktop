@@ -504,3 +504,219 @@ fn mail_back_from_a_snooze_is_in_its_group_again() {
         shown(&nimbra, cx)
     );
 }
+
+/// A mailbox deeper than a page: `news@linear.app` wrote its newest conversation and its 39
+/// oldest, with 160 from others between. All of them kept on this Mac.
+fn deep(email: &str, id: &str) -> Arc<Fake> {
+    let fake = Fake::new(email);
+    for n in 0..200 {
+        let (id, address) = if n == 0 || n > 160 {
+            (format!("{id}news{n}"), "news@linear.app".to_string())
+        } else {
+            (format!("{id}{n}"), format!("p{n}@example.org"))
+        };
+        fake.add(from(&id, &address, &["INBOX"], (n + 1) * MINUTE));
+    }
+    fake
+}
+
+/// Lets the mail be kept: the download of older mail runs in the background.
+fn settle(cx: &mut gpui::VisualTestContext) {
+    for _ in 0..20 {
+        cx.executor().advance_clock(Duration::from_millis(200));
+        cx.run_until_parked();
+    }
+}
+
+/// Once the older mail of these mailboxes is downloaded, in every account.
+fn all_kept(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, views: &[View]) {
+    settle(cx);
+    nimbra.read_with(cx, |nimbra, _| {
+        for (account, db) in &nimbra.dbs {
+            let client = nimbra.client_for(Some(account)).expect("connected");
+            for view in views {
+                let mut cursor: Option<String> = None;
+                loop {
+                    let from = cursor.as_deref();
+                    let page = kept::page_of(&*client, db, *view, None, from, 100, false);
+                    let page = page.expect("a page of it");
+                    cursor = page.cursor.filter(|_| page.more);
+                    if cursor.is_none() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+    settle(cx);
+}
+
+/// How many the list has loaded itself, without what is there for a group alone.
+fn loaded(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> usize {
+    nimbra.read_with(cx, |nimbra, _| nimbra.listed_rows().count())
+}
+
+#[test]
+fn a_group_has_all_its_kept_conversations_not_only_the_loaded() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    let before = loaded(&nimbra, cx);
+    assert!(before < 160, "{before} loaded");
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×40");
+    // Newest first, and none of the rest of the mailbox came with them.
+    nimbra.read_with(cx, |nimbra, _| {
+        let group = nimbra.sender_groups_in(&nimbra.visible()).remove(0);
+        let times: Vec<i64> = group
+            .rows
+            .iter()
+            .map(|&i| nimbra.mails[i].timestamp_ms)
+            .collect();
+        assert!(times.is_sorted_by(|a, b| a > b));
+    });
+    assert_eq!(loaded(&nimbra, cx), before);
+    // Ungrouped, the list ends where it did.
+    group(&nimbra, cx, &[]);
+    assert_eq!(rows(&nimbra, cx).len(), before);
+}
+
+#[test]
+fn a_page_that_brings_a_groups_conversations_lists_none_twice() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    let mut before = loaded(&nimbra, cx);
+    for _ in 0..20 {
+        nimbra.update(cx, |nimbra, cx| nimbra.load_more(cx));
+        settle(cx);
+        let now = loaded(&nimbra, cx);
+        assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×40", "{now} loaded");
+        if now == 200 {
+            break;
+        }
+        assert!(now > before, "stuck at {now}");
+        before = now;
+    }
+    assert_eq!(rows(&nimbra, cx).len(), 200);
+    assert_eq!(shown(&nimbra, cx).len(), 161);
+}
+
+#[test]
+fn a_group_has_every_accounts_kept_conversations_in_all_inboxes() {
+    let mine = deep("me@example.com", "a");
+    let work = deep("work@example.com", "b");
+    let mut app = gpui::TestAppContext::single();
+    let accounts = [mine, work];
+    let (_one, _, nimbra, cx) =
+        launched_after(&mut app, &accounts, |ids| left_on_all_inboxes(&ids[0]));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    assert!(loaded(&nimbra, cx) < 320);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×80");
+}
+
+#[test]
+fn a_sender_further_down_has_no_row_until_the_list_comes_to_them() {
+    let fake = deep("me@example.com", "");
+    for n in 0..3 {
+        let id = format!("late{n}");
+        fake.add(from(
+            &id,
+            "late@example.com",
+            &["INBOX"],
+            (300 + n) * MINUTE,
+        ));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["late@example.com"]);
+    settle(cx);
+    let listed = shown(&nimbra, cx);
+    assert_eq!(listed.len(), loaded(&nimbra, cx));
+    assert!(!listed.iter().any(|row| row.contains("late")), "{listed:?}");
+}
+
+#[test]
+fn done_on_a_groups_conversation_lowers_its_number_at_once_and_undo_brings_it_back() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    let last = nimbra.read_with(cx, |nimbra, _| {
+        let group = nimbra.sender_groups_in(&nimbra.visible()).remove(0);
+        *group.rows.last().unwrap()
+    });
+    assert!(nimbra.update(cx, |nimbra, cx| nimbra.done_thread(last, cx)));
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×39");
+    settle(cx);
+    check(&nimbra, cx);
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×39");
+    nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×40");
+}
+
+#[test]
+fn a_group_is_whole_again_on_the_way_back_to_the_inbox() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    let before = loaded(&nimbra, cx);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Trash, cx));
+    settle(cx);
+    assert_eq!(rows(&nimbra, cx), Vec::<String>::new());
+    // With its number from the first frame.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×40");
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×40");
+    assert_eq!(loaded(&nimbra, cx), before);
+}
+
+#[test]
+fn a_split_inboxs_tab_counts_only_its_own_kept_conversations() {
+    let fake = Fake::new("me@example.com");
+    for n in 0..120 {
+        let news = n == 0 || n > 100;
+        let address = if news {
+            "news@linear.app".to_string()
+        } else {
+            format!("p{n}@example.org")
+        };
+        let tab = if n % 2 == 0 || n == 1 {
+            "CATEGORY_UPDATES"
+        } else {
+            "CATEGORY_PROMOTIONS"
+        };
+        fake.add(from(
+            &format!("t{n}"),
+            &address,
+            &["INBOX", tab],
+            (n + 1) * MINUTE,
+        ));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox, View::Updates]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×20");
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Updates, cx));
+    settle(cx);
+    // 0, 102, 104 … 118.
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×10");
+}

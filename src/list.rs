@@ -103,7 +103,8 @@ impl Nimbra {
 
     /// Every thread that is listed was cleared, rather than some being filtered away.
     pub(super) fn all_cleared(&self) -> bool {
-        self.done.iter().all(|done| *done)
+        let mut rows = self.mails.iter().zip(&self.done);
+        rows.all(|(mail, done)| *done || mail.beyond)
     }
 
     /// Relabels the rows' times ("9:41" becomes "Wed") and moves them from Today to Earlier

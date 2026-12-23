@@ -796,6 +796,7 @@ impl Nimbra {
         now.sort_by(|a, b| a.0.cmp(&b.0));
         if now != self.fills_drawn {
             self.fills_drawn = now;
+            self.groups_due = true;
             cx.notify();
         }
         let at = Instant::now();
@@ -1482,15 +1483,12 @@ impl Nimbra {
                             Some(next) => this.next_pages.insert(view, next),
                             None => this.next_pages.remove(&view),
                         };
-                        let known: HashSet<String> =
-                            this.mails.iter().filter_map(|m| m.id.clone()).collect();
+                        let known = this.loaded_ids();
                         let fresh: Vec<Mail> = rows
                             .into_iter()
                             .filter(|m| m.id.as_ref().is_none_or(|id| !known.contains(id)))
                             .collect();
-                        this.done.extend(std::iter::repeat_n(false, fresh.len()));
-                        this.mails.extend(fresh);
-                        this.cache.insert(this.mailbox, this.listed_light());
+                        this.append_page(fresh, cx);
                     }
                     Err(error) => this.page_failed(view, error, cx),
                 }

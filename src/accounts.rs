@@ -557,8 +557,9 @@ impl Nimbra {
         }
         self.cache.insert(mailbox, mails.clone());
         self.mailbox = mailbox;
-        self.done = vec![false; mails.len()];
         self.mails = mails;
+        self.list_whole_groups();
+        self.done = vec![false; self.mails.len()];
         self.selected = left
             .open
             .and_then(|(thread, account)| self.row_of(&thread, &account))
@@ -1635,6 +1636,7 @@ impl Nimbra {
         {
             fresh.insert(0, open.clone());
         }
+        self.add_whole_groups(&mut fresh);
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1750,6 +1752,7 @@ impl Nimbra {
         }
         self.loaded();
         self.cache.insert(self.mailbox, self.listed_light());
+        self.groups_due = true;
         self.count_listed();
         self.persist(cx);
         self.fill_found_rows(cx);

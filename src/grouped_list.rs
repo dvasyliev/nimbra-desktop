@@ -4,6 +4,7 @@
 
 use super::list::Slot;
 use super::*;
+use nimbra_core::mailstore::MailStore;
 use std::collections::HashSet;
 
 /// A grouped sender's conversations in the list, two or more, in its order (newest first).
@@ -13,6 +14,13 @@ pub(super) struct SenderGroup {
     pub entry: String,
     pub rows: Vec<usize>,
 }
+
+/// What the groups' kept mail was read for: the account session and the entries.
+pub(super) type ReadFor = (u64, Vec<String>);
+
+/// How many conversations of a mailbox are looked through for its groups, and at a time.
+const LOOK_THROUGH: usize = 20_000;
+const LOOK_PAGE: usize = 500;
 
 /// The rows the keys move along, in the list's order, and the groups among them.
 pub(super) struct Stops {
@@ -56,9 +64,7 @@ impl Nimbra {
             let own = own
                 .entry(account)
                 .or_insert_with(|| self.own_addresses(account));
-            let Some(entry) = finder::related_person(&mail.row, own)
-                .and_then(|address| crate::sender_groups::group_of(&self.grouped, address))
-            else {
+            let Some(entry) = entry_of(&self.grouped, &mail.row, own) else {
                 continue;
             };
             match groups.iter_mut().find(|g| g.entry == entry) {
@@ -217,7 +223,8 @@ impl Nimbra {
 
     /// Before each frame, as mail comes and goes: a group no longer listed is not lit, and a
     /// conversation that joined a group is not picked, nor under the keys by itself.
-    pub(super) fn tend_groups(&mut self) {
+    pub(super) fn tend_groups(&mut self, cx: &mut Context<Self>) {
+        self.read_group_mail(cx);
         if self.grouped.is_empty() && self.group_cursor.is_none() {
             return;
         }
@@ -236,6 +243,140 @@ impl Nimbra {
         }
     }
 
+    /// Adds to a listing the groups' conversations it has not come to yet, each at its date
+    /// (`Mail::beyond`), so that a group is whole however little of the mailbox is loaded.
+    pub(super) fn add_whole_groups(&self, list: &mut Vec<Mail>) {
+        for mail in list.iter_mut() {
+            mail.beyond = false;
+        }
+        if self.group_mail_for.as_ref() != Some(&(self.account_gen, self.grouped.clone())) {
+            return;
+        }
+        if let Some(kept) = self.group_mail.get(&self.mailbox) {
+            let key = |mail: &Mail| self.thread_key(mail);
+            crate::listing::insert_by_date(list, kept.clone(), key, |mail| mail.timestamp_ms);
+        }
+    }
+
+    /// `add_whole_groups` for a list just put on screen.
+    pub(super) fn list_whole_groups(&mut self) {
+        let mut mails = std::mem::take(&mut self.mails);
+        self.add_whole_groups(&mut mails);
+        self.mails = mails;
+    }
+
+    /// A row there for its group alone whose group has no row yet: none of it is loaded, and
+    /// a row there would leave out all the mail between.
+    pub(super) fn is_beyond_the_list(&self, i: usize) -> bool {
+        if !self.mails[i].beyond {
+            return false;
+        }
+        let query = self.demo_query();
+        let mut rows: Vec<usize> = (0..self.mails.len())
+            .filter(|&i| self.shows(i, &query))
+            .collect();
+        self.drop_unshown_beyond(&mut rows);
+        !rows.contains(&i)
+    }
+
+    /// Leaves out of `rows` those `is_beyond_the_list` says are.
+    pub(super) fn drop_unshown_beyond(&self, rows: &mut Vec<usize>) {
+        if !rows.iter().any(|&i| self.mails[i].beyond) {
+            return;
+        }
+        let shown: HashSet<usize> = self
+            .sender_groups_in(rows)
+            .into_iter()
+            .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
+            .flat_map(|g| g.rows)
+            .collect();
+        rows.retain(|i| !self.mails[*i].beyond || shown.contains(i));
+    }
+
+    /// Reads the groups' conversations from the mail kept on this Mac, when it may have
+    /// changed since: never the network. What is not kept, or not downloaded yet, is not in.
+    fn read_group_mail(&mut self, cx: &mut Context<Self>) {
+        let read_for = (self.account_gen, self.grouped.clone());
+        if self.group_mail_for.as_ref() != Some(&read_for) {
+            self.group_mail_for = Some(read_for.clone());
+            self.group_mail.clear();
+            self.groups_due = true;
+        }
+        let view = self.mailbox;
+        if self.reading_groups
+            || self.grouped.is_empty()
+            || !inbox_like(view)
+            || self.status != Status::Ready
+            || !(self.groups_due || !self.group_mail.contains_key(&view))
+        {
+            return;
+        }
+        self.groups_due = false;
+        let accounts: Vec<KeptMailbox> = if view.is_every() {
+            let every = self.every_accounts(view).into_iter();
+            every
+                .filter_map(|(id, _, label)| self.kept_mailbox(id, label, true))
+                .collect()
+        } else {
+            self.kept_label(view)
+                .and_then(|label| self.kept_mailbox(self.account_id.clone(), label, false))
+                .into_iter()
+                .collect()
+        };
+        if accounts.is_empty() {
+            self.group_mail.insert(view, Vec::new());
+            return;
+        }
+        self.reading_groups = true;
+        let messages = self.messages_in(view);
+        let grouped = self.grouped.clone();
+        let known = self.group_mail.get(&view).cloned().unwrap_or_default();
+        cx.spawn(async move |this, cx| {
+            let read = cx.background_executor().spawn(async move {
+                let accounts = accounts.iter();
+                let mut mails: Vec<Mail> = accounts
+                    .flat_map(|kept| kept.grouped(view.base(), messages, &grouped, &known))
+                    .collect();
+                mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
+                mails
+            });
+            let mails = read.await;
+            this.update(cx, |this, cx| {
+                this.reading_groups = false;
+                cx.notify(); // drawing it reads again what changed meanwhile
+                if (this.account_gen, &this.grouped) != (read_for.0, &read_for.1) {
+                    return;
+                }
+                let before = this.group_mail.get(&view).map(Vec::as_slice);
+                let same = as_listed(before.unwrap_or_default()).eq(as_listed(&mails));
+                this.group_mail.insert(view, mails);
+                if !same && this.mailbox == view && this.status == Status::Ready {
+                    let due = this.groups_due;
+                    this.install(this.listed(), cx);
+                    this.groups_due = due;
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Where an account keeps the open mailbox. `None` until its database is open.
+    fn kept_mailbox(
+        &self,
+        account: String,
+        label: Option<String>,
+        mixed: bool,
+    ) -> Option<KeptMailbox> {
+        Some(KeptMailbox {
+            db: self.db_of(&account)?,
+            store: self.store_of(&account),
+            own: self.own_addresses(&account),
+            account: mixed.then_some(account),
+            label,
+        })
+    }
+
     /// A group's row in the list, `newest` its newest conversation.
     pub(super) fn group_row(&self, t: &Theme, newest: usize) -> Div {
         div()
@@ -243,6 +384,117 @@ impl Nimbra {
             .text_color(t.text)
             .child(self.mails[newest].sender.clone())
     }
+}
+
+/// A mailbox as one account keeps it on this Mac.
+struct KeptMailbox {
+    db: Arc<MailStore>,
+    store: Option<Arc<crate::store::Store>>,
+    own: Vec<String>,
+    /// Said on its rows where the list mixes accounts.
+    account: Option<String>,
+    label: Option<String>,
+}
+
+impl KeptMailbox {
+    /// Its conversations that fall in a group, down to where it is kept. While the mailbox is
+    /// checked against the server again, the store lists it only as far as the check is:
+    /// those of `known` further down stay, as long as they are still in it, so a group's
+    /// number does not drop and climb again. Blocking (disk).
+    fn grouped(&self, view: View, messages: bool, grouped: &[String], known: &[Mail]) -> Vec<Mail> {
+        let mut found = Vec::new();
+        let mut unlisted = false;
+        let mut cursor: Option<String> = None;
+        for _ in 0..LOOK_THROUGH / LOOK_PAGE {
+            let label = self.label.as_deref();
+            let page = self
+                .db
+                .page_of(view, label, cursor.as_deref(), LOOK_PAGE, messages);
+            // One that cannot be read leaves the group with what is loaded.
+            let Ok(page) = page else { break };
+            let mut rows = page.rows;
+            rows.retain(|row| entry_of(grouped, row, &self.own).is_some());
+            super::mailbox::screened(self.store.as_deref(), view, &mut rows);
+            found.extend(rows.into_iter().map(|row| {
+                let mut mail = kept::kept_mail(row, self.account.as_deref());
+                mail.beyond = true;
+                mail
+            }));
+            cursor = page.cursor;
+            if page.at_edge || cursor.is_none() {
+                unlisted = !page.end;
+                break;
+            }
+        }
+        if unlisted {
+            found.extend(self.still_there(view, grouped, known, &found));
+        }
+        found
+    }
+
+    /// Those of `known` not `found` that the store still has in the mailbox, as it has them.
+    fn still_there(
+        &self,
+        view: View,
+        grouped: &[String],
+        known: &[Mail],
+        found: &[Mail],
+    ) -> Vec<Mail> {
+        let listed: HashSet<&str> = found.iter().filter_map(|m| m.id.as_deref()).collect();
+        let mut rows: Vec<crate::data::Row> = known
+            .iter()
+            .filter(|mail| mail.account == self.account)
+            .filter_map(|mail| mail.id.as_deref())
+            .filter(|id| !listed.contains(id))
+            .filter_map(|id| self.db.thread(id).ok().flatten())
+            .filter(|row| view.holds(&row.labels, self.label.as_deref()) == Some(true))
+            .filter(|row| entry_of(grouped, row, &self.own).is_some())
+            .collect();
+        super::mailbox::screened(self.store.as_deref(), view, &mut rows);
+        let rows = rows.into_iter().map(|row| {
+            let mut mail = kept::kept_mail(row, self.account.as_deref());
+            mail.beyond = true;
+            mail
+        });
+        rows.collect()
+    }
+}
+
+/// What tells one reading of the groups' mail from another: which threads, and what their
+/// rows show.
+fn as_listed(
+    mails: &[Mail],
+) -> impl Iterator<
+    Item = (
+        &Option<String>,
+        &Option<String>,
+        i64,
+        &str,
+        &[String],
+        bool,
+        bool,
+    ),
+> {
+    mails.iter().map(|m| {
+        let row: &crate::data::Row = m;
+        let (at, labels) = (row.timestamp_ms, row.labels.as_slice());
+        (
+            &row.id,
+            &row.account,
+            at,
+            &*row.snippet,
+            labels,
+            row.unread,
+            row.starred,
+        )
+    })
+}
+
+/// The entry a conversation is grouped under: whom it is with, `own` being the account's
+/// addresses.
+fn entry_of<'a>(grouped: &'a [String], row: &crate::data::Row, own: &[String]) -> Option<&'a str> {
+    let address = finder::related_person(row, own)?;
+    crate::sender_groups::group_of(grouped, address)
 }
 
 /// The `visible` rows with each group's drawn as one, where its newest conversation is.

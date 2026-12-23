@@ -2019,6 +2019,13 @@ pub struct Nimbra {
     /// The group whose row the keys are on, by its entry among `grouped`: nothing of it is
     /// open, and no conversation is aimed at.
     group_cursor: Option<String>,
+    /// The groups' conversations in the mail kept on this Mac, by mailbox, and what they
+    /// were read for (`grouped_list.rs`).
+    group_mail: HashMap<View, Vec<Mail>>,
+    group_mail_for: Option<grouped_list::ReadFor>,
+    /// The kept mail may have more or fewer of them by now; and one reading at a time.
+    groups_due: bool,
+    reading_groups: bool,
     /// Where the composer opens, as last left (`composer_place.rs`).
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
@@ -2788,6 +2795,10 @@ impl Nimbra {
             look: crate::list_look::load(),
             grouped: crate::sender_groups::load(),
             group_cursor: None,
+            group_mail: HashMap::new(),
+            group_mail_for: None,
+            groups_due: false,
+            reading_groups: false,
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             sidebar_prefs: crate::sidebar_prefs::load(),
@@ -4330,6 +4341,7 @@ impl Nimbra {
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
             .collect();
+        self.drop_unshown_beyond(&mut rows);
         // The sample's arrivals (kept after its other rows) on top, the newest first.
         if self.sample_spaces {
             rows.sort_by_key(|&i| std::cmp::Reverse(self.mails[i].timestamp_ms));
@@ -4349,6 +4361,7 @@ impl Nimbra {
     fn is_visible(&self, i: usize) -> bool {
         i < self.mails.len()
             && self.shows(i, &self.demo_query())
+            && !self.is_beyond_the_list(i)
             && (i == self.selected
                 || !self.folded_away(list::Section::of(self.mails[i].starred))
                 || !self.in_sections())
@@ -4358,7 +4371,8 @@ impl Nimbra {
     fn unread_listed(&self) -> usize {
         let query = self.demo_query();
         (0..self.mails.len())
-            .filter(|&i| self.mails[i].unread && self.shows(i, &query))
+            .filter(|&i| self.mails[i].unread && !self.mails[i].beyond)
+            .filter(|&i| self.shows(i, &query))
             .count()
     }
 
@@ -4397,7 +4411,7 @@ impl Nimbra {
     /// Whether any thread is listed, without collecting them.
     fn any_visible(&self) -> bool {
         let query = self.demo_query();
-        (0..self.mails.len()).any(|i| self.shows(i, &query))
+        (0..self.mails.len()).any(|i| !self.mails[i].beyond && self.shows(i, &query))
     }
 
     /// The sample data is searched locally, for this.
@@ -5761,7 +5775,7 @@ impl Nimbra {
         }
         // Empty, with more out there that did not come: asked again in a while.
         self.tend_unlisted(cx);
-        self.tend_groups();
+        self.tend_groups(cx);
         // Infinite list: the next page starts loading a few screens before the end of the
         // list (or straight away when the list does not fill the pane yet), and one page is
         // kept ahead: a page that lands within that reach asks for the next one. A check
