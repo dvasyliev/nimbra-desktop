@@ -161,6 +161,7 @@ list-row-messages-a11y =
         [many] { $n } повідомлень
        *[other] { $n } повідомлення
     }
+list-row-group-a11y = Група
 list-row-invite-a11y = Запрошення
 list-row-attachments-a11y = Вкладення
 list-loading-a11y = Завантаження пошти

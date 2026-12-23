@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } mesazh
        *[other] { $n } mesazhe
     }
+list-row-group-a11y = Grup
 list-row-invite-a11y = Ftesë
 list-row-attachments-a11y = Bashkëngjitje
 list-loading-a11y = Po ngarkohet posta

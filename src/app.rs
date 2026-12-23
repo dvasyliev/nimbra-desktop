@@ -181,6 +181,8 @@ pub use spaces::GoSpace;
 #[path = "sample_spaces.rs"]
 mod sample_spaces;
 // The inbox with senders grouped: one row for all of a sender's conversations.
+#[path = "group_row.rs"]
+mod group_row;
 #[path = "grouped_list.rs"]
 mod grouped_list;
 

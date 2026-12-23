@@ -154,6 +154,7 @@ list-row-messages-a11y =
         [few] { $n } mesaje
        *[other] { $n } de mesaje
     }
+list-row-group-a11y = Grup
 list-row-invite-a11y = Invitație
 list-row-attachments-a11y = Atașamente
 list-loading-a11y = Se încarcă mesajele

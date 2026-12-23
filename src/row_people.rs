@@ -6,6 +6,7 @@ use nimbra_core::accounts::Held;
 use nimbra_core::mail::{Authenticity, Person, View};
 
 use super::Nimbra;
+use super::finder::related_person;
 use super::pictures::held;
 use crate::data::{Mail, initials, tone_for};
 use crate::ui::dp;
@@ -148,6 +149,54 @@ impl Nimbra {
                     size,
                     ring,
                 )
+            }
+        }
+    }
+
+    /// Whom row `m`'s conversation is with (`related_person`), as its mail names them.
+    pub(super) fn row_person(&self, m: &Mail) -> Person {
+        let own = self.own_addresses(self.account_of(m));
+        let address = related_person(&m.row, &own).unwrap_or(m.sender_address.trim());
+        let wrote_it = address.eq_ignore_ascii_case(m.sender_address.trim());
+        let name = if wrote_it && m.names_someone() {
+            m.sender.trim()
+        } else {
+            m.header
+                .to
+                .iter()
+                .chain(&m.header.cc)
+                .chain(&m.cast.recipients)
+                .chain(&m.cast.senders)
+                .find(|p| p.address.trim().eq_ignore_ascii_case(address) && !p.name.is_empty())
+                .map_or("", |p| p.name.trim())
+        };
+        Person {
+            name: name.to_string(),
+            address: address.to_string(),
+        }
+    }
+
+    /// The faces of `people`, each with the row they are from: one alone, or the first of
+    /// two in front of the second (`row_faces`).
+    pub(super) fn people_faces(
+        &self,
+        people: &[(usize, Person)],
+        size: f32,
+        ring: Hsla,
+    ) -> AnyElement {
+        let face = |(row, person): &(usize, Person), size: f32| {
+            let named = Named {
+                person: person.clone(),
+                own: false,
+            };
+            self.named_face(&self.mails[*row], &named, size)
+        };
+        match people {
+            [] => div().into_any_element(),
+            [one] => face(one, size),
+            [front, back, ..] => {
+                let small = stacked_face(size);
+                stacked(face(front, small), face(back, small), size, ring)
             }
         }
     }

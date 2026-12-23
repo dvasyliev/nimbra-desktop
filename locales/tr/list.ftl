@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } ileti
        *[other] { $n } ileti
     }
+list-row-group-a11y = Grup
 list-row-invite-a11y = Davet
 list-row-attachments-a11y = Ekler
 list-loading-a11y = Posta yükleniyor

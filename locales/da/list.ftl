@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } besked
        *[other] { $n } beskeder
     }
+list-row-group-a11y = Gruppe
 list-row-invite-a11y = Invitation
 list-row-attachments-a11y = Vedhæftede filer
 list-loading-a11y = Indlæser mail

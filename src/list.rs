@@ -2,6 +2,7 @@
 //! picked threads, and what an empty or cleared mailbox shows.
 
 use super::finder::{found_preview, lit};
+use super::group_row::GroupLook;
 use super::*;
 use crate::list_look::{Density, Separation, ZeroLook};
 use crate::when::Age;
@@ -963,6 +964,11 @@ impl Nimbra {
             return None;
         }
         crate::theme::hex_color(self.account_color(self.account_of(mail))?)
+    }
+
+    fn of_one_account(&self, rows: &[usize]) -> bool {
+        rows.windows(2)
+            .all(|two| self.account_of(&self.mails[two[0]]) == self.account_of(&self.mails[two[1]]))
     }
 
     /// The colour an account is told apart by (`#rrggbb`): the one chosen for it, or else one
@@ -2012,7 +2018,15 @@ impl Nimbra {
             self.space_revealed.set(false);
         }
         let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
-        let lit_group = self.lit_group();
+        let groups = if slots.iter().any(|s| matches!(s, Slot::Group(_))) {
+            self.sender_groups_in(&self.visible())
+        } else {
+            vec![]
+        };
+        let lit_group = groups
+            .iter()
+            .find(|g| self.group_cursor.as_ref() == Some(&g.entry))
+            .map(|g| g.rows[0]);
         let target_slot = lit_group.map_or(Slot::Row(target), Slot::Group);
         if view_h > 0.
             && (self.reveal_row.replace(false) || lights)
@@ -2094,7 +2108,10 @@ impl Nimbra {
         let separation = self.look.separation;
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
-        let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
+        let lit = |slot: Slot| match slot {
+            Slot::Row(i) => self.row_selected(i, start) || self.picked.contains(&i),
+            slot => lit_group.map(Slot::Group) == Some(slot),
+        };
         // For a screen reader: each row's place among the rows (headings not counted), and
         // the one the keyboard is on, announced as it moves. Counted only while one listens.
         let listening = window.is_a11y_active();
@@ -2120,6 +2137,17 @@ impl Nimbra {
             Slot::Section(section) => Some(section),
             _ => None,
         });
+        // Whether the row at the `n`th slot built is striped, and what a screen reader is told
+        // of its place.
+        let mut standing = |n: usize, slot: Slot| {
+            position += 1;
+            let spoken = listening.then_some(RowSpoken {
+                position,
+                size: set_size,
+                active: keyed && slot == target_slot,
+            });
+            (separation == Separation::Stripes && striped[n], spoken)
+        };
         let rows = div()
             .id("rows")
             // The conversations, for a screen reader: a list named after the mailbox.
@@ -2172,13 +2200,7 @@ impl Nimbra {
                             }
                             Slot::Header(age) => group(age, Some(first + n)).into_any_element(),
                             Slot::Row(i) => {
-                                let striped = separation == Separation::Stripes && striped[n];
-                                position += 1;
-                                let spoken = listening.then_some(RowSpoken {
-                                    position,
-                                    size: set_size,
-                                    active: keyed && *slot == target_slot,
-                                });
+                                let (striped, spoken) = standing(n, *slot);
                                 let row = self
                                     .row(t, i, striped, start, picked.as_ref(), spoken, cx)
                                     .when(edged && *slot == target_slot, |row| {
@@ -2186,7 +2208,22 @@ impl Nimbra {
                                     });
                                 self.swipe_row(t, i, row, window, cx)
                             }
-                            Slot::Group(i) => self.group_row(t, i).into_any_element(),
+                            Slot::Group(i) => {
+                                let (striped, spoken) = standing(n, *slot);
+                                let look = GroupLook {
+                                    striped,
+                                    lit: lit_group == Some(i),
+                                };
+                                let group = groups.iter().find(|g| g.rows[0] == i);
+                                div()
+                                    .children(group.map(|group| {
+                                        self.group_row(t, group, look, spoken)
+                                            .when(edged && *slot == target_slot, |row| {
+                                                row.child(crate::ui::focus_edge(t, ROW_RADIUS))
+                                            })
+                                    }))
+                                    .into_any_element()
+                            }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
                             Slot::Waiting(n) => waiting_row(t, n),
@@ -2195,26 +2232,35 @@ impl Nimbra {
                         // A lit row has an edge of its own: no line over or under it.
                         let line = match (*slot, (first + n).checked_sub(1).map(|k| slots[k])) {
                             _ if separation != Separation::Lines => None,
-                            (Slot::Row(i), Some(Slot::Row(over))) => {
-                                (!lit(i) && !lit(over)).then(|| line_between(t, text))
+                            (slot, Some(over))
+                                if slot.mail().is_some() && over.mail().is_some() =>
+                            {
+                                (!lit(slot) && !lit(over)).then(|| line_between(t, text))
                             }
                             _ => None,
                         };
                         // A row's account colour, flush with the list's left edge and up
                         // through the gap, so one account's rows read as a single bar. It
                         // stays put while the row is swiped, and closes with a leaving row.
-                        let stripe = match *slot {
-                            Slot::Row(i) => self.account_stripe(&self.mails[i]).map(|color| {
-                                div()
-                                    .absolute()
-                                    .left(dp(-LIST_LEFT))
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(dp(ACCOUNT_STRIPE))
-                                    .bg(color)
-                            }),
+                        // A group has one while all its mail is one account's.
+                        let color = match *slot {
+                            Slot::Row(i) => self.account_stripe(&self.mails[i]),
+                            Slot::Group(i) => groups
+                                .iter()
+                                .find(|g| g.rows[0] == i)
+                                .filter(|g| self.of_one_account(&g.rows))
+                                .and_then(|_| self.account_stripe(&self.mails[i])),
                             _ => None,
                         };
+                        let stripe = color.map(|color| {
+                            div()
+                                .absolute()
+                                .left(dp(-LIST_LEFT))
+                                .top_0()
+                                .bottom_0()
+                                .w(dp(ACCOUNT_STRIPE))
+                                .bg(color)
+                        });
                         let el = div()
                             .relative()
                             .flex_none()
@@ -2402,9 +2448,7 @@ impl Nimbra {
         let lead = self.pull_lead();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
         let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
-        let Slot::Row(row) = slots[k] else {
-            return None;
-        };
+        let row = slots[k].mail()?;
         Some((
             self.thread_key(&self.mails[row]),
             slot_top(&slots, k, row_h),
@@ -2415,10 +2459,10 @@ impl Nimbra {
     /// where it was on screen.
     pub(super) fn hold_anchor(&self, (key, top): (ThreadKey, f32)) {
         let slots = self.list_slots(&self.visible());
-        let Some(k) = slots
-            .iter()
-            .position(|s| matches!(*s, Slot::Row(i) if self.thread_key(&self.mails[i]) == key))
-        else {
+        let Some(k) = slots.iter().position(|s| {
+            s.mail()
+                .is_some_and(|i| self.thread_key(&self.mails[i]) == key)
+        }) else {
             return;
         };
         let moved = slot_top(&slots, k, self.row_height()) - top;
@@ -3082,9 +3126,9 @@ pub(super) struct ZeroInputs {
 /// The space either side of a row's avatar, and at the row's right.
 pub(super) const ROW_PAD: f32 = 14.;
 /// The unread mark left of the avatar.
-const UNREAD_DOT: f32 = 6.;
+pub(super) const UNREAD_DOT: f32 = 6.;
 /// The same when unread mail stands out (Settings › Appearance).
-const UNREAD_DOT_LARGE: f32 = 8.;
+pub(super) const UNREAD_DOT_LARGE: f32 = 8.;
 
 /// The list header's margins: All / Unread and Compose sit this far from the lines either
 /// side, as far as the reading toolbar's first icon does from its edge.
@@ -3311,7 +3355,7 @@ fn files_beside_subject(attached: Attached, line: usize, char_w: f32) -> Option<
 
 /// A conversation's message count beside its names, in a pill like the paperclip's
 /// (`attachment_pill`).
-fn count_pill(t: &Theme, count: String) -> Div {
+pub(super) fn count_pill(t: &Theme, count: String) -> Div {
     div()
         .relative()
         .top(dp(-0.5))
@@ -4012,10 +4056,10 @@ const BODY_DROP: f32 = 8.;
 /// A row's place in the list for a screen reader (1-based, headings not counted), and
 /// whether it is the one the keyboard is on.
 #[derive(Clone, Copy)]
-struct RowSpoken {
-    position: usize,
-    size: usize,
-    active: bool,
+pub(super) struct RowSpoken {
+    pub(super) position: usize,
+    pub(super) size: usize,
+    pub(super) active: bool,
 }
 
 /// What a row shows beside its words, for `row_words`.
@@ -4045,7 +4089,7 @@ fn row_button_id(button: RowButton) -> &'static str {
 }
 
 /// A row's corners.
-const ROW_RADIUS: f32 = 12.;
+pub(super) const ROW_RADIUS: f32 = 12.;
 /// How far the row's colour fades in to the left of its quick actions.
 const QUICK_FADE: f32 = 24.;
 

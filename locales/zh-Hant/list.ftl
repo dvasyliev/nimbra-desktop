@@ -140,6 +140,7 @@ list-row-messages-a11y =
     { $n ->
        *[other] { $n } 封郵件
     }
+list-row-group-a11y = 群組
 list-row-invite-a11y = 邀請
 list-row-attachments-a11y = 附件
 list-loading-a11y = 正在載入郵件

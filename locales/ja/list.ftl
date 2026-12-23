@@ -140,6 +140,7 @@ list-row-messages-a11y =
     { $n ->
        *[other] { $n }件のメッセージ
     }
+list-row-group-a11y = グループ
 list-row-invite-a11y = 招待
 list-row-attachments-a11y = 添付ファイル
 list-loading-a11y = メールを読み込み中

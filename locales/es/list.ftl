@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } mensaje
        *[other] { $n } mensajes
     }
+list-row-group-a11y = Grupo
 list-row-invite-a11y = Invitación
 list-row-attachments-a11y = Adjuntos
 list-loading-a11y = Cargando correo

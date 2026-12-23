@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } viesti
        *[other] { $n } viestiä
     }
+list-row-group-a11y = Ryhmä
 list-row-invite-a11y = Kutsu
 list-row-attachments-a11y = Liitteet
 list-loading-a11y = Ladataan postia

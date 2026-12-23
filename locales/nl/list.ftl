@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } bericht
        *[other] { $n } berichten
     }
+list-row-group-a11y = Groep
 list-row-invite-a11y = Uitnodiging
 list-row-attachments-a11y = Bijlagen
 list-loading-a11y = E-mail laden

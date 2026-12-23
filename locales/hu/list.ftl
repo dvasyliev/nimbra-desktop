@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } üzenet
        *[other] { $n } üzenet
     }
+list-row-group-a11y = Csoport
 list-row-invite-a11y = Meghívó
 list-row-attachments-a11y = Mellékletek
 list-loading-a11y = Levelek betöltése

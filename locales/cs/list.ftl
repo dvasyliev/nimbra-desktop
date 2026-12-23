@@ -161,6 +161,7 @@ list-row-messages-a11y =
         [many] { $n } zprávy
        *[other] { $n } zpráv
     }
+list-row-group-a11y = Skupina
 list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
 list-loading-a11y = Načítání pošty

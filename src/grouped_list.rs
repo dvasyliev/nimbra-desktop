@@ -159,13 +159,6 @@ impl Nimbra {
         first.is_some_and(|slot| self.light_group(slot, &stops))
     }
 
-    /// The newest conversation of the group the keys are on.
-    pub(super) fn lit_group(&self) -> Option<usize> {
-        let entry = self.group_cursor.as_ref()?;
-        let groups = self.sender_groups_in(&self.visible());
-        groups.iter().find(|g| g.entry == *entry).map(|g| g.rows[0])
-    }
-
     /// The next stop below the keys with unread mail, in the list's order: a conversation,
     /// or a group with any. None at the end of the list: it does not wrap.
     pub(super) fn next_unread_in(&self, stops: &Stops) -> Option<Slot> {
@@ -375,14 +368,6 @@ impl Nimbra {
             account: mixed.then_some(account),
             label,
         })
-    }
-
-    /// A group's row in the list, `newest` its newest conversation.
-    pub(super) fn group_row(&self, t: &Theme, newest: usize) -> Div {
-        div()
-            .h(dp(self.row_text().height()))
-            .text_color(t.text)
-            .child(self.mails[newest].sender.clone())
     }
 }
 

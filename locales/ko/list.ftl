@@ -140,6 +140,7 @@ list-row-messages-a11y =
     { $n ->
        *[other] 메시지 { $n }개
     }
+list-row-group-a11y = 그룹
 list-row-invite-a11y = 초대
 list-row-attachments-a11y = 첨부 파일
 list-loading-a11y = 메일 불러오는 중

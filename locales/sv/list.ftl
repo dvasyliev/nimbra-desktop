@@ -147,6 +147,7 @@ list-row-messages-a11y =
         [one] { $n } meddelande
        *[other] { $n } meddelanden
     }
+list-row-group-a11y = Grupp
 list-row-invite-a11y = Inbjudan
 list-row-attachments-a11y = Bilagor
 list-loading-a11y = Läser in e-post

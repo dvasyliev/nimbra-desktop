@@ -160,6 +160,8 @@ list-row-messages-a11y =
         [one] { $n } message
        *[other] { $n } messages
     }
+# A row that stands for a grouped sender's conversations.
+list-row-group-a11y = Group
 # It has a calendar invitation.
 list-row-invite-a11y = Invitation
 # It has files attached.

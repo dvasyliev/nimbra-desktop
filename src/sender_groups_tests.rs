@@ -2,6 +2,7 @@
 //! what the keys do on it (in GPUI's test app, with a server in memory, as `app_tests`).
 
 use super::app_tests::{launched_after, launched_with, left_on_all_inboxes, open_the_top, rows};
+use super::group_row::GroupRow;
 use super::list::Slot;
 use super::*;
 use nimbra_core::testing::Fake;
@@ -719,4 +720,134 @@ fn a_split_inboxs_tab_counts_only_its_own_kept_conversations() {
     settle(cx);
     // 0, 102, 104 … 118.
     assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×10");
+}
+
+/// What the row of the first group listed says.
+fn said(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> GroupRow {
+    nimbra.read_with(cx, |nimbra, _| {
+        let groups = nimbra.sender_groups_in(&nimbra.visible());
+        nimbra.group_said(groups.first().expect("a group"))
+    })
+}
+
+#[test]
+fn a_groups_row_says_its_newest_mail_and_the_second_ones_subject() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("n1", "news@linear.app"),
+            ("ann", "ann@example.com"),
+            ("n2", "news@linear.app"),
+            ("n3*", "news@linear.app"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    let row = said(&nimbra, cx);
+    assert_eq!(row.name, "Sender n1");
+    assert_eq!(row.subject, "Subject n1");
+    assert_eq!(row.second, "Subject n2");
+    assert_eq!(row.count, 3);
+    // Its third is unread, its newest is not.
+    assert!(row.unread);
+    assert!(!row.newest_unread);
+}
+
+#[test]
+fn a_domains_row_is_named_after_it_with_the_faces_of_its_last_two_senders() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("a1", "a@stripe.com"),
+            ("a2", "A@stripe.com"),
+            ("b", "b@stripe.com"),
+            ("c", "c@stripe.com"),
+            ("n1", "news@linear.app"),
+            ("n2", "news@linear.app"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let faces = |row: GroupRow| {
+        row.faces
+            .into_iter()
+            .map(|(_, person)| person.address)
+            .collect::<Vec<_>>()
+    };
+    group(&nimbra, cx, &["stripe.com"]);
+    let row = said(&nimbra, cx);
+    assert_eq!(row.name, "stripe.com");
+    assert_eq!(faces(row), ["a@stripe.com", "b@stripe.com"]);
+    // One sender: one face, whatever it is grouped by.
+    group(&nimbra, cx, &["linear.app"]);
+    let row = said(&nimbra, cx);
+    assert_eq!(row.name, "linear.app");
+    assert_eq!(faces(row), ["news@linear.app"]);
+    group(&nimbra, cx, &["a@stripe.com"]);
+    assert_eq!(faces(said(&nimbra, cx)), ["a@stripe.com"]);
+}
+
+#[test]
+fn a_groups_row_names_whom_the_user_wrote_to_when_the_newest_is_theirs() {
+    let fake = Fake::new("me@example.com");
+    let mut mine = from("n1", "me@example.com", &["INBOX"], MINUTE);
+    mine.people = vec![mail::Met {
+        to: vec![mail::Person {
+            name: "Ann Lee".into(),
+            address: "ann@example.org".into(),
+        }],
+        sent: true,
+        ..Default::default()
+    }];
+    fake.add(mine);
+    fake.add(from("n2", "ann@example.org", &["INBOX"], 2 * MINUTE));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["ann@example.org"]);
+    let row = said(&nimbra, cx);
+    assert_eq!(row.name, "Ann Lee");
+    assert_eq!(row.faces[0].1.address, "ann@example.org");
+}
+
+#[test]
+fn a_groups_row_is_as_tall_as_any_with_the_second_subject_where_the_preview_goes() {
+    use crate::list_look::Density;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
+    group(&nimbra, cx, &["news@linear.app"]);
+    // Three lines, three with a preview of two, two, and one across the window.
+    for (own_line, two_lines, density, no_split) in [
+        (true, false, Density::Default, false),
+        (true, true, Density::Default, false),
+        (false, false, Density::Default, false),
+        (false, false, Density::Compact, true),
+    ] {
+        let height = nimbra.update(cx, |nimbra, cx| {
+            nimbra.settings.subject_own_line = own_line;
+            nimbra.look.two_line_preview = two_lines;
+            nimbra.look.density = density;
+            nimbra.look.no_split = no_split;
+            nimbra.list_open = true;
+            cx.notify();
+            nimbra.row_text().height()
+        });
+        cx.run_until_parked();
+        let which = format!("{own_line} {two_lines} {density:?} {no_split}");
+        let row = cx.debug_bounds("group-row").expect("the group's row");
+        assert!(
+            (from_screen(row.size.height) - height).abs() < 0.5,
+            "{which}"
+        );
+        let name = cx.debug_bounds("group-name").expect("its name");
+        let subject = cx.debug_bounds("group-subject").expect("its subject");
+        let second = cx.debug_bounds("group-second").expect("the second's");
+        assert!(second.bottom() <= row.bottom(), "{which}");
+        if own_line {
+            assert!(second.top() >= subject.bottom(), "{which}");
+        } else {
+            assert!(second.left() >= subject.right(), "{which}");
+        }
+        assert_eq!(subject.left() > name.right(), no_split, "{which}");
+    }
 }
