@@ -42,6 +42,7 @@ shortcuts-action-find-from = Найти письма отправителя
 shortcuts-action-find-with = Найти всю переписку с отправителем
 shortcuts-action-find-subject = Найти письма с той же темой
 shortcuts-action-copy-sender = Скопировать адрес отправителя
+shortcuts-action-group-sender = Группировать письма от отправителя
 shortcuts-action-reader-images = Показать или скрыть изображения в режиме чтения
 shortcuts-action-undo = Отменить
 shortcuts-action-sidebar-move-up = Переместить строку боковой панели вверх

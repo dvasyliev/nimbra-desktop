@@ -1154,11 +1154,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
         .expect("View source is offered");
     // After Print, in the group of what is seldom wanted, before what removes it.
     assert!(src > print);
-    assert!(
-        actions[src + 1..]
-            .iter()
-            .all(|a| matches!(a, MessageAction::Block | MessageAction::Delete))
-    );
+    assert!(actions[src + 1..].iter().all(|a| matches!(
+        a,
+        MessageAction::Group | MessageAction::Block | MessageAction::Delete
+    )));
 
     // Without a key, View source is hidden.
     nimbra.update(cx, |n, _| {

@@ -11,7 +11,7 @@ const MINUTE: i64 = 60_000;
 const DAY: i64 = 24 * 60 * MINUTE;
 
 /// A conversation `id` from `address`, `ago` milliseconds old.
-fn from(id: &str, address: &str, labels: &[&str], ago: i64) -> mail::Summary {
+pub(super) fn from(id: &str, address: &str, labels: &[&str], ago: i64) -> mail::Summary {
     let mut row = Fake::thread(id, labels, chrono::Utc::now().timestamp_millis() - ago);
     row.sender_address = address.into();
     row.senders = vec![address.into()];
@@ -20,7 +20,7 @@ fn from(id: &str, address: &str, labels: &[&str], ago: i64) -> mail::Summary {
 
 /// An account with these conversations in its inbox, `(id, address)`, the newest first, a
 /// minute apart. An id ending in `*` is unread.
-fn inbox_of(email: &str, listed: &[(&str, &str)]) -> Arc<Fake> {
+pub(super) fn inbox_of(email: &str, listed: &[(&str, &str)]) -> Arc<Fake> {
     let fake = Fake::new(email);
     for (n, (id, address)) in listed.iter().enumerate() {
         let labels: &[&str] = if id.ends_with('*') {
@@ -34,7 +34,7 @@ fn inbox_of(email: &str, listed: &[(&str, &str)]) -> Arc<Fake> {
     fake
 }
 
-fn group(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, entries: &[&str]) {
+pub(super) fn group(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, entries: &[&str]) {
     nimbra.update(cx, |nimbra, cx| {
         nimbra.grouped = entries.iter().map(|e| e.to_string()).collect();
         cx.notify();
@@ -44,7 +44,7 @@ fn group(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, entries: &[&
 
 /// The list as shown, without its days: a conversation by its id, a group as what it is
 /// grouped under and how many conversations it has. The one the keys are on is in brackets.
-fn shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+pub(super) fn shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
     nimbra.read_with(cx, |nimbra, _| {
         let visible = nimbra.shown_rows();
         let groups = nimbra.sender_groups_in(&visible);
@@ -80,7 +80,7 @@ fn changed(fake: &Fake, id: &str) {
 }
 
 /// Two from `news@linear.app` around one from someone else, and one from a third.
-fn mixed() -> Arc<Fake> {
+pub(super) fn mixed() -> Arc<Fake> {
     inbox_of(
         "me@example.com",
         &[
@@ -159,7 +159,7 @@ fn person(address: &str) -> mail::Person {
 }
 
 /// `row` with its newest message one of mine to `to`.
-fn answered(mut row: mail::Summary, to: &str) -> mail::Summary {
+pub(super) fn answered(mut row: mail::Summary, to: &str) -> mail::Summary {
     row.sender_address = "me@example.com".into();
     row.people = vec![mail::Met {
         from: person("me@example.com"),

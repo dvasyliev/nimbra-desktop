@@ -1952,7 +1952,8 @@ impl Nimbra {
         // With the composer in this window, Z is a letter.
         let typing = self.compose.is_some() && self.compose_host.is_none();
         !typing
-            && (self.held_back().is_some()
+            && (self.undo_grouping.is_some()
+                || self.held_back().is_some()
                 || self.replaced.is_some()
                 || self.assistant_send_held()
                 || self.undo_unscheduled.is_some()
@@ -1963,6 +1964,10 @@ impl Nimbra {
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+        // A sender just grouped or ungrouped: any newer change ends this one (`open_undo`).
+        if self.undo_grouped(cx) {
+            return;
+        }
         // An assistant's message still waiting to go: it stays in Drafts.
         if self.undo_assistant_send(cx) {
             return;

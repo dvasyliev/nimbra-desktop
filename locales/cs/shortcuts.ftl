@@ -42,6 +42,7 @@ shortcuts-action-find-from = Najít poštu od odesílatele
 shortcuts-action-find-with = Najít veškerou poštu s odesílatelem
 shortcuts-action-find-subject = Najít poštu se stejným předmětem
 shortcuts-action-copy-sender = Kopírovat adresu odesílatele
+shortcuts-action-group-sender = Seskupovat poštu od odesílatele
 shortcuts-action-reader-images = Zobrazit nebo skrýt obrázky v zobrazení čtečky
 shortcuts-action-undo = Zpět
 shortcuts-action-sidebar-move-up = Posunout řádek postranního panelu nahoru

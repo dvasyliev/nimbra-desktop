@@ -192,6 +192,7 @@ impl Nimbra {
             t.surface
         };
         let entry = group.entry.clone();
+        let newest = group.rows[0];
         div()
             .id(SharedString::from(format!("group-{}", group.entry)))
             .debug_selector(|| "group-row".into())
@@ -210,6 +211,23 @@ impl Nimbra {
                     this.open_group(&entry, false, cx);
                 }
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    this.open_sender_group_menu(newest, event.position, window, cx)
+                }),
+            )
+            // The same menu from a screen reader, or Shift+F10 with the keys on the row.
+            .map(|d| {
+                super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                    this.open_sender_group_menu_by_keys(newest, window, cx)
+                })
+            })
+            .when(lit, |d| {
+                d.child(super::keyboard_menus::keyed_place(
+                    super::keyboard_menus::Keyed::Row(newest),
+                ))
+            })
             .relative()
             .flex()
             .flex_none()

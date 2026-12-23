@@ -42,6 +42,7 @@ shortcuts-action-find-from = Gjej postën nga dërguesi
 shortcuts-action-find-with = Gjej gjithë postën me dërguesin
 shortcuts-action-find-subject = Gjej postën me të njëjtin subjekt
 shortcuts-action-copy-sender = Kopjo adresën e dërguesit
+shortcuts-action-group-sender = Grupo postën nga dërguesi
 shortcuts-action-reader-images = Shfaq ose fshih imazhet në pamjen e leximit
 shortcuts-action-undo = Zhbëj
 shortcuts-action-sidebar-move-up = Ngri një rresht të shiritit anësor

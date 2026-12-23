@@ -42,6 +42,7 @@ shortcuts-action-find-from = A feladó leveleinek keresése
 shortcuts-action-find-with = Minden levél keresése a feladóval
 shortcuts-action-find-subject = Azonos tárgyú levelek keresése
 shortcuts-action-copy-sender = A feladó címének másolása
+shortcuts-action-group-sender = A feladó leveleinek csoportosítása
 shortcuts-action-reader-images = Képek mutatása vagy elrejtése olvasónézetben
 shortcuts-action-undo = Visszavonás
 shortcuts-action-sidebar-move-up = Oldalsáv sorának mozgatása feljebb

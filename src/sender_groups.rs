@@ -72,15 +72,19 @@ pub fn load() -> Vec<String> {
         .unwrap_or_default()
 }
 
+static SAVING: crate::folders::Latest<Vec<String>> = crate::folders::Latest::new();
+
+/// The entries just changed: what the next `save` writes.
+pub fn changed(entries: &[String]) {
+    SAVING.set(entries.to_vec());
+}
+
 /// Blocking: call it off the main thread.
-pub fn save(entries: &[String]) {
+pub fn save() {
     let Some(path) = path().filter(|_| crate::window_frame::kept()) else {
         return;
     };
-    let written = serde_json::to_vec(entries)
-        .map_err(std::io::Error::other)
-        .and_then(|json| crate::folders::write_whole(&path, &json));
-    if written.is_err() {
+    if SAVING.write(&path, serde_json::to_vec).is_err() {
         eprintln!("nimbra: could not save the grouped senders");
     }
 }

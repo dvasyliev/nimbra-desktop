@@ -1,6 +1,7 @@
 //! Menus and the other small pop-ups (the Undo pill, notices). Each is a window of its own,
 //! so it can lie over the email, which is a native view above everything GPUI draws.
 
+use super::grouping_menu::Grouping;
 use super::*;
 
 #[path = "notices.rs"]
@@ -54,6 +55,8 @@ pub(super) enum MessageAction {
     /// The inbox category its sender always goes to, where the inbox is sorted on
     /// this device (`Menu::Category`).
     Category,
+    /// Its sender's conversations in one row of the inbox (`Menu::Grouping`).
+    Group,
 }
 
 impl MessageAction {
@@ -64,7 +67,7 @@ impl MessageAction {
             Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category | Self::Block | Self::Delete | Self::Restore => 3,
+            Self::Category | Self::Group | Self::Block | Self::Delete | Self::Restore => 3,
         }
     }
 }
@@ -84,6 +87,8 @@ pub(super) enum RowAction {
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
     Label,
+    /// Opens "Group mail from" beside the menu, for whom the thread is with (`row_sub`).
+    Group,
     OpenInGmail,
     /// The link to the conversation's latest email (`message_links`).
     CopyLink,
@@ -106,6 +111,7 @@ impl RowAction {
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
+            RowAction::Group => ("fold", t!("shortcuts-action-group-sender")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
             RowAction::CopyLink => ("link", t!("actions-menu-copy-nimbra-link")),
             RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
@@ -124,6 +130,7 @@ impl RowAction {
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
+            RowAction::Group => "group-sender",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
@@ -150,7 +157,8 @@ impl Menu {
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
-            Menu::Row(_) => t!("actions-menu-conversation-a11y"),
+            Menu::Row(_) | Menu::SenderGroup(_) => t!("actions-menu-conversation-a11y"),
+            Menu::Grouping => t!("shortcuts-action-group-sender"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Answer => t!("compose-answer-tip"),
@@ -188,6 +196,10 @@ pub(super) enum Menu {
     EveryLabel(usize),
     /// The right-click menu of a row in the list (by index into the loaded threads).
     Row(usize),
+    /// The right-click menu of a grouped sender's row, by its newest conversation's index.
+    SenderGroup(usize),
+    /// "Group mail from": off, one address or its whole domain (`grouping_menu.rs`).
+    Grouping,
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
@@ -780,6 +792,8 @@ pub(super) struct MenuPopup {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
+    /// A line of text over the items, saying what they are for.
+    pub(super) heading: Option<SharedString>,
     /// The composer's From: the accounts and their aliases, drawn in place of `items`.
     pub(super) from: Vec<FromRow>,
     /// False for a menu that only carries a message (no labels yet).
@@ -1971,7 +1985,7 @@ impl MenuPopup {
     fn light(&mut self, index: usize, cx: &mut Context<Self>) {
         self.active = Some(index);
         cx.notify();
-        if matches!(self.menu, Menu::Row(_)) {
+        if matches!(self.menu, Menu::Row(_) | Menu::SenderGroup(_)) {
             let owner = self.owner.clone();
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SUB_DELAY).await;
@@ -2017,7 +2031,7 @@ impl MenuPopup {
             .owner
             .upgrade()
             .and_then(|o| o.read(cx).sub_menu().is_some().then(|| o.read(cx).sub_box))
-            .filter(|_| matches!(self.menu, Menu::Row(_)) && from != to)
+            .filter(|_| matches!(self.menu, Menu::Row(_) | Menu::SenderGroup(_)) && from != to)
         else {
             return false;
         };
@@ -2342,7 +2356,16 @@ impl Render for MenuPopup {
             .bg(t.raised)
             .border_1()
             .border_color(t.border_strong)
-            .shadow(popup_shadows(&t));
+            .shadow(popup_shadows(&t))
+            .children(self.heading.clone().map(|heading| {
+                div()
+                    .flex_none()
+                    .px(dp(10.))
+                    .py(dp(7.))
+                    .truncate()
+                    .text_color(t.text3)
+                    .child(heading)
+            }));
         let card = match &self.picker {
             Some(picker) => self.draw_picker(picker, card, &t, cx),
             None => card.children((0..self.items.len()).flat_map(|index| {
@@ -2433,7 +2456,18 @@ impl MenuPopup {
             .map(|(_, light)| light);
         div()
             .id(("menu-item", index))
-            .role(gpui::Role::MenuItem)
+            .map(|d| {
+                if self.menu == Menu::Grouping {
+                    d.role(gpui::Role::MenuItemRadio)
+                        .aria_toggled(if tint.a > 0. {
+                            gpui::Toggled::True
+                        } else {
+                            gpui::Toggled::False
+                        })
+                } else {
+                    d.role(gpui::Role::MenuItem)
+                }
+            })
             .aria_label(spoken)
             .aria_position_in_set(index + 1)
             .aria_size_of_set(self.items.len())
@@ -2761,7 +2795,10 @@ impl Nimbra {
         if just_dismissed && beside.is_none() {
             return;
         }
-        if matches!(menu, Menu::More | Menu::Message(_) | Menu::Row(_)) {
+        if matches!(
+            menu,
+            Menu::More | Menu::Message(_) | Menu::Row(_) | Menu::SenderGroup(_)
+        ) {
             self.more_from = Some(window.window_handle());
             // A message window shows its own design or the reader on its own: it says
             // which (`MessageWindow::on_thread`), from inside its own update.
@@ -2771,6 +2808,9 @@ impl Nimbra {
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
+            Menu::SenderGroup(newest) => Some(self.meant_for(&[newest])),
+            // Beside a row's menu, which is still for its own.
+            Menu::Grouping if sub => self.menu_for.take(),
             Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) => {
                 Some(self.meant_for(&self.targets()))
             }
@@ -2848,6 +2888,7 @@ impl Nimbra {
         };
         let mut nowhere = false;
         let mut arrows = Vec::new();
+        let mut heading = None;
         let mut breaks = Vec::new();
         let mut switch = None;
         let mut colors = None;
@@ -3063,6 +3104,23 @@ impl Nimbra {
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
             }
+            Menu::SenderGroup(newest) => {
+                let Some(grouping) = self.grouping_of_group(newest) else {
+                    return;
+                };
+                let title = grouping.title();
+                self.grouping = Some(grouping);
+                self.row_actions = vec![RowAction::Group];
+                arrows = vec![0];
+                vec![("fold", title, t.text2)]
+            }
+            Menu::Grouping => {
+                let Some(grouping) = &self.grouping else {
+                    return;
+                };
+                heading = (!sub).then(|| grouping.title());
+                self.grouping_items(grouping, &t)
+            }
             Menu::Row(index) => {
                 let rows = self.row_menu_rows(index);
                 let Some(mails) = rows
@@ -3115,6 +3173,10 @@ impl Nimbra {
                         super::finder::related_person(&mail.row, &own).map(str::to_string)
                     })
                     .flatten();
+                let grouping = (!many).then(|| self.grouping_of_row(index)).flatten();
+                if grouping.is_some() {
+                    actions.push(RowAction::Group);
+                }
                 if person.is_some() {
                     actions.push(RowAction::Find(super::finder::Related::From));
                     actions.push(RowAction::Find(super::finder::Related::With));
@@ -3159,15 +3221,25 @@ impl Nimbra {
                                     address = super::finder::shown_address(address)
                                 ),
                             ),
+                            (RowAction::Group, _) => (
+                                action.label().0,
+                                grouping.as_ref().map(Grouping::title).unwrap_or_default(),
+                            ),
                             _ => action.label(),
                         };
                         (name, label, t.text2)
                     })
                     .collect();
                 arrows = (0..actions.len())
-                    .filter(|&i| matches!(actions[i], RowAction::MoveTo | RowAction::Label))
+                    .filter(|&i| {
+                        matches!(
+                            actions[i],
+                            RowAction::MoveTo | RowAction::Label | RowAction::Group
+                        )
+                    })
                     .collect();
                 self.row_actions = actions;
+                self.grouping = grouping;
                 items
             }
         };
@@ -3295,7 +3367,9 @@ impl Nimbra {
             // signature's name), rather than cutting it off.
             let longest = items
                 .iter()
-                .map(|(_, label, _)| text_width(label, 13., crate::theme::SANS, cx))
+                .map(|(_, label, _)| label)
+                .chain(&heading)
+                .map(|label| text_width(label, 13., crate::theme::SANS, cx))
                 .fold(0., f32::max);
             let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME).ceil());
             // A label's whole name can be long: the picker cuts it off.
@@ -3324,7 +3398,10 @@ impl Nimbra {
             } else {
                 0.
             };
-            items.len() as f32 * MENU_ROW + breaks.len() as f32 * MENU_LINE + colors + 14.
+            (items.len() + usize::from(heading.is_some())) as f32 * MENU_ROW
+                + breaks.len() as f32 * MENU_LINE
+                + colors
+                + 14.
         };
         let anchored = self
             .menu_anchors
@@ -3360,6 +3437,8 @@ impl Nimbra {
             }
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
+            | Menu::SenderGroup(_)
+            | Menu::Grouping
             | Menu::Labels
             | Menu::MoveTo
             | Menu::Label(_)
@@ -3393,7 +3472,7 @@ impl Nimbra {
             ),
             None => (left, top),
         };
-        if matches!(menu, Menu::Row(_)) {
+        if matches!(menu, Menu::Row(_) | Menu::SenderGroup(_)) {
             self.row_box = (left, top, width);
         }
         // A menu under its button stays inside the window, however narrow.
@@ -3428,7 +3507,7 @@ impl Nimbra {
         let display_id = crate::popup::display_of(window, cx);
         let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
         // A row's menu: the keys of what its items do, for a screen reader.
-        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_)) {
+        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_) | Menu::SenderGroup(_)) {
             self.row_actions.iter().map(|a| a.key()).collect()
         } else {
             Vec::new()
@@ -3510,6 +3589,7 @@ impl Nimbra {
                     owner,
                     menu,
                     items,
+                    heading,
                     from: from_rows,
                     enabled,
                     dark,
@@ -4000,6 +4080,9 @@ impl Nimbra {
                 t!("actions-menu-always-show-in"),
             ));
         }
+        if let Some(grouping) = self.grouping_of_message(at) {
+            items.push((MessageAction::Group, "fold", grouping.title()));
+        }
         // Someone else's: no blocking yourself.
         let address = header.from.address.trim().to_lowercase();
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
@@ -4069,18 +4152,23 @@ impl Nimbra {
         Some((address, self.client_for(Some(account))?))
     }
 
-    /// Opens the categories for the sender of the message at `at`, under its ⋯.
-    fn open_category_menu(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Under a message's ⋯, for the menu one of its items opens in its place.
+    pub(super) fn under_message_menu(&self, at: usize, window: &Window) -> (f32, f32) {
         let width = from_screen(crate::csd::content_size(window).width);
         let anchored = self
             .menu_anchors
             .borrow()
             .get(&(window.window_handle().window_id(), Menu::Message(at)))
             .copied();
-        self.menu_at = match anchored {
+        match anchored {
             Some((_, bottom, right)) => ((right - MENU_WIDTH).max(8.), bottom + 4.),
             None => ((width - MENU_WIDTH - 24.).max(8.), 56.),
-        };
+        }
+    }
+
+    /// Opens the categories for the sender of the message at `at`, under its ⋯.
+    fn open_category_menu(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_at = self.under_message_menu(at, window);
         self.toggle_menu(Menu::Category(at), window, cx);
     }
 
@@ -4149,7 +4237,7 @@ impl Nimbra {
         })
     }
 
-    fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
+    pub(super) fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
         // Chosen beside a row's menu, which goes too; chosen in that menu, the one beside
         // it goes.
         if self.sub_menu() == Some(menu) {
@@ -4326,8 +4414,17 @@ impl Nimbra {
                 Some(MessageAction::Category) => self.in_menu_host(cx, move |this, window, cx| {
                     this.open_category_menu(at, window, cx)
                 }),
+                Some(MessageAction::Group) => {
+                    if let Some(grouping) = self.grouping_of_message(at) {
+                        self.in_menu_host(cx, move |this, window, cx| {
+                            let under = this.under_message_menu(at, window);
+                            this.open_grouping(grouping, under, window, cx)
+                        })
+                    }
+                }
                 None => {}
             },
+            (Menu::Grouping, index) => self.grouping_chosen(index, cx),
             // Automatic, then the categories the menu showed (`menu_categories`).
             (Menu::Category(at), index) => {
                 let category = index
@@ -4392,7 +4489,7 @@ impl Nimbra {
                     return;
                 }
                 // They open a menu beside it instead (`row_sub`).
-                if let RowAction::MoveTo | RowAction::Label = action {
+                if let RowAction::MoveTo | RowAction::Label | RowAction::Group = action {
                     return;
                 }
                 if meant.threads.len() > 1 {
@@ -4406,7 +4503,8 @@ impl Nimbra {
             }
             // Actions has no items: its rows have buttons of their own; nor the colours,
             // whose swatches pick (`MenuPopup::pick_color`).
-            (Menu::Queue | Menu::AvatarColor(_), _) => {}
+            // A group's row has one item, which opens its menu beside it (`row_sub`).
+            (Menu::Queue | Menu::AvatarColor(_) | Menu::SenderGroup(_), _) => {}
         }
     }
 
@@ -4481,6 +4579,19 @@ impl Nimbra {
         self.toggle_menu(Menu::Row(index), window, cx);
     }
 
+    /// Opens the right-click menu for a grouped sender's row, by its newest conversation.
+    pub(super) fn open_sender_group_menu(
+        &mut self,
+        newest: usize,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu_at = (from_screen(at.x), from_screen(at.y));
+        self.menu_dismissed = None;
+        self.toggle_menu(Menu::SenderGroup(newest), window, cx);
+    }
+
     /// What a row's right-click menu acts on: every picked one when it is one of them.
     fn row_menu_rows(&self, index: usize) -> Vec<usize> {
         if self.picked.len() > 1 && self.picked.contains(&index) {
@@ -4497,6 +4608,7 @@ impl Nimbra {
         let menu = match self.row_actions.get(index) {
             Some(RowAction::MoveTo) => Menu::MoveTo,
             Some(RowAction::Label) => Menu::Labels,
+            Some(RowAction::Group) => Menu::Grouping,
             _ => return self.close_sub(cx),
         };
         if self.sub_menu() == Some(menu) {
@@ -4545,7 +4657,8 @@ impl Nimbra {
             | RowAction::CopyLink
             | RowAction::Find(_)
             | RowAction::MoveTo
-            | RowAction::Label => {}
+            | RowAction::Label
+            | RowAction::Group => {}
         }
     }
 
@@ -4594,7 +4707,7 @@ impl Nimbra {
             }
             RowAction::Find(related) => self.find_related(row, related, cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label => {}
+            RowAction::MoveTo | RowAction::Label | RowAction::Group => {}
         }
         cx.notify();
     }
@@ -4665,6 +4778,7 @@ impl Nimbra {
         // put away for another (`replace_compose`).
         self.undo_message = None;
         self.replaced = None;
+        self.undo_grouping = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
@@ -5316,6 +5430,8 @@ impl Nimbra {
         Some(match menu {
             // These menus only exist as pop-up windows.
             Menu::Row(_)
+            | Menu::SenderGroup(_)
+            | Menu::Grouping
             | Menu::MoveTo
             | Menu::Label(_)
             | Menu::EveryLabel(_)

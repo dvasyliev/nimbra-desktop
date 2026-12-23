@@ -1221,6 +1221,10 @@ impl Render for MessageWindow {
                     n.toggle_menu(Menu::MoveTo, window, cx)
                 })
             }))
+            // "Group mail from" for this window's sender, under its ⋯.
+            .on_action(cx.listener(|this, _: &GroupSender, window, cx| {
+                this.on_thread(window, cx, |n, window, cx| n.open_grouping_here(window, cx))
+            }))
             // L: the Label menu, under its button, where the mail has labels.
             .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
                 if this.owner.read(cx).only_folders(&this.account) {

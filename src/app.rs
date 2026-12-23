@@ -185,6 +185,8 @@ mod sample_spaces;
 mod group_row;
 #[path = "grouped_list.rs"]
 mod grouped_list;
+#[path = "grouping_menu.rs"]
+mod grouping_menu;
 #[path = "open_group.rs"]
 mod open_group;
 
@@ -213,6 +215,9 @@ mod draft_once_tests;
 #[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
+#[cfg(test)]
+#[path = "grouping_menu_tests.rs"]
+mod grouping_menu_tests;
 #[cfg(test)]
 #[path = "kept_rows_tests.rs"]
 mod kept_rows_tests;
@@ -317,6 +322,8 @@ actions!(
         FindSameSubject,
         /// Copies the address of the thread's sender (`finder::related_person`).
         CopySenderAddress,
+        /// The "Group mail from" menu for the thread's sender (`grouping_menu`).
+        GroupSender,
         Compose,
         Reply,
         ReplyAll,
@@ -1599,6 +1606,8 @@ pub struct Nimbra {
     /// A message deleted alone from its conversation (its own ⋯), for Undo: the thread
     /// and the message's key.
     undo_message: Option<(ThreadKey, String)>,
+    /// The senders grouped before the last change to them, for Undo.
+    undo_grouping: Option<Vec<String>>,
     /// A label dropped in another (`drag_labels`): where Undo puts it back.
     undo_nested: Option<drag_labels::Nested>,
     /// The label being dragged in the sidebar, for its rows to show where it would go.
@@ -2020,6 +2029,8 @@ pub struct Nimbra {
     look: crate::list_look::ListLook,
     /// The addresses and domains whose mail shares a row in the inbox (`sender_groups`).
     grouped: Vec<String>,
+    /// Whom the "Group mail from" menu open now, or beside a row's menu, is for.
+    grouping: Option<grouping_menu::Grouping>,
     /// The group whose row the keys are on, by its entry among `grouped`: nothing of it is
     /// open, and no conversation is aimed at.
     group_cursor: Option<String>,
@@ -2513,6 +2524,7 @@ impl Nimbra {
             wake_failures: HashMap::new(),
             undo_in_place: None,
             undo_message: None,
+            undo_grouping: None,
             undo_nested: None,
             dragged_label: None,
             nest_holding: Default::default(),
@@ -2803,6 +2815,7 @@ impl Nimbra {
             list_width,
             look: crate::list_look::load(),
             grouped: crate::sender_groups::load(),
+            grouping: None,
             group_cursor: None,
             open_group: None,
             list_swapped: false,
@@ -6137,6 +6150,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &CopySenderAddress, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.copy_sender_address(this.selected, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &GroupSender, window, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.open_grouping_here(window, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
