@@ -215,12 +215,25 @@ fn a_conversation_i_answered_last_is_grouped_by_whom_i_wrote_to() {
 }
 
 #[test]
-fn a_groups_row_has_only_its_grouping_and_a_domain_no_single_address() {
+fn a_groups_row_has_a_rows_actions_and_a_domain_no_single_address() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
     group(&nimbra, cx, &["linear.app"]);
     right_click_group(&nimbra, cx);
-    assert_eq!(items(&nimbra, cx), ["Group mail from linear.app"]);
+    assert_eq!(
+        items(&nimbra, cx),
+        [
+            "Mark as unread",
+            "Mark as priority",
+            "Star",
+            "✓ Mark done",
+            "Move to",
+            "Prioritize Sender n2",
+            "Group mail from linear.app",
+            "Report spam",
+            "Move to trash",
+        ]
+    );
     pick(&nimbra, cx, "Group mail from linear.app");
     assert_eq!(items(&nimbra, cx), ["Off", "✓ Everyone at linear.app"]);
     pick(&nimbra, cx, "Off");
@@ -239,7 +252,35 @@ fn shift_f10_on_a_groups_row_opens_its_menu() {
     cx.run_until_parked();
     let (menu, _, labels) = popup(&nimbra, cx).expect("its menu");
     assert!(matches!(menu, Menu::SenderGroup(_)));
-    assert_eq!(labels.len(), 1);
+    assert!(labels.iter().any(|l| l == "Move to trash"), "{labels:?}");
+}
+
+#[test]
+fn a_domains_row_prioritizes_each_of_its_senders_on_its_own() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("top", "top@example.com"),
+            ("a", "one@linear.app"),
+            ("b", "two@linear.app"),
+        ],
+    );
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[fake]);
+    group(&nimbra, cx, &["linear.app"]);
+    right_click_group(&nimbra, cx);
+    let labels = items(&nimbra, cx);
+    let offered: Vec<&String> = labels
+        .iter()
+        .filter(|l| l.starts_with("Prioritize "))
+        .collect();
+    assert_eq!(offered.len(), 2, "{labels:?}");
+    let second = offered[1].clone();
+    pick(&nimbra, cx, &second);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.is_priority_sender("two@linear.app"));
+        assert!(!n.is_priority_sender("one@linear.app"));
+    });
 }
 
 #[test]

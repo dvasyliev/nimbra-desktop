@@ -184,6 +184,8 @@ pub use spaces::GoSpace;
 #[path = "sample_spaces.rs"]
 mod sample_spaces;
 // The inbox with senders grouped: one row for all of a sender's conversations.
+#[path = "group_actions.rs"]
+mod group_actions;
 #[path = "group_row.rs"]
 mod group_row;
 #[path = "grouped_list.rs"]
@@ -6123,7 +6125,7 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
-                if !this.palette && this.aim(cx) {
+                if !this.palette && this.aim_many(cx) {
                     this.mark_done(cx)
                 }
             }))
@@ -6152,32 +6154,35 @@ impl Nimbra {
                 cx.listener(|this, _: &ToggleFullCompose, _, cx| this.toggle_compose_window(cx)),
             )
             .on_action(cx.listener(|this, _: &ToggleStar, _, cx| {
-                if this.aim(cx) {
+                if this.aim_many(cx) {
                     this.toggle_star(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {
-                if this.aim(cx) {
+                if this.aim_many(cx) {
                     this.toggle_unread(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkPriority, _, cx| {
-                if this.aim(cx) {
+                if this.aim_many(cx) {
                     this.toggle_priority(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &PrioritizeSender, _, cx| {
-                if this.aim(cx) {
-                    this.toggle_priority_sender(this.selected, cx)
+                if this.aim_many(cx)
+                    && let Some((from, row)) = this.sender_to_prioritize()
+                {
+                    let on = !this.is_priority_sender(&from.address);
+                    this.set_priority_sender(&from, Some(row), on, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &Trash, _, cx| {
-                if !this.palette && this.aim(cx) {
+                if !this.palette && this.aim_many(cx) {
                     this.trash(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &ReportSpam, _, cx| {
-                if !this.palette && this.aim(cx) {
+                if !this.palette && this.aim_many(cx) {
                     this.report_spam(cx)
                 }
             }))
@@ -6229,21 +6234,24 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
-                if !this.palette && !this.visible().is_empty() && !this.modal_open() && this.aim(cx)
+                if !this.palette
+                    && !this.visible().is_empty()
+                    && !this.modal_open()
+                    && this.aim_many(cx)
                 {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &MoveTo, _, cx| {
-                if !this.palette && this.aim(cx) {
+                if !this.palette && this.aim_many(cx) {
                     this.open_palette(palette::PaletteMode::Move, cx);
                 }
             }))
             // L: the tag button's menu, where the mail has labels (not on a server of folders
             // only, `targets_in_folders`).
             .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
-                if !this.palette && this.aim(cx) && !this.targets_in_folders() {
+                if !this.palette && this.aim_many(cx) && !this.targets_in_folders() {
                     this.toggle_menu(Menu::Labels, window, cx);
                 }
             }))

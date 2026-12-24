@@ -1501,121 +1501,15 @@ impl Nimbra {
                             // remind me. (The keyboard has E and H.) None on a scheduled
                             // message: its actions are in the reading pane.
                             .when(quick, |d| {
-                                let quick = |id: &'static str, name: &'static str| {
-                                    let (hover, bright) = (t.hover, t.text);
-                                    div()
-                                        .id((id, i))
-                                        .group("quick")
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(dp(24.))
-                                        .rounded(dp(6.))
-                                        .cursor_pointer()
-                                        .hover(move |s| s.bg(hover))
-                                        .press(t)
-                                        // Kept from the row, which would stay lit as held.
-                                        .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                                            cx.stop_propagation()
-                                        })
-                                        .child(
-                                            icon(name, 15., t.text2)
-                                                .group_hover("quick", move |s| {
-                                                    s.text_color(bright)
-                                                }),
-                                        )
-                                };
-                                let buttons = self.row_buttons(i, m);
-                                let this = cx.entity().downgrade();
-                                // On the row's own colour as it is under the pointer, fading
-                                // in to their left: a long name or a pill beside them goes
-                                // under them rather than into them.
+                                // On the row's own colour as it is under the pointer.
                                 let strip = if selected || picked {
                                     ring
                                 } else {
                                     ring.blend(hover)
                                 };
-                                // Shown under the pointer. While a screen reader listens,
-                                // clear rather than hidden: GPUI paints no hidden element,
-                                // and its press would fall through to the row (opening
-                                // it). The same look and mouse.
-                                let shown_on_hover = |d: Div| {
-                                    if listening {
-                                        d.opacity(0.).group_hover("row", |s| s.opacity(1.))
-                                    } else {
-                                        d.invisible().group_hover("row", |s| s.visible())
-                                    }
-                                };
+                                let buttons = self.row_buttons(i, m.unread, m.starred);
                                 d.relative().child(
-                                    div()
-                                        .absolute()
-                                        .right_0()
-                                        .top(dp(-1.))
-                                        .flex()
-                                        .child(
-                                            div()
-                                                .w(dp(QUICK_FADE))
-                                                .h(dp(24.))
-                                                .bg(crate::theme::gradient(
-                                                    90.,
-                                                    Hsla { a: 0., ..strip },
-                                                    strip,
-                                                ))
-                                                .map(shown_on_hover),
-                                        )
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .gap(dp(2.))
-                                                .bg(strip)
-                                                .map(shown_on_hover)
-                                                .children(buttons.into_iter().map(
-                                                    |(button, name, label, key)| {
-                                                        let this = this.clone();
-                                                        quick(row_button_id(button), name)
-                                                    // Shown only under the pointer: a screen
-                                                    // reader presses it without one, on the
-                                                    // row it belongs to.
-                                                    .when(listening, |d| {
-                                                        d.role(gpui::Role::Button)
-                                                            .aria_label(label.clone())
-                                                            .when(!key.is_empty(), |d| {
-                                                                d.aria_keyshortcuts(
-                                                                    crate::shortcuts::shown(&key),
-                                                                )
-                                                            })
-                                                            .on_a11y_action(
-                                                                gpui::AccessibleAction::Click,
-                                                                move |_, window, cx| {
-                                                                    this.update(cx, |this, cx| {
-                                                                        this.press_row_button(
-                                                                            i, button, None,
-                                                                            window, cx,
-                                                                        )
-                                                                    })
-                                                                    .ok();
-                                                                },
-                                                            )
-                                                    })
-                                                    .tooltip(tip(t.dark, label, key))
-                                                    .on_click(cx.listener(
-                                                        move |this,
-                                                              event: &gpui::ClickEvent,
-                                                              window,
-                                                              cx| {
-                                                            cx.stop_propagation();
-                                                            this.press_row_button(
-                                                                i,
-                                                                button,
-                                                                Some(event.position()),
-                                                                window,
-                                                                cx,
-                                                            );
-                                                        },
-                                                    ))
-                                                    },
-                                                )),
-                                        ),
+                                    self.quick_strip(t, i, false, buttons, strip, listening, cx),
                                 )
                             }),
                     )
@@ -2218,15 +2112,17 @@ impl Nimbra {
                                     striped,
                                     lit: lit_group == Some(i),
                                 };
-                                let group = groups.iter().find(|g| g.rows[0] == i);
-                                div()
-                                    .children(group.map(|group| {
-                                        self.group_row(t, group, look, spoken, cx)
+                                match groups.iter().find(|g| g.rows[0] == i) {
+                                    Some(group) => {
+                                        let row = self
+                                            .group_row(t, group, look, spoken, cx)
                                             .when(edged && *slot == target_slot, |row| {
                                                 row.child(crate::ui::focus_edge(t, ROW_RADIUS))
-                                            })
-                                    }))
-                                    .into_any_element()
+                                            });
+                                        self.swipe_row(t, i, row, window, cx)
+                                    }
+                                    None => div().into_any_element(),
+                                }
                             }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
@@ -4154,6 +4050,140 @@ pub(super) const ROW_RADIUS: f32 = 12.;
 const QUICK_FADE: f32 = 24.;
 
 impl Nimbra {
+    /// The quick actions of the row at `i`, over its right end on `strip`, the row's own
+    /// colour. A group's (`group`) act on every conversation it holds.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn quick_strip(
+        &self,
+        t: &Theme,
+        i: usize,
+        group: bool,
+        buttons: Vec<(RowButton, &'static str, SharedString, SharedString)>,
+        strip: Hsla,
+        listening: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let quick = |id: &'static str, name: &'static str| {
+            let (hover, bright) = (t.hover, t.text);
+            div()
+                .id((id, i))
+                .group("quick")
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(dp(24.))
+                .rounded(dp(6.))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .press(t)
+                // Kept from the row, which would stay lit as held.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(icon(name, 15., t.text2).group_hover("quick", move |s| s.text_color(bright)))
+        };
+        let this = cx.entity().downgrade();
+        // Shown under the pointer. While a screen reader listens,
+        // clear rather than hidden: GPUI paints no hidden element,
+        // and its press would fall through to the row (opening
+        // it). The same look and mouse.
+        let shown_on_hover = |d: Div| {
+            if listening {
+                d.opacity(0.).group_hover("row", |s| s.opacity(1.))
+            } else {
+                d.invisible().group_hover("row", |s| s.visible())
+            }
+        };
+        div()
+            .absolute()
+            .right_0()
+            .top(dp(-1.))
+            .flex()
+            .child(
+                div()
+                    .w(dp(QUICK_FADE))
+                    .h(dp(24.))
+                    .bg(crate::theme::gradient(90., Hsla { a: 0., ..strip }, strip))
+                    .map(shown_on_hover),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(dp(2.))
+                    .bg(strip)
+                    .map(shown_on_hover)
+                    .children(buttons.into_iter().map(|(button, name, label, key)| {
+                        let this = this.clone();
+                        quick(row_button_id(button), name)
+                            // Shown only under the pointer: a screen
+                            // reader presses it without one, on the
+                            // row it belongs to.
+                            .when(listening, |d| {
+                                d.role(gpui::Role::Button)
+                                    .aria_label(label.clone())
+                                    .when(!key.is_empty(), |d| {
+                                        d.aria_keyshortcuts(crate::shortcuts::shown(&key))
+                                    })
+                                    .on_a11y_action(
+                                        gpui::AccessibleAction::Click,
+                                        move |_, window, cx| {
+                                            this.update(cx, |this, cx| {
+                                                this.press_quick(group, i, button, None, window, cx)
+                                            })
+                                            .ok();
+                                        },
+                                    )
+                            })
+                            .tooltip(tip(t.dark, label, key))
+                            .on_click(cx.listener(
+                                move |this, event: &gpui::ClickEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    this.press_quick(
+                                        group,
+                                        i,
+                                        button,
+                                        Some(event.position()),
+                                        window,
+                                        cx,
+                                    );
+                                },
+                            ))
+                    })),
+            )
+    }
+
+    /// A quick action pressed on a row, a group's (`group`) or a conversation's.
+    fn press_quick(
+        &mut self,
+        group: bool,
+        i: usize,
+        button: RowButton,
+        at: Option<gpui::Point<gpui::Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !group {
+            return self.press_row_button(i, button, at, window, cx);
+        }
+        if !self.light_group_of(i, cx) {
+            return;
+        }
+        let action = match button {
+            RowButton::Done => RowAction::Done,
+            RowButton::Read => RowAction::MarkRead,
+            RowButton::Star => RowAction::Star,
+            RowButton::Trash => RowAction::Trash,
+            RowButton::Spam => RowAction::ReportSpam,
+            RowButton::Snooze => return self.open_snooze(at, window, cx),
+            RowButton::Remind => {
+                if let Some(choice) = Self::snooze_choices().into_iter().find(|c| c.no_reply) {
+                    self.snooze(choice, cx);
+                }
+                return;
+            }
+        };
+        // Read and Star turn all of them one way, as the keys do.
+        self.picked_action(action, cx);
+    }
+
     /// Whether the list has the keyboard for a screen reader: its pane is the one the keys
     /// move in, and nothing over the window (a menu, search, the palette, a sheet) claims
     /// the focus a screen reader announces instead (`panes_claim_a11y_focus`). Its row then
@@ -4250,10 +4280,11 @@ impl Nimbra {
     /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
     /// Appearance chose them, each with its icon, tooltip and key: only those that apply
     /// to it where it is.
-    fn row_buttons(
+    pub(super) fn row_buttons(
         &self,
         i: usize,
-        mail: &Mail,
+        unread: bool,
+        starred: bool,
     ) -> Vec<(RowButton, &'static str, SharedString, SharedString)> {
         let base = self.mailbox.base();
         let key = crate::shortcuts::label;
@@ -4282,7 +4313,7 @@ impl Nimbra {
                         t!("list-remind-if-no-reply"),
                         SharedString::default(),
                     ),
-                    RowButton::Read if mail.unread => (
+                    RowButton::Read if unread => (
                         "mail-open",
                         t!("actions-menu-mark-read"),
                         key("mark-unread"),
@@ -4292,7 +4323,7 @@ impl Nimbra {
                         t!("actions-menu-mark-unread"),
                         key("mark-unread"),
                     ),
-                    RowButton::Star if mail.starred => {
+                    RowButton::Star if starred => {
                         ("star-minus", t!("actions-menu-unstar"), key("toggle-star"))
                     }
                     RowButton::Star => ("star", t!("actions-menu-star"), key("toggle-star")),
@@ -4336,6 +4367,7 @@ impl Nimbra {
             RowButton::Trash => RowAction::Trash,
             RowButton::Spam => RowAction::ReportSpam,
             RowButton::Snooze => {
+                self.group_cursor = None;
                 self.selected = i;
                 self.picked.clear();
                 self.open_selected(cx);
@@ -4343,6 +4375,7 @@ impl Nimbra {
                 return;
             }
             RowButton::Remind => {
+                self.group_cursor = None;
                 self.selected = i;
                 self.picked.clear();
                 if let Some(choice) = Self::snooze_choices().into_iter().find(|c| c.no_reply) {

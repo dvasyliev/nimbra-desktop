@@ -370,7 +370,8 @@ impl Nimbra {
                     }
                     "mark-priority" => (t!("actions-menu-mark-priority"), PaletteRun::Command(id)),
                     "prioritize-sender" => {
-                        let (from, on) = self.priority_sender_at(self.selected)?;
+                        let (from, _) = self.sender_to_prioritize()?;
+                        let on = self.is_priority_sender(&from.address);
                         let name = short(from.label(), 32);
                         let said = if on {
                             t!("actions-menu-unprioritize-name", name = name)

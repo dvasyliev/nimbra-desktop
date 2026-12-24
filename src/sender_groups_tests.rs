@@ -312,7 +312,7 @@ fn only_an_inbox_groups_senders() {
 }
 
 #[test]
-fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
+fn the_keys_stop_on_a_group_and_act_on_all_of_it() {
     let fake = inbox_of(
         "me@example.com",
         &[
@@ -330,9 +330,7 @@ fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["ann", "[news@linear.app ×2]", "bob"]);
-    // The reader keeps what was open, nothing is read, and a key that acts does nothing.
-    cx.simulate_keystrokes("e backspace s x");
-    cx.run_until_parked();
+    // The reader keeps what was open, and nothing is read.
     assert_eq!(rows(&nimbra, cx), ["ann", "n1*", "n2*", "bob"]);
     assert!(fake.asked().is_empty(), "{:?}", fake.asked());
     cx.simulate_keystrokes("j");
@@ -341,6 +339,83 @@ fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
     cx.simulate_keystrokes("k k");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["[ann]", "news@linear.app ×2", "bob"]);
+}
+
+#[test]
+fn a_key_that_acts_on_a_group_takes_all_of_it_and_leaves_what_is_open() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1*", "news@linear.app"),
+            ("n2*", "news@linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    cx.simulate_keystrokes("j e");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["ann", "bob"]);
+    assert_eq!(shown(&nimbra, cx), ["[ann]", "bob"]);
+}
+
+#[test]
+fn a_row_dragged_while_a_group_is_lit_goes_alone() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1", "news@linear.app"),
+            ("n2", "news@linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let bob = n.mails.iter().position(|m| m.id.as_deref() == Some("bob"));
+            let dragged = n
+                .dragged_threads(bob.expect("its row"), false)
+                .expect("its card");
+            n.drop_threads(&dragged, View::Trash, None, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["ann", "n1", "n2"]);
+}
+
+#[test]
+fn a_dragged_group_takes_all_of_it_where_it_is_dropped() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1", "news@linear.app"),
+            ("n2", "news@linear.app"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    open_the_top(cx);
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let lead = n.sender_groups_in(&n.shown_rows())[0].rows[0];
+            let group = n.group_led_by(lead).expect("its group");
+            let dragged = n.dragged_group(&group, false).expect("its card");
+            n.drop_threads(&dragged, View::Trash, None, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["ann"]);
 }
 
 #[test]
