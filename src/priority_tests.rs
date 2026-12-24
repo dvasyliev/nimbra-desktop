@@ -276,3 +276,15 @@ fn the_tinted_ground_runs_from_the_heading_to_the_last_priority_row() {
         Some((true, true))
     );
 }
+
+#[test]
+fn a_priority_row_has_the_bolt_and_its_menu_item_too() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    assert!(cx.debug_bounds("priority-mark").is_none());
+    mark(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(cx.debug_bounds("priority-mark").is_some());
+    assert_eq!(menus::RowAction::MarkPriority.label().0, "zap");
+    assert_eq!(menus::RowAction::RemovePriority.label().0, "zap");
+}
