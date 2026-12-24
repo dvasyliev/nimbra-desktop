@@ -1100,11 +1100,16 @@ impl Nimbra {
                 .as_ref()
                 .map_or(0, |(_, name)| name.chars().count() + 6)
             + past.as_ref().map_or(0, |p| p.len() + 1);
-        // The time, the count, the star and the tag keep their own size whatever the mail
+        // A bolt on a conversation in Priority, where the list has that section.
+        let priority = !search && inbox_like(self.mailbox) && self.is_priority(m);
+        // The time, the count, the star, the bolt and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.
-        let extras =
-            13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
+        let extras = 13
+            + tag_chars
+            + if m.thread.is_some() { 3 } else { 0 }
+            + if m.starred { 3 } else { 0 }
+            + if priority { 3 } else { 0 };
         // On one line it is in the sender's column, whose names give way to it.
         let draft_chars = draft.as_ref().map_or(0, |word| word.chars().count() + 6);
         let extras = extras + if text.one_line { 0 } else { draft_chars };
@@ -1440,6 +1445,14 @@ impl Nimbra {
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
                             .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
+                            .when(priority, |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .debug_selector(|| "priority-mark".into())
+                                        .child(icon("zap", 13., t.violet)),
+                                )
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -4216,6 +4229,9 @@ impl Nimbra {
         }
         if m.starred {
             parts.push(t!("list-row-starred-a11y").to_string());
+        }
+        if self.is_priority(m) {
+            parts.push(t!("list-section-priority").to_string());
         }
         let (sender, more) = self.row_names(m);
         let sender = match more

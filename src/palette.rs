@@ -80,7 +80,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
     ("mark-unread", "mail", true),
-    ("mark-priority", "inbox", true),
+    ("mark-priority", "zap", true),
     ("prioritize-sender", "zap", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),

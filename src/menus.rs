@@ -123,8 +123,8 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => ("star", t!("actions-menu-star")),
             RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
-            RowAction::MarkPriority => ("inbox", t!("actions-menu-mark-priority")),
-            RowAction::RemovePriority => ("inbox", t!("actions-menu-remove-priority")),
+            RowAction::MarkPriority => ("zap", t!("actions-menu-mark-priority")),
+            RowAction::RemovePriority => ("zap", t!("actions-menu-remove-priority")),
             // Said with the sender's name in the menu.
             RowAction::Prioritize | RowAction::PrioritizeFrom(_) => {
                 ("zap", t!("shortcuts-action-prioritize-sender"))
@@ -4196,7 +4196,7 @@ impl Nimbra {
             } else {
                 t!("actions-menu-mark-priority")
             };
-            items.push((MessageAction::MarkPriority, "inbox", label));
+            items.push((MessageAction::MarkPriority, "zap", label));
         }
         let address = header.from.address.trim().to_lowercase();
         // Someone else's: no prioritizing yourself.
