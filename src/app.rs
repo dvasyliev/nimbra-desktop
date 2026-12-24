@@ -2252,6 +2252,7 @@ impl Nimbra {
         let mails = match (demo, sample_spaces) {
             (true, true) => crate::data::sample_accounts::inboxes(),
             (true, false) if screen.contains("grouped") => crate::data::sample_groups::inbox(),
+            (true, false) if screen == "priority" => crate::data::sample_groups::named(inbox()),
             (true, false) => inbox(),
             (false, _) => Vec::new(),
         };
