@@ -61,7 +61,11 @@ pub fn inbox() -> Vec<Mail> {
         "6:05",
     );
     mails.insert(week, receipt);
-    // Each names its sender as a listed row does, so its menu can prioritize them.
+    named(mails)
+}
+
+/// Each names its sender as a listed row does, so its menu can prioritize them.
+pub fn named(mut mails: Vec<Mail>) -> Vec<Mail> {
     for m in &mut mails {
         if m.header.from.address.is_empty() {
             m.header.from = person(&m.sender, &m.sender_address);
