@@ -303,11 +303,12 @@ impl Sidebar<'_> {
 
     /// Whether the section has a title drawn over its rows, which folds them (and which the
     /// keys stop on, `rows`). The inbox categories' has none while the account has none, nor
-    /// under All inboxes.
+    /// under All inboxes while no account has any.
     pub fn titled(&self, section: &str) -> bool {
         match section {
             "accounts" => self.several(),
-            "split" => (self.demo || !self.split.is_empty()) && !self.every,
+            "split" if self.every => self.split.len() > 1,
+            "split" => self.demo || !self.split.is_empty(),
             "mailbox" | "labels" => true,
             "tags" => self.proton() || (!self.demo && (self.has_tags() || self.keeps_tags)),
             "shared" => !self.demo && !self.shared_groups().is_empty(),
@@ -316,18 +317,18 @@ impl Sidebar<'_> {
     }
 
     /// The section's mailboxes in their default order. Under All inboxes, every account's,
-    /// without the inbox and the Split Inbox: All inboxes is every account's inbox.
+    /// without the inbox, which All inboxes is, unless it heads the inbox categories.
     fn defaults(&self, section: &str) -> Vec<View> {
         let views = self.own_defaults(section);
         if !self.every {
             return views;
         }
-        if section == "split" {
+        if section == "split" && !self.titled(section) {
             return Vec::new();
         }
         views
             .into_iter()
-            .filter(|view| *view != View::Inbox)
+            .filter(|view| section == "split" || *view != View::Inbox)
             .map(View::every)
             .collect()
     }
@@ -1788,18 +1789,41 @@ mod tests {
     }
 
     #[test]
+    fn all_inboxes_lists_the_inbox_categories() {
+        let several = ids(2);
+        let split = vec![View::Inbox, View::Primary, View::Updates, View::Promotions];
+        let all = Sidebar {
+            split: split.clone(),
+            ..sidebar(&several, &[], View::ALL_INBOXES)
+        };
+        assert!(all.titled("split"));
+        let every: Vec<View> = split.into_iter().map(View::every).collect();
+        assert_eq!(all.section("split"), every);
+        assert_eq!(all.here(), Row::AllInboxes);
+        let primary = Sidebar {
+            split: all.split.clone(),
+            ..sidebar(&several, &[], View::every(View::Primary))
+        };
+        assert_eq!(primary.here(), Row::Mailbox(View::every(View::Primary)));
+    }
+
+    #[test]
     fn all_inboxes_lists_every_accounts_mailboxes() {
         let several = ids(2);
-        let all = sidebar(&several, &[], View::ALL_INBOXES);
+        let all = Sidebar {
+            split: vec![View::Inbox],
+            ..sidebar(&several, &[], View::ALL_INBOXES)
+        };
         let rows = all.rows();
         // The inbox is All inboxes itself; the rest are every account's.
         assert!(!rows.contains(&Row::Mailbox(View::Inbox)));
         assert!(!rows.contains(&Row::Mailbox(View::every(View::Inbox))));
+        assert!(!all.titled("split"));
         for view in [View::Trash, View::Sent, View::Important, View::Label(0)] {
             assert!(rows.contains(&Row::Mailbox(View::every(view))), "{view:?}");
             assert!(!rows.contains(&Row::Mailbox(view)), "{view:?}");
         }
-        // No Split Inbox: All inboxes is every account's inbox.
+        // No account has inbox categories, so no section for them.
         for view in [View::Primary, View::Updates, View::Promotions, View::Social] {
             assert!(!rows.contains(&Row::Mailbox(View::every(view))), "{view:?}");
             assert!(!rows.contains(&Row::Mailbox(view)), "{view:?}");
@@ -1936,8 +1960,12 @@ mod tests {
         let labels = rows.iter().position(|r| *r == Row::Section("labels"));
         // Folded: its title, and right after it the next section's.
         assert_eq!(title.map(|at| at + 1), labels);
-        // Under All inboxes Split Inbox has no title; neither has it with folders.
-        let every = sidebar(&ids(2), &[], View::ALL_INBOXES);
+        // Under All inboxes Split Inbox has no title while no account has categories;
+        // neither has it with folders.
+        let every = Sidebar {
+            split: vec![View::Inbox],
+            ..sidebar(&ids(2), &[], View::ALL_INBOXES)
+        };
         assert!(!every.rows().contains(&Row::Section("split")));
         let folders = Sidebar {
             folders: true,
