@@ -1157,6 +1157,7 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
     assert!(actions[src + 1..].iter().all(|a| matches!(
         a,
         MessageAction::Group
+            | MessageAction::MarkPriority
             | MessageAction::Prioritize
             | MessageAction::Block
             | MessageAction::Delete

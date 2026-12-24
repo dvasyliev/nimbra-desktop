@@ -57,6 +57,8 @@ pub(super) enum MessageAction {
     Category,
     /// Its sender's conversations in one row of the inbox (`Menu::Grouping`).
     Group,
+    /// The conversation into Priority by hand, or out of it (`prioritizing.rs`).
+    MarkPriority,
     /// Its sender a priority sender, or no longer one (`prioritizing.rs`).
     Prioritize,
 }
@@ -71,6 +73,7 @@ impl MessageAction {
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
             Self::Category
             | Self::Group
+            | Self::MarkPriority
             | Self::Prioritize
             | Self::Block
             | Self::Delete
@@ -4140,6 +4143,14 @@ impl Nimbra {
                 t!("actions-menu-always-show-in"),
             ));
         }
+        if !draft && inbox_like(self.mailbox) {
+            let label = if self.is_priority(mail) {
+                t!("actions-menu-remove-priority")
+            } else {
+                t!("actions-menu-mark-priority")
+            };
+            items.push((MessageAction::MarkPriority, "inbox", label));
+        }
         let address = header.from.address.trim().to_lowercase();
         // Someone else's: no prioritizing yourself.
         if !draft && mail::is_address(&address) && !self.shown_owns(&address) {
@@ -4451,6 +4462,10 @@ impl Nimbra {
                     self.toggle_block_from(from, cx)
                 }
                 Some(MessageAction::ToggleLight) => self.toggle_light(at, cx),
+                Some(MessageAction::MarkPriority) => {
+                    let on = !self.all_priority(&[self.selected]);
+                    self.mark_priority(&[self.selected], on, cx);
+                }
                 Some(MessageAction::Prioritize) => {
                     if let Some(from) = self.message_header_at(at).map(|h| h.from) {
                         let on = !self.is_priority_sender(&from.address);
