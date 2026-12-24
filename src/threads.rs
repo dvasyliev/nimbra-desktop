@@ -440,6 +440,8 @@ impl Nimbra {
         if targets.is_empty() {
             return;
         }
+        // A group acted on beside another conversation leaves that one open.
+        let aside = self.group_cursor.is_some() && !targets.contains(&self.selected);
         let unblocks = change == mail::Change::Unarchive
             && targets
                 .iter()
@@ -461,8 +463,10 @@ impl Nimbra {
         self.undo_nested = None;
         self.undo_priority = None;
         self.picked.clear();
-        self.select_first();
-        self.after_removed(cx);
+        if !aside {
+            self.select_first();
+            self.after_removed(cx);
+        }
         // With how many, as one Undo brings them all back.
         let n = targets.len();
         let did = match change {
@@ -1048,6 +1052,8 @@ impl Nimbra {
         account: &str,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
+        // Asked for one conversation by name: a lit group's row is not what it is for.
+        self.group_cursor = None;
         let row = self.row_of(key, account).filter(|i| !self.done[*i]);
         if row.is_none() {
             self.notice = Some(t!("actions-not-in-mailbox"));
@@ -1061,7 +1067,7 @@ impl Nimbra {
         if self.in_scheduled() {
             return;
         }
-        if self.picked.len() >= 2 {
+        if self.acts_on_many() {
             let targets = self.targets();
             let unread = !targets.iter().all(|i| self.mails[*i].unread);
             self.gather(cx, |this, cx| {
@@ -1828,7 +1834,7 @@ impl Nimbra {
         if self.in_scheduled() {
             return;
         }
-        if self.picked.len() >= 2 {
+        if self.acts_on_many() {
             self.remove_picked(change, cx);
             return;
         }
@@ -2131,7 +2137,7 @@ impl Nimbra {
         if self.in_scheduled() {
             return;
         }
-        if self.picked.len() >= 2 {
+        if self.acts_on_many() {
             let targets = self.targets();
             let starred = !targets.iter().all(|i| self.mails[*i].starred);
             self.gather(cx, |this, cx| {

@@ -228,6 +228,8 @@ impl Nimbra {
     /// `rows` become what the next action applies to, as if picked: several are picked,
     /// one is opened.
     pub(super) fn act_on(&mut self, rows: &[usize], cx: &mut Context<Self>) {
+        // These rows, not a group lit before.
+        self.group_cursor = None;
         if rows.len() >= 2 {
             self.picked = rows.iter().copied().collect();
             self.pick_end = rows.last().copied();
@@ -302,6 +304,21 @@ impl Nimbra {
         })
     }
 
+    /// A group's row picked up: its newest's card, with every conversation it holds.
+    pub(super) fn dragged_group(
+        &self,
+        group: &super::grouped_list::SenderGroup,
+        dark: bool,
+    ) -> Option<DraggedThreads> {
+        let mut dragged = self.dragged_threads_with(group.rows[0], dark, None)?;
+        dragged.threads = group
+            .rows
+            .iter()
+            .map(|&i| self.thread_key(&self.mails[i]))
+            .collect();
+        Some(dragged)
+    }
+
     /// Dropped onto the sidebar's `onto` (`account`: onto that account's own row, its inbox).
     pub(super) fn drop_threads(
         &mut self,
@@ -335,7 +352,17 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        self.act_on(&rows, cx);
+        // A group dragged is acted on as its lit row, leaving what is open as it is.
+        let group = rows.iter().copied().find(|&i| {
+            self.group_led_by(i)
+                .is_some_and(|group| group.rows.len() == rows.len())
+        });
+        match group {
+            Some(row) => {
+                self.light_group_of(row, cx);
+            }
+            None => self.act_on(&rows, cx),
+        }
         let here = self.mailbox.base();
         match onto.base() {
             View::Inbox => {

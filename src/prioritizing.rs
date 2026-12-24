@@ -89,7 +89,7 @@ impl Nimbra {
 
     /// The conversations the keys and the palette act on: the picked, else the open one.
     fn priority_targets(&self) -> Vec<usize> {
-        if self.picked.len() >= 2 {
+        if self.acts_on_many() {
             self.targets()
         } else {
             (self.visible().contains(&self.selected))

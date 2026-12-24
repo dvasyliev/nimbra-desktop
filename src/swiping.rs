@@ -272,12 +272,18 @@ impl Nimbra {
         } else {
             self.swipes.left_buttons()
         };
+        // A group's row: Read and Star as its keys would turn all of it.
+        let mut mail = mail.clone();
+        if let Some(group) = self.group_led_by(index) {
+            mail.unread = group.rows.iter().all(|&i| self.mails[i].unread);
+            mail.starred = group.rows.iter().all(|&i| self.mails[i].starred);
+        }
         buttons_for(
             t,
             actions,
             self.mailbox.base(),
             self.can_mark_done(index),
-            mail,
+            &mail,
         )
     }
 
@@ -703,6 +709,19 @@ impl Nimbra {
         if self.mails.get(index).is_none() || self.in_scheduled() {
             return;
         }
+        // A group's row: all of its conversations, as its keys.
+        if action != SwipeAction::None && self.light_group_of(index, cx) {
+            match action {
+                SwipeAction::None => {}
+                SwipeAction::Done => self.mark_done(cx),
+                SwipeAction::Trash => self.trash(cx),
+                SwipeAction::Snooze => self.open_snooze(at, window, cx),
+                SwipeAction::Read => self.toggle_unread(cx),
+                SwipeAction::Star => self.toggle_star(cx),
+            }
+            cx.notify();
+            return;
+        }
         match action {
             SwipeAction::None => {}
             SwipeAction::Done => {
@@ -713,6 +732,7 @@ impl Nimbra {
             }
             // As the row's Snooze quick action: the menu is for the open thread.
             SwipeAction::Snooze => {
+                self.group_cursor = None;
                 self.selected = index;
                 self.picked.clear();
                 self.open_selected(cx);

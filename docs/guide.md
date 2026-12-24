@@ -124,7 +124,7 @@ Snoozed threads leave the inbox and come back unread with a notification; a repl
 
 ## Grouping a sender's mail
 
-**Group mail from** and the sender's name (in a conversation's right-click menu, in a message's ⋯ menu, or in `⌘K`) puts all their conversations in one row of the inbox, where the newest of them would be. Choose **Only this address**, or **Everyone at** and the domain to take in every address there; the domain is not offered for Gmail and other personal mail, and a subdomain counts as a domain of its own. **Off**, or **Undo**, brings the conversations back to rows of their own.
+**Group mail from** and the sender's name (in a conversation's right-click menu, in a message's ⋯ menu, or in `⌘K`) puts all their conversations in one row of the inbox, where the newest of them would be. Choose **Only this address**, or **Everyone at** and the domain to take in every address there; the domain is not offered for Gmail and other personal mail, and a subdomain counts as a domain of its own. **Off**, or **Undo**, brings the conversations back to rows of their own. A group's row takes what a conversation's row does (its right-click menu, keys, buttons under the pointer, swipes and dragging to the sidebar), on all of its conversations at once.
 
 A conversation belongs to whoever wrote its newest message, or, when that was you, to whom you wrote. The row shows how many conversations there are, counting those kept on this computer that the list has not come to yet, and is there from two up. Click it, or press `↵` on it, for the conversations as a list; `esc` or ‹ goes back to where you were. Opening the list marks nothing read. With **Starred first** on, starred conversations stay in Starred.
 

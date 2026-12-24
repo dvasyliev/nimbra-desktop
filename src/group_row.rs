@@ -1,7 +1,7 @@
 //! The row that stands for a grouped sender's conversations in the inbox: an ordinary
 //! row's look, with how many conversations it holds and the second one's subject where the
-//! start of the email goes. It opens as a list (`open_group.rs`), so it has no pick box,
-//! quick actions, swipe or drag.
+//! start of the email goes. It opens as a list (`open_group.rs`), so it has no pick box; its
+//! quick actions, swipe and drag act on every conversation it holds (`group_actions.rs`).
 
 use super::grouped_list::SenderGroup;
 use super::*;
@@ -193,6 +193,18 @@ impl Nimbra {
         };
         let entry = group.entry.clone();
         let newest = group.rows[0];
+        // The quick actions a row has, for all of the group's.
+        let quick = (lit || self.picked.len() < 2)
+            && !self.in_scheduled()
+            && !self.settings.row_buttons.is_empty();
+        let listening = spoken.is_some();
+        let strip = if lit { ring } else { ring.blend(hover) };
+        let buttons = quick.then(|| {
+            let all = |is: fn(&Mail) -> bool| group.rows.iter().all(|&i| is(&self.mails[i]));
+            self.row_buttons(newest, all(|m| m.unread), all(|m| m.starred))
+        });
+        let quick_strip =
+            buttons.map(|buttons| self.quick_strip(t, newest, true, buttons, strip, listening, cx));
         div()
             .id(SharedString::from(format!("group-{}", group.entry)))
             .debug_selector(|| "group-row".into())
@@ -206,6 +218,10 @@ impl Nimbra {
             })
             .press(t)
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                // The release of a press that swiped it (Swipe with the mouse).
+                if this.swiping.swiped_by_mouse() {
+                    return;
+                }
                 // Not the second click of the two that went back to the inbox.
                 if event.click_count() < 2 || !this.list_swapped {
                     this.open_group(&entry, false, cx);
@@ -218,6 +234,22 @@ impl Nimbra {
                 }),
             )
             // The same menu from a screen reader, or Shift+F10 with the keys on the row.
+            // Dragged onto the sidebar as a row is, with every conversation it holds.
+            .when_some(
+                (!self.swipes.mouse)
+                    .then(|| self.dragged_group(group, t.dark))
+                    .flatten(),
+                |d, dragged| {
+                    d.on_drag(dragged, |dragged, grab, window, cx| {
+                        crate::glide::start(dragged, grab, window, cx)
+                    })
+                },
+            )
+            .child(crate::glide::measure(
+                super::drag_threads::ROWS,
+                super::list::row_id(&self.mails[newest], self.account_of(&self.mails[newest]))
+                    as u64,
+            ))
             .map(|d| {
                 super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
                     this.open_sender_group_menu_by_keys(newest, window, cx)
@@ -228,6 +260,7 @@ impl Nimbra {
                     super::keyboard_menus::Keyed::Row(newest),
                 ))
             })
+            .group("row")
             .relative()
             .flex()
             .flex_none()
@@ -288,6 +321,7 @@ impl Nimbra {
                                     .when(text.one_line || self.no_split(), |d| {
                                         d.justify_end().min_w(dp(42.))
                                     })
+                                    .when(quick, |d| d.group_hover("row", |s| s.invisible()))
                                     .child(mono(
                                         time,
                                         if stand_out && said.newest_unread {
@@ -296,7 +330,11 @@ impl Nimbra {
                                             t.text3
                                         },
                                     )),
-                            ),
+                            )
+                            .map(|d| match quick_strip {
+                                Some(strip) => d.relative().child(strip),
+                                None => d,
+                            }),
                     )
                     .children(under),
             )
