@@ -2057,7 +2057,7 @@ pub struct Nimbra {
     list_swapped: bool,
     /// The groups' conversations in the mail kept on this Mac, by mailbox, and what they
     /// were read for (`grouped_list.rs`).
-    group_mail: HashMap<View, Vec<Mail>>,
+    group_mail: HashMap<(View, Option<String>), Vec<Mail>>,
     group_mail_for: Option<grouped_list::ReadFor>,
     /// The kept mail may have more or fewer of them by now; and one reading at a time.
     groups_due: bool,
@@ -4932,6 +4932,12 @@ pub(crate) fn text_width_in(
 /// Snooze and Move to take the thread out.
 fn inbox_like(view: View) -> bool {
     nimbra_core::listing::inbox_like(view)
+}
+
+/// The mailboxes with a Priority section and grouped senders: an inbox, and the user's own
+/// folders.
+fn sorts_senders(view: View) -> bool {
+    inbox_like(view) || matches!(view.base(), View::Label(_))
 }
 
 /// A stable number per mailbox, for element ids (the one its store record goes by).

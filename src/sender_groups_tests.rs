@@ -296,6 +296,34 @@ fn with_starred_first_a_starred_conversation_stands_apart_from_its_group() {
 }
 
 #[test]
+fn a_folder_of_ones_own_groups_senders_and_keeps_starred_among_them() {
+    let fake = inbox_of("me@example.com", &[("ann", "ann@example.com")]);
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("work", "Work"));
+    fake.add(from("a", "news@linear.app", &["work"], MINUTE));
+    fake.add(from(
+        "b",
+        "news@linear.app",
+        &["work", "STARRED"],
+        2 * MINUTE,
+    ));
+    fake.add(from("cy", "cy@example.com", &["work"], 3 * MINUTE));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, &["news@linear.app"]);
+    nimbra.update(cx, |nimbra, cx| {
+        let mut look = nimbra.look;
+        look.starred_first = true;
+        nimbra.set_look(look, cx);
+        nimbra.select_mailbox(View::Label(0), cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "cy"]);
+}
+
+#[test]
 fn only_an_inbox_groups_senders() {
     let fake = inbox_of("me@example.com", &[("ann", "ann@example.com")]);
     for id in ["a", "b"] {

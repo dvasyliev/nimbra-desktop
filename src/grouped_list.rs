@@ -94,7 +94,7 @@ impl Nimbra {
     /// Those of `rows` whose sender is grouped, each with its entry.
     fn entries_among(&self, rows: &[usize]) -> Vec<(usize, &str)> {
         let mut found = Vec::new();
-        if self.grouped.is_empty() || !inbox_like(self.mailbox) {
+        if self.grouped.is_empty() || !sorts_senders(self.mailbox) {
             return found;
         }
         let mut own: HashMap<&str, Vec<String>> = HashMap::new();
@@ -291,7 +291,10 @@ impl Nimbra {
             mail.beyond = false;
         }
         let read = self.group_mail_for.as_ref() == Some(&(self.account_gen, self.grouped.clone()));
-        let kept = self.group_mail.get(&self.mailbox).filter(|_| read);
+        let kept = self
+            .group_mail
+            .get(&self.group_key(self.mailbox))
+            .filter(|_| read);
         let mut late = kept.cloned().unwrap_or_default();
         // One open in the reader that has left its group stays open.
         if let Some(open) = self.mails.get(self.selected).filter(|m| m.beyond)
@@ -362,13 +365,14 @@ impl Nimbra {
         }
         let view = self.mailbox;
         if self.reading_groups
-            || !inbox_like(view)
+            || !sorts_senders(view)
             || self.status != Status::Ready
-            || !(self.groups_due || !self.group_mail.contains_key(&view))
+            || !(self.groups_due || !self.group_mail.contains_key(&self.group_key(view)))
         {
             return;
         }
         self.groups_due = false;
+        let key = self.group_key(view);
         let accounts: Vec<KeptMailbox> = if view.is_every() {
             let every = self.every_accounts(view).into_iter();
             every
@@ -382,13 +386,13 @@ impl Nimbra {
         };
         let none_in_priority = accounts.iter().all(|kept| kept.priority.is_empty());
         if accounts.is_empty() || (self.grouped.is_empty() && none_in_priority) {
-            self.group_mail.insert(view, Vec::new());
+            self.group_mail.insert(key, Vec::new());
             return;
         }
         self.reading_groups = true;
         let messages = self.messages_in(view);
         let grouped = self.grouped.clone();
-        let known = self.group_mail.get(&view).cloned().unwrap_or_default();
+        let known = self.group_mail.get(&key).cloned().unwrap_or_default();
         cx.spawn(async move |this, cx| {
             let read = cx.background_executor().spawn(async move {
                 let accounts = accounts.iter();
@@ -405,9 +409,9 @@ impl Nimbra {
                 if (this.account_gen, &this.grouped) != (read_for.0, &read_for.1) {
                     return;
                 }
-                let before = this.group_mail.get(&view).map(Vec::as_slice);
+                let before = this.group_mail.get(&key).map(Vec::as_slice);
                 let same = as_listed(before.unwrap_or_default()).eq(as_listed(&mails));
-                this.group_mail.insert(view, mails);
+                this.group_mail.insert(key, mails);
                 if !same && this.mailbox == view && this.status == Status::Ready {
                     let due = this.groups_due;
                     this.install(this.listed(), cx);
@@ -417,6 +421,12 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// What `group_mail` keeps a mailbox by. A folder goes by its id too: `View::Label` is
+    /// its position, which another folder takes once the list of them changes.
+    fn group_key(&self, view: View) -> (View, Option<String>) {
+        (view, self.kept_label(view).flatten())
     }
 
     /// Where an account keeps the open mailbox. `None` until its database is open.

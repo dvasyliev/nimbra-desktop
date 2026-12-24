@@ -361,6 +361,26 @@ fn spam_is_marked_by_hand_alone_and_stays_there() {
 }
 
 #[test]
+fn a_folder_of_ones_own_has_its_priority_section() {
+    use super::sender_groups_tests::from;
+    let fake = Fake::new("me@example.com");
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("work", "Work"));
+    fake.add(from("w1", "cy@example.com", &["work"], 60_000));
+    fake.add(from("w2", "dee@example.com", &["work"], 120_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    settle(cx);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Label(0), cx));
+    settle(cx);
+    mark(&nimbra, cx, "w2", true);
+    settle(cx);
+    assert_eq!(priority(&nimbra, cx), ["w2"]);
+}
+
+#[test]
 fn a_marked_conversation_further_down_than_the_list_is_in_priority() {
     use super::sender_groups_tests::{all_kept, deep, from};
     let fake = deep("me@example.com", "");
