@@ -116,6 +116,8 @@ list-mailbox-done = 完了
 list-section-priority = 優先
 list-section-starred = スター付き
 list-section-rest = その他すべて
+list-priority-show-all = すべて表示（{ $n }）
+list-priority-title = 優先
 
 ## Dragging threads
 

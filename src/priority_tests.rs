@@ -393,3 +393,47 @@ fn a_marked_conversation_further_down_than_the_list_is_in_priority() {
     undo(&nimbra, cx);
     assert_eq!(priority(&nimbra, cx), ["late"]);
 }
+
+#[test]
+fn show_all_opens_priority_as_a_list_of_its_own_and_back_returns() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    for id in ["n1", "n2", "n3", "n4"] {
+        arrive(&fake, &nimbra, cx, id, "ana@example.com");
+    }
+    let shown = |cx: &mut gpui::VisualTestContext| -> Vec<String> {
+        settle(cx);
+        nimbra.read_with(cx, |nimbra, _| {
+            (nimbra.shown_rows().into_iter())
+                .filter_map(|i| nimbra.mails[i].id.clone())
+                .collect()
+        })
+    };
+    let click = |cx: &mut gpui::VisualTestContext, what: &'static str| {
+        let at = cx.debug_bounds(what).expect(what);
+        cx.simulate_click(at.center(), gpui::Modifiers::none());
+    };
+    let inbox = shown(cx);
+    assert_eq!(priority(&nimbra, cx).len(), 4);
+    assert!(inbox.contains(&"bob".to_string()));
+    click(cx, "priority-show-all");
+    let all = shown(cx);
+    assert_eq!(all, ["n4", "n3", "n2", "n1", "ana"]);
+    assert!(cx.debug_bounds("priority-show-all").is_none());
+    click(cx, "group-back");
+    assert_eq!(shown(cx), inbox);
+    assert!(cx.debug_bounds("priority-show-all").is_some());
+}
+
+#[test]
+fn four_priority_conversations_have_no_show_all() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    for id in ["n1", "n2", "n3"] {
+        arrive(&fake, &nimbra, cx, id, "ana@example.com");
+    }
+    assert_eq!(priority(&nimbra, cx).len(), 4);
+    assert!(cx.debug_bounds("priority-show-all").is_none());
+}

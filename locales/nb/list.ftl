@@ -121,6 +121,8 @@ list-mailbox-done = Ferdig
 list-section-priority = PRIORITERT
 list-section-starred = STJERNEMERKET
 list-section-rest = ALT ANNET
+list-priority-show-all = Vis alle ({ $n })
+list-priority-title = Prioritert
 
 ## Dragging threads
 

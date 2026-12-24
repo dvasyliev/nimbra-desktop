@@ -116,6 +116,8 @@ list-mailbox-done = 완료
 list-section-priority = 우선
 list-section-starred = 별표 표시됨
 list-section-rest = 그 외 모두
+list-priority-show-all = 모두 보기({ $n })
+list-priority-title = 우선
 
 ## Dragging threads
 

@@ -127,6 +127,8 @@ list-mailbox-done = Done
 list-section-priority = PRIORITY
 list-section-starred = STARRED
 list-section-rest = EVERYTHING ELSE
+list-priority-show-all = Show all ({ $n })
+list-priority-title = Priority
 
 ## Dragging conversations
 

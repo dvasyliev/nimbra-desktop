@@ -131,6 +131,8 @@ list-mailbox-done = Hotovo
 list-section-priority = PRIORITNÍ
 list-section-starred = S HVĚZDIČKOU
 list-section-rest = VŠE OSTATNÍ
+list-priority-show-all = Zobrazit všechny ({ $n })
+list-priority-title = Prioritní
 
 ## Dragging threads
 

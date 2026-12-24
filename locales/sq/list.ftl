@@ -121,6 +121,8 @@ list-mailbox-done = Kryer
 list-section-priority = PËRPARËSI
 list-section-starred = TË PREFERUARAT
 list-section-rest = GJITHÇKA TJETËR
+list-priority-show-all = Shfaq të gjitha ({ $n })
+list-priority-title = Përparësi
 
 ## Dragging threads
 

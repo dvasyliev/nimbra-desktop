@@ -121,6 +121,8 @@ list-mailbox-done = Erledigt
 list-section-priority = PRIORITÄT
 list-section-starred = MARKIERT
 list-section-rest = ALLES ANDERE
+list-priority-show-all = Alle anzeigen ({ $n })
+list-priority-title = Priorität
 
 ## Dragging threads
 

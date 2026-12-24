@@ -89,6 +89,10 @@ impl Narrow {
 /// The most Select all picks: more than that is loaded and acted on one by one, which
 /// takes too long to be what was meant.
 pub(super) const SELECT_ALL_MOST: usize = 2000;
+/// How many conversations Priority lists before "Show all".
+pub(super) const PRIORITY_SHOWN: usize = 4;
+/// What `open_group` opens for all of Priority: no address or domain is spelled so.
+pub(super) const PRIORITY_ENTRY: &str = ":priority";
 
 impl Nimbra {
     /// Whether nothing on screen means Inbox Zero, rather than nothing in this mailbox.
@@ -2140,6 +2144,7 @@ impl Nimbra {
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
                             Slot::Waiting(n) => waiting_row(t, n),
+                            Slot::ShowAll(total) => self.show_all_row(t, total, cx),
                         };
                         let gap = if first + n > 0 { SLOT_GAP } else { 0. };
                         // A lit row has an edge of its own: no line over or under it.
@@ -2236,6 +2241,63 @@ impl Nimbra {
         } else {
             Section::Rest
         }
+    }
+
+    /// How many conversations Priority has to list, those past its limit too.
+    fn priority_listed(&self) -> usize {
+        let query = self.demo_query();
+        (0..self.mails.len())
+            .filter(|&i| self.counts_in_priority(i, &query))
+            .count()
+    }
+
+    fn counts_in_priority(&self, i: usize, query: &str) -> bool {
+        self.section_at(i) == Section::Priority
+            && self.shows(i, query)
+            && !self.is_beyond_the_list(i)
+    }
+
+    /// Leaves out of `rows` (in the list's order) Priority's past its limit: they are
+    /// behind \"Show all\". The open thread stays among them, as under a folded section.
+    pub(super) fn limit_priority(&self, rows: &mut Vec<usize>) {
+        let mut listed = 0;
+        rows.retain(|&i| {
+            if self.section_at(i) != Section::Priority {
+                return true;
+            }
+            listed += 1;
+            listed <= PRIORITY_SHOWN || i == self.selected
+        });
+    }
+
+    /// Whether `limit_priority` leaves this row out.
+    pub(super) fn past_priority_limit(&self, i: usize) -> bool {
+        if i == self.selected || self.section_at(i) != Section::Priority {
+            return false;
+        }
+        let query = self.demo_query();
+        let above = (0..i).filter(|&j| self.counts_in_priority(j, &query));
+        above.count() >= PRIORITY_SHOWN
+    }
+
+    /// The row under Priority's, "Show all (9)": it opens them as a list of their own,
+    /// as a group opens (`open_group.rs`).
+    fn show_all_row(&self, t: &Theme, total: usize, cx: &mut Context<Self>) -> AnyElement {
+        let label = t!("list-priority-show-all", n = total);
+        let show = button(t, ButtonKind::Ghost, &label, None)
+            .id("priority-show-all")
+            .debug_selector(|| "priority-show-all".into())
+            .a11y_button(label.clone())
+            .press_soft()
+            .on_click(cx.listener(|this, _, _, cx| this.open_group(PRIORITY_ENTRY, false, cx)));
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .h(dp(SHOW_ALL_H))
+            .child(show)
+            .into_any_element()
     }
 
     /// Whether the list is in sections: an inbox (All inboxes and Split Inbox's tabs too)
@@ -2358,6 +2420,7 @@ impl Nimbra {
                     .map(|&i| (Slot::Row(i), self.section_at(i), self.mails[i].age)),
                 &self.sections(),
                 |section| self.folded_away(section),
+                self.priority_listed(),
                 self.more_to_list(),
             );
         }
@@ -3459,6 +3522,7 @@ const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
 pub(super) const SLOT_GAP: f32 = 2.;
 /// How far below a pinned heading the rows fade out.
 const PINNED_FADE: f32 = 24.;
+const SHOW_ALL_H: f32 = 36.;
 /// How far past the visible rows they are built, so a fast scroll never shows a gap.
 const OVERDRAW: f32 = 400.;
 
@@ -3472,6 +3536,8 @@ pub(super) enum Slot {
     /// A grouped sender's conversations, by the newest one's row (`grouped_list.rs`).
     Group(usize),
     Waiting(usize),
+    /// Priority's "Show all" row, with how many conversations it has.
+    ShowAll(usize),
 }
 
 impl Slot {
@@ -3481,6 +3547,7 @@ impl Slot {
             Slot::Section(_) | Slot::Header(_) => HEADER_H,
             Slot::Row(_) | Slot::Group(_) => row_h,
             Slot::Waiting(_) => WAITING_H,
+            Slot::ShowAll(_) => SHOW_ALL_H,
         }
     }
 
@@ -3513,11 +3580,13 @@ pub(super) fn slots(rows: impl Iterator<Item = (Slot, Age)>, more: bool) -> Vec<
 
 /// An inbox's sections (those of `shown`), each under its heading: Priority's and the
 /// starred rows, newest first, then the rest in their groups (`slots`). Nothing under a
-/// folded one's heading.
+/// folded one's heading. Priority with more than `PRIORITY_SHOWN` of its `priority`
+/// conversations ends in "Show all".
 pub(super) fn sectioned(
     rows: impl Iterator<Item = (Slot, Section, Age)>,
     shown: &[Section],
     folded: impl Fn(Section) -> bool,
+    priority: usize,
     more: bool,
 ) -> Vec<Slot> {
     let rows: Vec<_> = rows.collect();
@@ -3531,7 +3600,14 @@ pub(super) fn sectioned(
         if section == Section::Rest {
             out.extend(slots(inside.map(|&(row, _, age)| (row, age)), more));
         } else {
-            out.extend(inside.map(|&(row, _, _)| row));
+            let most = match section {
+                Section::Priority => PRIORITY_SHOWN,
+                _ => usize::MAX,
+            };
+            out.extend(inside.take(most).map(|&(row, _, _)| row));
+            if section == Section::Priority && priority > PRIORITY_SHOWN {
+                out.push(Slot::ShowAll(priority));
+            }
         }
     }
     out
@@ -3543,7 +3619,7 @@ pub(super) fn priority_ground(slots: &[Slot], k: usize, section: Section) -> Opt
     (section == Section::Priority).then(|| {
         (
             matches!(slots[k], Slot::Section(_)),
-            !matches!(slots.get(k + 1), Some(Slot::Row(_))),
+            !matches!(slots.get(k + 1), Some(Slot::Row(_) | Slot::ShowAll(_))),
         )
     })
 }
@@ -4604,7 +4680,7 @@ mod tests {
         let shown = [Section::Starred, Section::Rest];
         // Starred rows without groups, newest first; the rest in theirs, then what is coming.
         assert_eq!(
-            sectioned(rows.into_iter(), &shown, |_| false, true),
+            sectioned(rows.into_iter(), &shown, |_| false, 0, true),
             vec![
                 Slot::Section(Section::Starred),
                 Slot::Row(1),
@@ -4620,7 +4696,7 @@ mod tests {
         );
         // Folded, a section keeps its heading only.
         assert_eq!(
-            sectioned(rows.into_iter(), &shown, |s| s == Section::Rest, true),
+            sectioned(rows.into_iter(), &shown, |s| s == Section::Rest, 0, true),
             vec![
                 Slot::Section(Section::Starred),
                 Slot::Row(1),
@@ -4629,7 +4705,13 @@ mod tests {
             ]
         );
         assert_eq!(
-            sectioned(rows.into_iter(), &shown, |s| s == Section::Starred, false)[..2],
+            sectioned(
+                rows.into_iter(),
+                &shown,
+                |s| s == Section::Starred,
+                0,
+                false
+            )[..2],
             [
                 Slot::Section(Section::Starred),
                 Slot::Section(Section::Rest)
@@ -4651,6 +4733,7 @@ mod tests {
             }),
             &[Section::Starred, Section::Rest],
             |_| false,
+            0,
             false,
         );
         let step = |slot: Slot| slot.height(ROW_H) + SLOT_GAP;
@@ -4678,7 +4761,8 @@ mod tests {
                 rows.into_iter(),
                 &[Section::Priority, Section::Rest],
                 |_| false,
-                false
+                0,
+                false,
             ),
             vec![
                 Slot::Section(Section::Priority),

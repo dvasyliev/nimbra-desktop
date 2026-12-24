@@ -131,6 +131,8 @@ list-mailbox-done = Готові
 list-section-priority = ПРІОРИТЕТНІ
 list-section-starred = ІЗ ЗІРОЧКОЮ
 list-section-rest = РЕШТА
+list-priority-show-all = Показати всі ({ $n })
+list-priority-title = Пріоритетні
 
 ## Dragging threads
 
