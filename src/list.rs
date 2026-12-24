@@ -2180,18 +2180,23 @@ impl Nimbra {
                                 .bg(color)
                         });
                         // Priority stands on a ground of its own, under its rows' highlights.
-                        let ground = section
-                            .and_then(|s| priority_ground(slots, first + n, s))
-                            .map(|(starts, ends)| {
-                                let alpha = if t.dark { 0.09 } else { 0.06 };
-                                let round = dp(ROW_RADIUS);
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .bg(t.violet.opacity(alpha))
-                                    .when(starts, |d| d.rounded_tl(round).rounded_tr(round))
-                                    .when(ends, |d| d.rounded_bl(round).rounded_br(round))
-                            });
+                        // So does all of it, opened as a list of its own.
+                        let ground = if self.open_entry() == Some(PRIORITY_ENTRY) {
+                            Some((first + n == 0, first + n + 1 == slots.len()))
+                        } else {
+                            section.and_then(|s| priority_ground(slots, first + n, s))
+                        };
+                        let ground = ground.map(|(starts, ends)| {
+                            let alpha = if t.dark { 0.09 } else { 0.06 };
+                            let round = dp(ROW_RADIUS);
+                            div()
+                                .debug_selector(|| "priority-ground".into())
+                                .absolute()
+                                .inset_0()
+                                .bg(t.violet.opacity(alpha))
+                                .when(starts, |d| d.rounded_tl(round).rounded_tr(round))
+                                .when(ends, |d| d.rounded_bl(round).rounded_br(round))
+                        });
                         let el = div()
                             .relative()
                             .flex_none()
@@ -2413,6 +2418,10 @@ impl Nimbra {
 
     /// The list's entries with each of `rows` a row of its own.
     fn row_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        // All of Priority: as its section has them, no groups over them.
+        if self.open_entry() == Some(PRIORITY_ENTRY) {
+            return visible.iter().map(|&i| Slot::Row(i)).collect();
+        }
         if self.in_sections() {
             return sectioned(
                 visible

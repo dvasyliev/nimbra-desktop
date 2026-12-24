@@ -421,6 +421,8 @@ fn show_all_opens_priority_as_a_list_of_its_own_and_back_returns() {
     let all = shown(cx);
     assert_eq!(all, ["n4", "n3", "n2", "n1", "ana"]);
     assert!(cx.debug_bounds("priority-show-all").is_none());
+    // Tinted as the section is.
+    assert!(cx.debug_bounds("priority-ground").is_some());
     click(cx, "group-back");
     assert_eq!(shown(cx), inbox);
     assert!(cx.debug_bounds("priority-show-all").is_some());
