@@ -42,7 +42,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `U` | Mark the open thread as unread, or read again |
 | `⌫`, `⌦` or `⌘⌫` | Move to trash |
 | `!` | Report spam: moves the thread to Spam (Junk on Outlook and most mail servers) and opens the next one. In Spam, `!` moves it back to the inbox |
-| No key | **Mark as priority** puts the open or picked conversations in the inbox's Priority section, or takes them out; **Prioritize** and a name does it for the open thread's sender. Both are in `⌘K` and can be given a key in **Settings › Shortcuts** |
+| No key | **Mark as priority** marks the open or picked conversations for the inbox's Priority section, in a search and other mailboxes too, or takes them out; **Prioritize** and a name does it for the open thread's sender. Both are in `⌘K` and can be given a key in **Settings › Shortcuts** |
 | `Z` or `⌘Z` | Undo the last archive, move, trash or spam report (an Undo pill also appears for a few seconds) |
 | `⌘A` | Pick every thread in the list |
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |

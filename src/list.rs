@@ -105,7 +105,7 @@ impl Nimbra {
     /// Every thread that is listed was cleared, rather than some being filtered away.
     pub(super) fn all_cleared(&self) -> bool {
         let mut rows = self.mails.iter().zip(&self.done);
-        rows.all(|(mail, done)| *done || mail.beyond)
+        rows.all(|(mail, done)| *done || (mail.beyond && !self.is_priority(mail)))
     }
 
     /// Relabels the rows' times ("9:41" becomes "Wed") and moves them from Today to Earlier
@@ -1100,8 +1100,8 @@ impl Nimbra {
                 .as_ref()
                 .map_or(0, |(_, name)| name.chars().count() + 6)
             + past.as_ref().map_or(0, |p| p.len() + 1);
-        // A bolt on a conversation in Priority, where the list has that section.
-        let priority = !search && inbox_like(self.mailbox) && self.is_priority(m);
+        // A bolt on a conversation in Priority, wherever it can be marked.
+        let priority = self.marks_priority() && self.is_priority(m);
         // The time, the count, the star, the bolt and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.

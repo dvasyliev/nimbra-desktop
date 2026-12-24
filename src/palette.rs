@@ -334,8 +334,7 @@ impl Nimbra {
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
             .filter(|(id, _, _)| !(folders && *id == "label"))
-            // Priority is the inboxes' section.
-            .filter(|(id, _, _)| *id != "mark-priority" || inbox_like(self.mailbox))
+            .filter(|(id, _, _)| *id != "mark-priority" || self.marks_priority())
             .filter(|(id, _, _)| {
                 *id != "prioritize-sender" || self.priority_sender_at(self.selected).is_some()
             })

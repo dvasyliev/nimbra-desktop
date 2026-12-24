@@ -68,12 +68,11 @@ impl MessageAction {
     /// message on, how it reads, what is seldom wanted, and what removes it.
     fn group(self) -> u8 {
         match self {
-            Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
+            Self::MarkUnreadFromHere | Self::MarkPriority | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
             Self::Category
             | Self::Group
-            | Self::MarkPriority
             | Self::Prioritize
             | Self::Block
             | Self::Delete
@@ -3177,7 +3176,7 @@ impl Nimbra {
                         RowAction::Star
                     },
                 ];
-                if inbox_like(self.mailbox) {
+                if self.marks_priority() {
                     let marked = if self.all_priority(&rows) {
                         RowAction::RemovePriority
                     } else {
@@ -4134,6 +4133,14 @@ impl Nimbra {
                 "mail-dot",
                 t!("actions-menu-mark-unread-from-here"),
             ));
+            if self.marks_priority() {
+                let label = if self.is_priority(mail) {
+                    t!("actions-menu-remove-priority")
+                } else {
+                    t!("actions-menu-mark-priority")
+                };
+                items.push((MessageAction::MarkPriority, "zap", label));
+            }
             items.push((
                 MessageAction::ForwardAsAttachment,
                 "forward",
@@ -4189,14 +4196,6 @@ impl Nimbra {
                 "inbox",
                 t!("actions-menu-always-show-in"),
             ));
-        }
-        if !draft && inbox_like(self.mailbox) {
-            let label = if self.is_priority(mail) {
-                t!("actions-menu-remove-priority")
-            } else {
-                t!("actions-menu-mark-priority")
-            };
-            items.push((MessageAction::MarkPriority, "zap", label));
         }
         let address = header.from.address.trim().to_lowercase();
         // Someone else's: no prioritizing yourself.

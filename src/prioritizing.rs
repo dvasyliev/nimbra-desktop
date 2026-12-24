@@ -45,6 +45,14 @@ impl Priority {
     fn of(&self, account: &str, key: &str) -> Option<&Kept> {
         self.kept.get(account)?.get(key)
     }
+
+    /// The conversations of `account` in Priority, by their key.
+    pub(super) fn held(&self, account: &str) -> HashSet<String> {
+        let kept = self.kept.get(account).into_iter().flatten();
+        kept.filter(|(_, kept)| kept.holds(&self.senders))
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
 }
 
 /// What Undo puts back after an action of Priority's.
@@ -55,7 +63,13 @@ pub(super) struct Before {
 }
 
 impl Nimbra {
-    /// Whether a conversation is in Priority. Its section is in the inboxes alone.
+    /// Whether the open mailbox's conversations can be marked as priority: any but one of
+    /// mail still to be sent. The section itself is in the inboxes alone.
+    pub(super) fn marks_priority(&self) -> bool {
+        !matches!(self.mailbox.base(), View::Drafts | View::Scheduled)
+    }
+
+    /// Whether a conversation is in Priority.
     pub(super) fn is_priority(&self, mail: &Mail) -> bool {
         self.priority
             .of(self.account_of(mail), message_window::key(mail))
@@ -106,7 +120,7 @@ impl Nimbra {
 
     /// Marks these conversations as priority, or takes them all out when all are in it.
     pub(super) fn toggle_priority(&mut self, cx: &mut Context<Self>) {
-        if !inbox_like(self.mailbox) {
+        if !self.marks_priority() {
             return;
         }
         let rows = self.priority_targets();
@@ -117,9 +131,11 @@ impl Nimbra {
     /// Reads the listed accounts' records, and lets the new mail of priority senders in.
     /// Called each frame, so mail is in its section however it came to the list.
     pub(super) fn tend_priority(&mut self, cx: &mut Context<Self>) {
-        if !inbox_like(self.mailbox) || self.mails.is_empty() {
+        if !self.marks_priority() || self.mails.is_empty() {
             return;
         }
+        // A priority sender's mail in Trash or Spam does not go in by itself.
+        let lets_in = !matches!(self.mailbox.base(), View::Trash | View::Spam);
         let mut waiting: Vec<String> = Vec::new();
         let mut came: Vec<(ThreadKey, Option<Kept>)> = Vec::new();
         for mail in &self.mails {
@@ -130,7 +146,8 @@ impl Nimbra {
                 }
                 continue;
             }
-            let Some(arrival) = rules::arrival(mail, &self.priority.senders) else {
+            let arrival = lets_in.then(|| rules::arrival(mail, &self.priority.senders));
+            let Some(arrival) = arrival.flatten() else {
                 continue;
             };
             let kept = self.priority.of(account, message_window::key(mail));
@@ -174,6 +191,7 @@ impl Nimbra {
                     kept.entry(key).or_insert(record);
                 }
                 this.priority.read.insert(account);
+                this.groups_due = true;
                 cx.notify();
             })
             .ok();
@@ -193,6 +211,8 @@ impl Nimbra {
                 None => kept.remove(&key),
             }
         }
+        // Those further down than the list has loaded are read with the groups' mail.
+        self.groups_due |= !records.is_empty();
         let mut before = Vec::with_capacity(records.len());
         let mut by_account: HashMap<String, Vec<(String, Option<Kept>)>> = HashMap::new();
         for ((key, account), record) in records {
@@ -220,7 +240,8 @@ impl Nimbra {
         before
     }
 
-    fn save_priority_senders(&self, cx: &mut Context<Self>) {
+    fn save_priority_senders(&mut self, cx: &mut Context<Self>) {
+        self.groups_due = true;
         rules::changed(&self.priority.senders);
         cx.background_executor()
             .spawn(async { rules::save() })

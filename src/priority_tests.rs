@@ -288,3 +288,108 @@ fn a_priority_row_has_the_bolt_and_its_menu_item_too() {
     assert_eq!(menus::RowAction::MarkPriority.label().0, "zap");
     assert_eq!(menus::RowAction::RemovePriority.label().0, "zap");
 }
+
+/// What the open conversation's first message offers in its menu.
+fn message_labels(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |nimbra, _| {
+        (nimbra.message_menu(0).iter())
+            .map(|(_, _, label)| label.to_string())
+            .collect()
+    })
+}
+
+/// Finds `id` in a search and opens it there.
+fn find(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str) {
+    nimbra.update(cx, |nimbra, cx| {
+        let found = nimbra.mails[row(nimbra, id)].clone();
+        nimbra.search_for("ana", Some(found), cx);
+    });
+    settle(cx);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(nimbra.mailbox.base() == View::Search);
+        assert_eq!(nimbra.selected, row(nimbra, id));
+    });
+}
+
+#[test]
+fn a_conversation_found_by_a_search_is_marked_there_and_taken_out() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    // Their priority is their new mail's: an older conversation is marked on its own.
+    prioritize(&nimbra, cx, "ana", true);
+    find(&nimbra, cx, "ana-older");
+    let offered = message_labels(&nimbra, cx);
+    assert_eq!(offered[..2], ["Mark unread from here", "Mark as priority"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.toggle_priority(cx));
+    settle(cx);
+    assert_eq!(message_labels(&nimbra, cx)[1], "Remove from Priority");
+    assert!(cx.debug_bounds("priority-mark").is_some());
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(priority(&nimbra, cx), ["ana", "ana-older"]);
+    // Out and in again, one at a time, with the sender still a priority one.
+    find(&nimbra, cx, "ana");
+    nimbra.update(cx, |nimbra, cx| nimbra.toggle_priority(cx));
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(priority(&nimbra, cx), ["ana-older"]);
+    mark(&nimbra, cx, "ana", true);
+    assert_eq!(priority(&nimbra, cx), ["ana", "ana-older"]);
+    nimbra.read_with(cx, |n, _| assert!(n.is_priority_sender("ana@example.com")));
+}
+
+#[test]
+fn spam_is_marked_by_hand_alone_and_stays_there() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    let mut junk = mail_from(
+        "junk",
+        "ana@example.com",
+        chrono::Utc::now().timestamp_millis() + 60_000,
+    );
+    junk.labels = vec!["SPAM".into()];
+    fake.add(junk);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Spam, cx));
+    settle(cx);
+    let marked = |nimbra: &Nimbra| nimbra.is_priority(&nimbra.mails[row(nimbra, "junk")]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| marked(nimbra)));
+    mark(&nimbra, cx, "junk", true);
+    settle(cx);
+    assert!(nimbra.read_with(cx, |nimbra, _| marked(nimbra)));
+    assert!(fake.asked().is_empty());
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+}
+
+#[test]
+fn a_marked_conversation_further_down_than_the_list_is_in_priority() {
+    use super::sender_groups_tests::{all_kept, deep, from};
+    let fake = deep("me@example.com", "");
+    fake.add(from("late", "late@example.com", &["INBOX"], 300 * 60_000));
+    fake.add(from("gone", "late@example.com", &[], 301 * 60_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    let listed = nimbra.read_with(cx, |nimbra, _| nimbra.visible().len());
+    let put = |id: &str, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            let mut found = nimbra.mails[0].clone();
+            found.id = Some(id.into());
+            nimbra.search_for("late", Some(found), cx);
+        });
+        settle(cx);
+        mark(&nimbra, cx, id, true);
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+        settle(cx);
+    };
+    put("late", cx);
+    // Archived: marked, and not in the inbox.
+    put("gone", cx);
+    assert_eq!(priority(&nimbra, cx), ["late"]);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert_eq!(nimbra.visible().len(), listed + 1);
+    });
+    mark(&nimbra, cx, "late", false);
+    assert!(priority(&nimbra, cx).is_empty());
+    undo(&nimbra, cx);
+    assert_eq!(priority(&nimbra, cx), ["late"]);
+}

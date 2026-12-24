@@ -583,7 +583,7 @@ fn mail_back_from_a_snooze_is_in_its_group_again() {
 
 /// A mailbox deeper than a page: `news@linear.app` wrote its newest conversation and its 39
 /// oldest, with 160 from others between. All of them kept on this Mac.
-fn deep(email: &str, id: &str) -> Arc<Fake> {
+pub(super) fn deep(email: &str, id: &str) -> Arc<Fake> {
     let fake = Fake::new(email);
     for n in 0..200 {
         let (id, address) = if n == 0 || n > 160 {
@@ -605,7 +605,7 @@ fn settle(cx: &mut gpui::VisualTestContext) {
 }
 
 /// Once the older mail of these mailboxes is downloaded, in every account.
-fn all_kept(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, views: &[View]) {
+pub(super) fn all_kept(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, views: &[View]) {
     settle(cx);
     nimbra.read_with(cx, |nimbra, _| {
         for (account, db) in &nimbra.dbs {

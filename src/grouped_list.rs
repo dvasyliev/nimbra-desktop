@@ -277,8 +277,9 @@ impl Nimbra {
         }
     }
 
-    /// Adds to a listing the groups' conversations it has not come to yet, each at its date
-    /// (`Mail::beyond`), so that a group is whole however little of the mailbox is loaded.
+    /// Adds to a listing the groups' and Priority's conversations it has not come to yet,
+    /// each at its date (`Mail::beyond`), so that a group and Priority are whole however
+    /// little of the mailbox is loaded.
     pub(super) fn add_whole_groups(&self, list: &mut Vec<Mail>) {
         for mail in list.iter_mut() {
             mail.beyond = false;
@@ -306,7 +307,7 @@ impl Nimbra {
     }
 
     /// A row there for its group alone whose group has no row yet: none of it is loaded, and
-    /// a row there would leave out all the mail between.
+    /// a row there would leave out all the mail between. One in Priority has its place.
     pub(super) fn is_beyond_the_list(&self, i: usize) -> bool {
         if !self.mails[i].beyond {
             return false;
@@ -331,6 +332,7 @@ impl Nimbra {
             .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
             .flat_map(|g| g.rows)
             .collect();
+        shown.extend(rows.iter().filter(|&&i| self.is_priority(&self.mails[i])));
         if open {
             if let Some(entry) = self.open_entry() {
                 shown.extend(self.rows_of(entry, rows));
@@ -342,8 +344,9 @@ impl Nimbra {
         rows.retain(|i| !self.mails[*i].beyond || shown.contains(i));
     }
 
-    /// Reads the groups' conversations from the mail kept on this Mac, when it may have
-    /// changed since: never the network. What is not kept, or not downloaded yet, is not in.
+    /// Reads the groups' and Priority's conversations from the mail kept on this Mac, when it
+    /// may have changed since: never the network. What is not kept, or not downloaded yet, is
+    /// not in.
     fn read_group_mail(&mut self, cx: &mut Context<Self>) {
         let read_for = (self.account_gen, self.grouped.clone());
         if self.group_mail_for.as_ref() != Some(&read_for) {
@@ -353,7 +356,6 @@ impl Nimbra {
         }
         let view = self.mailbox;
         if self.reading_groups
-            || self.grouped.is_empty()
             || !inbox_like(view)
             || self.status != Status::Ready
             || !(self.groups_due || !self.group_mail.contains_key(&view))
@@ -372,7 +374,8 @@ impl Nimbra {
                 .into_iter()
                 .collect()
         };
-        if accounts.is_empty() {
+        let none_in_priority = accounts.iter().all(|kept| kept.priority.is_empty());
+        if accounts.is_empty() || (self.grouped.is_empty() && none_in_priority) {
             self.group_mail.insert(view, Vec::new());
             return;
         }
@@ -421,6 +424,7 @@ impl Nimbra {
             db: self.db_of(&account)?,
             store: self.store_of(&account),
             own: self.own_addresses(&account),
+            priority: self.priority.held(&account),
             account: mixed.then_some(account),
             label,
         })
@@ -494,21 +498,29 @@ struct KeptMailbox {
     db: Arc<MailStore>,
     store: Option<Arc<crate::store::Store>>,
     own: Vec<String>,
+    /// Its conversations in Priority, by their row's id.
+    priority: HashSet<String>,
     /// Said on its rows where the list mixes accounts.
     account: Option<String>,
     label: Option<String>,
 }
 
 impl KeptMailbox {
-    /// Its conversations that fall in a group, down to where it is kept. While the mailbox is
-    /// checked against the server again, the store lists it only as far as the check is:
+    /// Whether a row is listed however far down it is: in a group, or in Priority.
+    fn wants(&self, grouped: &HashSet<&str>, row: &crate::data::Row) -> bool {
+        (row.id.as_ref()).is_some_and(|id| self.priority.contains(id))
+            || entry_of(grouped, row, &self.own).is_some()
+    }
+
+    /// Its conversations that fall in a group or in Priority, down to where it is kept. While
+    /// the mailbox is checked against the server again, the store lists it only as far as the check is:
     /// those of `known` further down stay, as long as they are still in it, so a group's
     /// number does not drop and climb again. Blocking (disk).
     fn grouped(&self, view: View, messages: bool, grouped: &[String], known: &[Mail]) -> Vec<Mail> {
         let grouped = set_of(grouped);
         let mut found = Vec::new();
         let unlisted = self.look_through(view, messages, |mut rows| {
-            rows.retain(|row| entry_of(&grouped, row, &self.own).is_some());
+            rows.retain(|row| self.wants(&grouped, row));
             super::mailbox::screened(self.store.as_deref(), view, &mut rows);
             found.extend(rows.into_iter().map(|row| {
                 let mut mail = kept::kept_mail(row, self.account.as_deref());
@@ -563,7 +575,7 @@ impl KeptMailbox {
             .filter(|id| !listed.contains(id))
             .filter_map(|id| self.db.thread(id).ok().flatten())
             .filter(|row| view.holds(&row.labels, self.label.as_deref()) == Some(true))
-            .filter(|row| entry_of(grouped, row, &self.own).is_some())
+            .filter(|row| self.wants(grouped, row))
             .collect();
         super::mailbox::screened(self.store.as_deref(), view, &mut rows);
         let rows = rows.into_iter().map(|row| {
