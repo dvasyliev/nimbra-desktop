@@ -298,6 +298,13 @@ reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížen
 reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použijte raději Uložit zdroj.
 reading-source-copied = Zdroj zkopírován
 reading-source-saved = Uloženo: { $name }
+notes-add = Přidat poznámku
+notes-edit = Upravit poznámku
+notes-placeholder = Napište si poznámku…
+notes-save = Uložit poznámku
+notes-delete = Smazat poznámku
+notes-deleted = Poznámka smazána
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -313,3 +320,5 @@ reading-more-files-a11y =
        *[other] Zobrazit { $n } dalších příloh
     }
 reading-labels-a11y = Štítky
+
+reading-also-in = Také v { $accounts }

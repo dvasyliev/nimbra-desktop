@@ -268,3 +268,4 @@ app-cooldown-body = { $account } har nået sin mailtjenestes grænse. Nimbra pr�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Samtaler
+app-file-window-failed = Kunne ikke åbne filvinduet: { $error }

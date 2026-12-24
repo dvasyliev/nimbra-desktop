@@ -281,6 +281,13 @@ reading-source-truncated = Показаны первые 256 КБ, чтобы п
 reading-source-too-large = Это сообщение больше 10 МБ, поэтому оно не скопировано в буфер обмена. Используйте Сохранить исходный код.
 reading-source-copied = Исходный код скопирован
 reading-source-saved = Сохранено: { $name }
+notes-add = Добавить заметку
+notes-edit = Изменить заметку
+notes-placeholder = Напишите заметку для себя…
+notes-save = Сохранить заметку
+notes-delete = Удалить заметку
+notes-deleted = Заметка удалена
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -296,3 +303,5 @@ reading-more-files-a11y =
        *[other] Показать ещё { $n } вложения
     }
 reading-labels-a11y = Ярлыки
+
+reading-also-in = Также в { $accounts }

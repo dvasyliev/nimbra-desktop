@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Αποσύνδεση
 # { $email } is the account's address.
 settings-sign-out-title = Αποσύνδεση από το { $email };
-settings-sign-out-detail = Το Nimbra αποσυνδέεται από αυτόν και διαγράφει τα μηνύματά του από αυτόν τον { -device }. Τα μηνύματά του στον διακομιστή και οι άλλοι λογαριασμοί σας μένουν όπως είναι.
+settings-sign-out-detail = Το Nimbra αποσυνδέεται από αυτόν και διαγράφει τα μηνύματά του και τις σημειώσεις σας σε αυτά από αυτόν τον { -device }. Τα μηνύματά του στον διακομιστή και οι άλλοι λογαριασμοί σας μένουν όπως είναι.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Απενεργοποίηση λογαριασμού
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Προσαρμοσμένα
 settings-custom-start = Έναρξη από
 settings-custom-start-detail = Αντιγράφει τα φωτεινά και σκούρα χρώματα ενός σετ, για να τα αλλάξετε από εκεί
@@ -314,6 +318,8 @@ settings-priority-how = Για να προσθέσετε αποστολέα, α�
 settings-priority-none = Κανένας αποστολέας με προτεραιότητα
 settings-priority-remove = Αφαίρεση
 settings-priority-count-none = Κανένας
+settings-deduplicate-mail = Συγχώνευση διπλότυπων email
+settings-deduplicate-mail-detail = Όταν το ίδιο email φτάνει σε πολλούς λογαριασμούς σας, στα «Όλα τα εισερχόμενα» εμφανίζεται ως μία γραμμή και ειδοποιείστε μόνο μία φορά. Ό,τι κάνετε σε αυτό ισχύει για κάθε αντίγραφο.
 settings-pictures = Εικόνες προφίλ
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = Μέσω { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Από { $server }
 settings-addresses-gmail-default = Τα νέα μηνύματα ξεκινούν από αυτή, όπως στο Gmail.
+settings-addresses-default = Προεπιλογή
+settings-addresses-make-default = Ορισμός ως προεπιλογής
+settings-addresses-default-detail = Τα νέα μηνύματα ξεκινούν από αυτή, σε αυτόν τον λογαριασμό και στα Όλα τα εισερχόμενα.
 settings-addresses-remove = Αφαίρεση διεύθυνσης
 settings-addresses-unaligned = Το Gmail τη στέλνει από τους δικούς του διακομιστές, οπότε κάποιοι παραλήπτες ίσως τη θεωρήσουν ανεπιθύμητη. Στο Gmail, στείλτε τη μέσω του δικού της διακομιστή SMTP ή προσθέστε το Gmail στα SPF και DKIM του τομέα της.
 settings-addresses-add-gmail = Προσθήκη διεύθυνσης
@@ -976,6 +985,11 @@ settings-openpgp-verify-detail = Ζητήστε από τον κάτοχο να 
 settings-openpgp-mark-verified = Επισήμανση ως επαληθευμένο
 settings-openpgp-remove-key-ask = Αφαίρεση του κλειδιού για { $address };
 settings-openpgp-remove-key-detail = Τα μηνύματα προς { $address } δεν μπορούν να κρυπτογραφηθούν μέχρι το Nimbra να έχει ξανά κλειδί για αυτή τη διεύθυνση.
+settings-notes = Σημειώσεις
+settings-row-notes = Εμφάνιση σημειώσεων στη λίστα
+settings-row-notes-detail = Δείχνει κάθε σημείωση κάτω από το email της στη λίστα.
+settings-note-color = Χρώμα σημειώσεων
+settings-note-color-detail = Για τις σημειώσεις στη λίστα και στα ανοιχτά email.
 settings-attachment-reminder = Υπενθύμιση συνημμένου
 settings-attachment-reminder-detail = Πριν την αποστολή, ρωτά όταν το μήνυμα αναφέρει συνημμένο αλλά δεν έχει.
 settings-compose-in-window = Άνοιγμα νέων μηνυμάτων και απαντήσεων σε νέο παράθυρο

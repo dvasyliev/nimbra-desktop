@@ -268,3 +268,4 @@ app-cooldown-body = { $account } har nått sin e-posttjänsts gräns. Nimbra fö
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Konversationer
+app-file-window-failed = Det gick inte att öppna filfönstret: { $error }

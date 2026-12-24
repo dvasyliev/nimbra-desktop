@@ -278,3 +278,4 @@ app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimb
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversații
+app-file-window-failed = Fereastra de fișiere nu a putut fi deschisă: { $error }

@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Cerrar sesión
 # { $email } is the account's address.
 settings-sign-out-title = ¿Cerrar sesión en { $email }?
-settings-sign-out-detail = Nimbra cierra la sesión y elimina su correo de este { -device }. Su correo en el servidor y tus otras cuentas se quedan como están.
+settings-sign-out-detail = Nimbra cierra la sesión y elimina su correo y tus notas sobre él de este { -device }. Su correo en el servidor y tus otras cuentas se quedan como están.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Desactivar cuenta
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Personalizado
 settings-custom-start = Partir de
 settings-custom-start-detail = Copia los colores claros y oscuros de un conjunto para cambiarlos desde ahí
@@ -314,6 +318,8 @@ settings-priority-how = Para añadir un remitente, abre uno de sus correos y eli
 settings-priority-none = No hay remitentes prioritarios
 settings-priority-remove = Quitar
 settings-priority-count-none = Ninguno
+settings-deduplicate-mail = Combinar correos duplicados
+settings-deduplicate-mail-detail = Cuando el mismo correo llega a varias de tus cuentas, Todas las bandejas lo muestra en una sola fila y recibes un solo aviso. Lo que hagas con él se aplica a todas las copias.
 settings-pictures = Fotos de perfil
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = A través de { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = De { $server }
 settings-addresses-gmail-default = Los mensajes nuevos salen desde ella, como en Gmail.
+settings-addresses-default = Predeterminada
+settings-addresses-make-default = Usar por defecto
+settings-addresses-default-detail = Los mensajes nuevos salen desde ella, en esta cuenta y en Todas las bandejas.
 settings-addresses-remove = Quitar dirección
 settings-addresses-unaligned = Gmail la envía desde sus propios servidores, así que algunos destinatarios pueden tratarla como spam. En Gmail, envíala a través de su propio servidor SMTP o añade Gmail al SPF y DKIM de su dominio.
 settings-addresses-add-gmail = Añadir una dirección
@@ -960,6 +969,11 @@ settings-openpgp-verify-detail = Pídele que te lea la suya, en persona o en una
 settings-openpgp-mark-verified = Marcar como verificada
 settings-openpgp-remove-key-ask = ¿Quitar la clave de { $address }?
 settings-openpgp-remove-key-detail = El correo para { $address } no se podrá cifrar hasta que Nimbra vuelva a tener una clave para esa dirección.
+settings-notes = Notas
+settings-row-notes = Mostrar notas en la lista
+settings-row-notes-detail = Muestra cada nota bajo su correo en la lista.
+settings-note-color = Color de las notas
+settings-note-color-detail = Para las notas de la lista y de los correos abiertos.
 settings-attachment-reminder = Recordatorio de adjuntos
 settings-attachment-reminder-detail = Antes de enviar, pregunta si el mensaje menciona un adjunto pero no tiene ninguno.
 settings-compose-in-window = Abrir los mensajes nuevos y las respuestas en una ventana nueva

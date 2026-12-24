@@ -162,5 +162,8 @@ list-row-group-a11y = Grup
 list-group-back = Înapoi la Inbox
 list-row-invite-a11y = Invitație
 list-row-attachments-a11y = Atașamente
+list-row-note-a11y = Notă: { $note }
 list-loading-a11y = Se încarcă mesajele
 list-loading-more-a11y = Se încarcă mai multe conversații
+
+list-duplicate-also-in = Și în { $accounts }

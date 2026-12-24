@@ -263,6 +263,13 @@ reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A
 reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használd inkább a Forrás mentése gombot.
 reading-source-copied = Forrás másolva
 reading-source-saved = Mentve: { $name }
+notes-add = Jegyzet hozzáadása
+notes-edit = Jegyzet szerkesztése
+notes-placeholder = Írj magadnak egy jegyzetet…
+notes-save = Jegyzet mentése
+notes-delete = Jegyzet törlése
+notes-deleted = Jegyzet törölve
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] { $n } további melléklet megjelenítése
     }
 reading-labels-a11y = Címkék
+
+reading-also-in = Itt is: { $accounts }

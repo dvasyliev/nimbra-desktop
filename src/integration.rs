@@ -36,6 +36,9 @@ pub enum Event {
     /// Reduce Motion, Reduce Transparency, Increase Contrast or the system's text size
     /// changed (read them again: `read_display_options`).
     DisplayOptions,
+    /// The desktop picture was read again (`wallpaper_windows`).
+    #[cfg(target_os = "windows")]
+    Wallpaper,
     /// The system switched between light and dark.
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
@@ -68,6 +71,8 @@ pub enum Event {
         client: String,
         on: bool,
     },
+    /// The conversations' notes were read, or one changed (`notes`).
+    Notes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

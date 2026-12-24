@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Dil
 # { $email } is the account's address.
 settings-sign-out-title = Të dilet nga { $email }?
-settings-sign-out-detail = Nimbra del nga llogaria dhe fshin postën e saj nga ky { -device }. Posta e saj në server dhe llogaritë e tjera tuajat mbeten siç janë.
+settings-sign-out-detail = Nimbra del nga llogaria dhe fshin postën e saj dhe shënimet tuaja për të nga ky { -device }. Posta e saj në server dhe llogaritë e tjera tuajat mbeten siç janë.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Çaktivizo llogarinë
@@ -228,6 +228,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Të personalizuara
 settings-custom-start = Fillo nga
 settings-custom-start-detail = Kopjon ngjyrat e çelura dhe të errëta të një grupi, për t’i ndryshuar më pas
@@ -317,6 +321,8 @@ settings-priority-how = Për të shtuar një dërgues, hapni një email të tij 
 settings-priority-none = Nuk ka dërgues me përparësi
 settings-priority-remove = Hiq
 settings-priority-count-none = Asnjë
+settings-deduplicate-mail = Bashko emailet e dyfishta
+settings-deduplicate-mail-detail = Kur i njëjti email arrin në disa nga llogaritë e tua, te Të gjitha kutitë hyrëse shfaqet si një rresht dhe njoftohesh vetëm një herë. Çfarë bën me të vlen për çdo kopje.
 settings-pictures = Fotot e profilit
 
 # The mail text size's names, in Settings and over each message.
@@ -422,6 +428,9 @@ settings-addresses-via = Përmes { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Nga { $server }
 settings-addresses-gmail-default = Mesazhet e reja nisin prej saj, si në Gmail.
+settings-addresses-default = E parazgjedhur
+settings-addresses-make-default = Bëje të parazgjedhur
+settings-addresses-default-detail = Mesazhet e reja nisin prej saj, në këtë llogari dhe te Të gjitha kutitë hyrëse.
 settings-addresses-remove = Hiq adresën
 settings-addresses-unaligned = Gmail e dërgon nga serverat e vet, ndaj disa marrës mund ta trajtojnë si spam. Në Gmail, dërgojeni përmes serverit të vet SMTP, ose shtoni Gmail te SPF dhe DKIM e domenit të saj.
 settings-addresses-add-gmail = Shto një adresë
@@ -963,6 +972,11 @@ settings-openpgp-verify-detail = Kërkojini t’jua lexojë të vetën, ballë p
 settings-openpgp-mark-verified = Shëno si të verifikuar
 settings-openpgp-remove-key-ask = Të hiqet çelësi për { $address }?
 settings-openpgp-remove-key-detail = Posta për { $address } nuk mund të enkriptohet derisa Nimbra të ketë sërish një çelës për të.
+settings-notes = Shënime
+settings-row-notes = Shfaq shënimet në listë
+settings-row-notes-detail = Shfaq çdo shënim nën email-in e tij në listë.
+settings-note-color = Ngjyra e shënimeve
+settings-note-color-detail = Për shënimet në listë dhe në email-et e hapura.
 settings-attachment-reminder = Kujtues për bashkëngjitje
 settings-attachment-reminder-detail = Para dërgimit, pyet kur mesazhi përmend një bashkëngjitje, por nuk ka asnjë.
 settings-compose-in-window = Hapi mesazhet e reja dhe përgjigjet në një dritare të re

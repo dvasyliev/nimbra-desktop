@@ -150,7 +150,7 @@ settings-mail-app-not-made =
 settings-sign-out = Odhlásit se
 # { $email } is the account's address.
 settings-sign-out-title = Odhlásit se z účtu { $email }?
-settings-sign-out-detail = Nimbra se z něj odhlásí a smaže jeho poštu z { $os ->
+settings-sign-out-detail = Nimbra se z něj odhlásí a smaže jeho poštu a vaše poznámky k ní z { $os ->
         [macos] tohoto Macu
         [windows] tohoto PC
        *[linux] tohoto počítače
@@ -243,6 +243,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Vlastní
 settings-custom-start = Začít od
 settings-custom-start-detail = Zkopíruje světlé a tmavé barvy sady, abyste je mohli upravit
@@ -332,6 +336,8 @@ settings-priority-how = Odesílatele přidáte tak, že otevřete jeho e-mail a 
 settings-priority-none = Žádní prioritní odesílatelé
 settings-priority-remove = Odebrat
 settings-priority-count-none = Žádní
+settings-deduplicate-mail = Sloučit duplicitní e-maily
+settings-deduplicate-mail-detail = Když stejný e-mail dorazí na více vašich účtů, ve Všech doručených se zobrazí jako jeden řádek a upozornění přijde jen jednou. Co s ním uděláte, platí pro všechny kopie.
 settings-pictures = Profilové obrázky
 
 # The mail text size's names, in Settings and over each message.
@@ -439,6 +445,9 @@ settings-addresses-via = Přes { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Zdroj: { $server }
 settings-addresses-gmail-default = Nové zprávy začínají s ní, stejně jako v Gmailu.
+settings-addresses-default = Výchozí
+settings-addresses-make-default = Nastavit jako výchozí
+settings-addresses-default-detail = Nové zprávy začínají s ní, v tomto účtu i ve Všech doručených.
 settings-addresses-remove = Odstranit adresu
 settings-addresses-unaligned = Gmail ji odesílá ze svých serverů, takže ji někteří příjemci mohou považovat za spam. V Gmailu ji odesílej přes vlastní server SMTP, nebo přidej Gmail do záznamů SPF a DKIM její domény.
 settings-addresses-add-gmail = Přidat adresu
@@ -1066,6 +1075,11 @@ settings-openpgp-verify-detail = Popros majitele, ať ti přečte svůj, osobně
 settings-openpgp-mark-verified = Označit jako ověřený
 settings-openpgp-remove-key-ask = Odebrat klíč pro { $address }?
 settings-openpgp-remove-key-detail = Poštu pro { $address } nepůjde šifrovat, dokud Nimbra nebude mít pro tuto adresu znovu klíč.
+settings-notes = Poznámky
+settings-row-notes = Zobrazovat poznámky v seznamu
+settings-row-notes-detail = Pod každým e-mailem v seznamu ukazuje jeho poznámku.
+settings-note-color = Barva poznámek
+settings-note-color-detail = Pro poznámky v seznamu i v otevřených e-mailech.
 settings-attachment-reminder = Připomínka přílohy
 settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.
 settings-compose-in-window = Otevírat nové zprávy a odpovědi v novém okně

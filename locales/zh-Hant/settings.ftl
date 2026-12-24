@@ -131,7 +131,7 @@ settings-mail-app-not-made =
 settings-sign-out = 登出
 # { $email } is the account's address.
 settings-sign-out-title = 要登出 { $email } 嗎？
-settings-sign-out-detail = Nimbra 會登出此帳號，並從這部{ -device }刪除其郵件。伺服器上的郵件和你的其他帳號都會保持不變。
+settings-sign-out-detail = Nimbra 會登出此帳號，並從這部{ -device }刪除其郵件和你為郵件新增的備註。伺服器上的郵件和你的其他帳號都會保持不變。
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = 停用帳號
@@ -223,6 +223,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = 自訂
 settings-custom-start = 起始配色
 settings-custom-start-detail = 複製某套配色的淺色和深色，再從那裡修改
@@ -312,6 +316,8 @@ settings-priority-how = 要新增寄件者，請開啟其郵件，在 ⋯ 選單
 settings-priority-none = 沒有優先寄件者
 settings-priority-remove = 移除
 settings-priority-count-none = 無
+settings-deduplicate-mail = 合併重複郵件
+settings-deduplicate-mail-detail = 同一封郵件送達您的多個帳號時，「所有收件匣」會將其顯示為一行，並僅通知一次。您對它的操作會套用到所有副本。
 settings-pictures = 個人資料圖片
 
 # The mail text size's names, in Settings and over each message.
@@ -416,6 +422,9 @@ settings-addresses-via = 經由 { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = 來自 { $server }
 settings-addresses-gmail-default = 新郵件會預設從此地址寄出，與 Gmail 相同。
+settings-addresses-default = 預設
+settings-addresses-make-default = 設為預設
+settings-addresses-default-detail = 在此帳號和「所有收件匣」中，新郵件會預設從此地址寄出。
 settings-addresses-remove = 移除地址
 settings-addresses-unaligned = Gmail 會從自己的伺服器寄出此地址的郵件，因此部分收件人可能會將其視為垃圾郵件。請在 Gmail 中改用此地址自己的 SMTP 伺服器寄出，或將 Gmail 加入其網域的 SPF 和 DKIM。
 settings-addresses-add-gmail = 加入地址
@@ -950,6 +959,11 @@ settings-openpgp-verify-detail = 請對方當面或在通話中把他們的指�
 settings-openpgp-mark-verified = 標示為已驗證
 settings-openpgp-remove-key-ask = 要移除 { $address } 的金鑰嗎？
 settings-openpgp-remove-key-detail = 在 Nimbra 再次擁有對方的金鑰之前，無法加密寄給 { $address } 的郵件。
+settings-notes = 備註
+settings-row-notes = 在列表中顯示備註
+settings-row-notes-detail = 在列表中每封郵件下方顯示其備註。
+settings-note-color = 備註顏色
+settings-note-color-detail = 用於列表和已開啟郵件中的備註。
 settings-attachment-reminder = 附件提醒
 settings-attachment-reminder-detail = 傳送前，如果郵件提到附件卻沒有附件，會先詢問。
 settings-compose-in-window = 在新視窗中打開新郵件和回覆

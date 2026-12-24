@@ -279,3 +279,5 @@ app-cooldown-body = { $account } reached its mail service's limit. Nimbra retrie
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversations
+# The system's Open or Save window did not appear. { $error } is what the system said.
+app-file-window-failed = Could not open the file window: { $error }

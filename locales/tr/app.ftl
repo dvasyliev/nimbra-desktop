@@ -268,3 +268,4 @@ app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra {
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Görüşmeler
+app-file-window-failed = Dosya penceresi açılamadı: { $error }

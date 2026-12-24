@@ -170,11 +170,15 @@ use sidebar::*;
 mod list;
 use list::*;
 
+#[path = "note_card.rs"]
+mod note_card;
+
 // Spaces: groups of accounts, and switching between them (`spaces.rs`).
 #[path = "space_menu.rs"]
 mod space_menu;
 #[path = "space_sheet.rs"]
 mod space_sheet;
+pub(crate) use space_sheet::sheet_bindings as space_sheet_bindings;
 #[path = "space_swipe.rs"]
 mod space_swipe;
 #[path = "spaces.rs"]
@@ -313,6 +317,8 @@ actions!(
         MoveTo,
         /// L: the tag button's menu of labels.
         AddLabel,
+        /// N: the open conversation's note, to write or change (`note_card.rs`).
+        AddNote,
         Dismiss,
         Confirm,
         ToggleTheme,
@@ -455,6 +461,8 @@ pub enum NoticeAction {
     /// Opens this IMAP account's Sent in Settings › Accounts › Mailbox behaviors: it has no
     /// Sent folder, so the copies of what it sends wait on this device until one is chosen.
     ChooseSent(String),
+    /// Brings back a conversation's note just deleted.
+    RestoreNote(ThreadKey, crate::notes::Note),
 }
 
 impl NoticeAction {
@@ -464,6 +472,7 @@ impl NoticeAction {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
             NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
             NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
+            NoticeAction::RestoreNote(..) => t!("actions-menu-undo"),
         }
     }
 }
@@ -639,6 +648,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
             provider = provider,
             name = needs.0.name()
         )
+    } else if let Some(slow) = own::<mail::NoAnswer>(error) {
+        t!("errors-no-answer", host = slow.host.as_str())
     } else if own::<mail::Offline>(error).is_some() {
         t!("errors-offline")
     } else if own::<mail::SignedOut>(error).is_some() {
@@ -727,6 +738,14 @@ pub(crate) fn can_list_messages(view: View) -> bool {
 
 /// A thread, wherever it is in a list: its key and its account.
 type ThreadKey = (String, String);
+
+/// Another account's copy changed alongside a cleared row, as it was, so Undo restores it.
+#[derive(Clone)]
+pub(super) struct RemovedDuplicate {
+    pub(super) account: String,
+    pub(super) mail: Mail,
+    pub(super) change: mail::Change,
+}
 
 /// What a menu or panel that acts on threads was opened for: the mailbox and the threads.
 #[derive(Clone)]
@@ -1153,6 +1172,10 @@ pub struct Nimbra {
     /// Rows of discarded drafts, hidden through every listing (`install`) until a listing
     /// after their delete (`true` once it went through) no longer has them.
     hidden_drafts: HashMap<ThreadKey, bool>,
+    /// Conversations (by thread) whose draft was sent here: rows kept from before it went
+    /// (another mailbox's, for a return) show no Draft tag for `ON_ITS_WAY_FOR`, or until a
+    /// new one is saved there.
+    sent_drafts: HashSet<ThreadKey>,
     /// Rows deleted in Drafts whose drafts are deleted for good once Undo is over
     /// (`discard_listed`); Undo takes them out.
     discarding: HashSet<ThreadKey>,
@@ -1640,6 +1663,9 @@ pub struct Nimbra {
     /// Threads moved out of the inbox to a label, so Undo can take the label off again.
     /// By thread and account: two accounts can know one message by the same thread id.
     moved: HashMap<ThreadKey, String>,
+    /// Threads whose move to a label is being undone, with that label: it comes off on the
+    /// server once they are back in the inbox (`Nimbra::unlabel_undone`).
+    unlabelling: HashMap<ThreadKey, String>,
     /// Threads moved out of a label to the inbox, with that label and the sender it
     /// unblocked (once known), so Undo puts the label back and blocks them again.
     left_label: HashMap<ThreadKey, (String, Option<String>)>,
@@ -1685,6 +1711,8 @@ pub struct Nimbra {
     /// account, or one; none elsewhere (the account shown, or the threads' own).
     label_account: Option<LabelAccounts>,
     _new_label_subscription: Option<gpui::Subscription>,
+    /// The notes being written, one in each window at most (`note_card.rs`).
+    note_edits: Vec<note_card::NoteEdit>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
     /// A thread to open once it appears in the list (from a clicked notification or a
@@ -1789,6 +1817,9 @@ pub struct Nimbra {
     undo_sending: Option<u64>,
     /// Replies shown in their conversations from Send until listed there (`OnItsWay`).
     on_its_way: Vec<outgoing::OnItsWay>,
+    /// The replies whose own copy took their place in their conversation, newest last: the
+    /// Message-ID each showed with, and its copy's (`MailViews::take_over`).
+    sent_copies: Vec<(String, String)>,
     undo_gen: usize,
     /// The pill in `undo_window` was offered by the command being handled and follows no
     /// action yet: an action that command begins shows in it (`toast_job`).
@@ -1934,6 +1965,12 @@ pub struct Nimbra {
     /// count by, after the count's floor at zero (`recount`), so that Undo moves it back by
     /// as much (`recount_back`).
     drafted: HashMap<ThreadKey, i32>,
+    /// Secondary copies changed alongside a cleared primary row, so one Undo restores all.
+    removed_duplicates: HashMap<ThreadKey, Vec<RemovedDuplicate>>,
+    /// Extra unread copies collapsed in the current (or cached) All inboxes listing.
+    duplicate_unread_overlap: u32,
+    /// The emails notified about lately, so another account's copy is not told again.
+    notified_ids: crate::dedup::Deduplicator,
     config: Option<gmail::Config>,
     /// Microsoft's sign-in (Outlook.com, Microsoft 365), when it is set up on this Mac.
     microsoft: Option<crate::microsoft::Config>,
@@ -2553,6 +2590,7 @@ impl Nimbra {
             held: None,
             loading_more: false,
             moved: HashMap::new(),
+            unlabelling: HashMap::new(),
             left_label: HashMap::new(),
             left_folder: HashMap::new(),
             leaving: HashSet::new(),
@@ -2574,6 +2612,7 @@ impl Nimbra {
             label_stops: Default::default(),
             label_account: None,
             _new_label_subscription: None,
+            note_edits: Vec::new(),
             move_targets: Vec::new(),
             editor: None,
             editor_failed: false,
@@ -2668,6 +2707,7 @@ impl Nimbra {
             closed_drafts: Vec::new(),
             replaced: None,
             hidden_drafts: HashMap::new(),
+            sent_drafts: HashSet::new(),
             discarding: HashSet::new(),
             saved_drafts: HashMap::new(),
             pruned: HashMap::new(),
@@ -2750,6 +2790,7 @@ impl Nimbra {
             undo_window: None,
             undo_sending: None,
             on_its_way: Vec::new(),
+            sent_copies: Vec::new(),
             undo_gen: 0,
             undo_free: false,
             frame: None,
@@ -2778,6 +2819,9 @@ impl Nimbra {
             unread_return: None,
             removed_by: HashMap::new(),
             drafted: HashMap::new(),
+            removed_duplicates: HashMap::new(),
+            duplicate_unread_overlap: 0,
+            notified_ids: crate::dedup::Deduplicator::new(),
             config,
             microsoft,
             connection: None,
@@ -3390,6 +3434,7 @@ impl Nimbra {
             this.notice = Some(t!("app-portable-unguarded"));
         }
         this.watch_news(cx);
+        cx.background_spawn(async { crate::notes::load() }).detach();
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
         // the window should not freeze (or fail to appear) while that is open.
@@ -4040,6 +4085,176 @@ impl Nimbra {
         mail.account.as_deref().unwrap_or(&self.account_id)
     }
 
+    /// Whether `view` shows the same email in several accounts as one row: every account's
+    /// inbox and its categories, while the setting is on. Never Search, Sent, Trash and the
+    /// like, where each account's own copy is what is looked for.
+    pub(super) fn should_dedup(&self, view: View) -> bool {
+        self.look.deduplicate_mail && !self.is_demo() && view.is_every() && inbox_like(view)
+    }
+
+    /// Account priority for choosing the primary copy in a deduplicated group:
+    /// default account first, then `Settings::accounts` order, unknown last.
+    pub(super) fn account_rank(&self, account: Option<&str>) -> usize {
+        let id = account.unwrap_or(&self.account_id);
+        if self.settings.default_account() == Some(id) {
+            return 0;
+        }
+        self.settings
+            .accounts
+            .iter()
+            .position(|a| a.id == id)
+            .map_or(usize::MAX, |i| 1 + i)
+    }
+
+    /// The emails snoozed now, each with the accounts it is snoozed in: the other accounts'
+    /// copies stay in their inboxes on the server, and are hidden here meanwhile.
+    fn snoozed_emails(&self) -> HashMap<crate::dedup::EmailKey, Vec<&str>> {
+        let mut emails: HashMap<_, Vec<&str>> = HashMap::new();
+        for snooze in self.snoozed.iter().chain(&self.snoozed_elsewhere) {
+            if let Some(email) = crate::dedup::EmailKey::of_row(&snooze.mail) {
+                let owner = threads::owner_of(snooze, &self.account_id);
+                emails.entry(email).or_default().push(owner);
+            }
+        }
+        emails
+    }
+
+    /// `rows`, each account's on its own, as `view` shows them: the same email in several
+    /// accounts as one row (`should_dedup`), without the other copies of one that is snoozed
+    /// (until it wakes, or a new message comes: `EmailKey`). With how many unread copies
+    /// All inboxes then does not show.
+    pub(super) fn deduplicate_rows(&self, view: View, rows: Vec<Mail>) -> (Vec<Mail>, u32) {
+        let mut rows = crate::data::flatten_mails(rows);
+        if !self.should_dedup(view) {
+            return (rows, 0);
+        }
+        let mut listed = HashSet::new();
+        rows.retain(|m| listed.insert(self.thread_key(m)));
+        let snoozed = self.snoozed_emails();
+        let mut hidden = 0;
+        if !snoozed.is_empty() {
+            rows.retain(|m| {
+                let copy_of_snoozed = crate::dedup::EmailKey::of_row(m)
+                    .and_then(|email| snoozed.get(&email))
+                    .is_some_and(|owners| !owners.contains(&self.account_of(m)));
+                hidden += u32::from(copy_of_snoozed && m.unread);
+                !copy_of_snoozed
+            });
+        }
+        let groups = crate::dedup::deduplicate(rows, |a| self.account_rank(a));
+        let overlap = hidden + crate::dedup::duplicate_unread_overlap(&groups);
+        let mails = groups.into_iter().map(Mail::from_grouped).collect();
+        (mails, overlap)
+    }
+
+    /// Recomputes `duplicate_unread_overlap` from the open All inboxes list (or its cache).
+    pub(super) fn refresh_duplicate_overlap(&mut self) {
+        if !self.look.deduplicate_mail || self.is_demo() {
+            self.duplicate_unread_overlap = 0;
+            return;
+        }
+        if self.mailbox == View::ALL_INBOXES {
+            let raw = crate::data::flatten_mails(self.listed());
+            let (_, overlap) = self.deduplicate_rows(View::ALL_INBOXES, raw);
+            self.duplicate_unread_overlap = overlap;
+        } else if let Some(cached) = self.cache.get(&View::ALL_INBOXES) {
+            let (_, overlap) = self.deduplicate_rows(View::ALL_INBOXES, cached.clone());
+            self.duplicate_unread_overlap = overlap;
+        }
+    }
+
+    /// Every account's rows as its inbox lists them here: on screen, or kept for a return.
+    fn inbox_copies(&self) -> impl Iterator<Item = Mail> {
+        let on_screen = inbox_like(self.mailbox).then(|| self.listed_rows());
+        let kept = self.cache.iter().filter(|(view, _)| inbox_like(**view));
+        on_screen
+            .into_iter()
+            .flatten()
+            .chain(kept.flat_map(|(_, rows)| rows))
+            .flat_map(Mail::raw_copies)
+    }
+
+    /// Whether another account than `account` has `email` in its inbox, read already.
+    pub(super) fn is_read_elsewhere(&self, account: &str, email: &crate::dedup::EmailKey) -> bool {
+        self.inbox_copies().any(|copy| {
+            !copy.unread
+                && self.account_of(&copy) != account
+                && crate::dedup::EmailKey::of_row(&copy).as_ref() == Some(email)
+        })
+    }
+
+    /// The other accounts' copies of `mail` in their inboxes, one of each account: those a
+    /// combined row would stand for.
+    pub(super) fn copies_elsewhere(&self, mail: &Mail) -> Vec<Mail> {
+        let mut accounts = HashSet::from([self.account_of(mail).to_string()]);
+        self.inbox_copies()
+            .filter(|copy| {
+                crate::dedup::same_email(mail, copy)
+                    && accounts.insert(self.account_of(copy).to_string())
+            })
+            .collect()
+    }
+
+    /// Picks the best account to reply from for a grouped row: prefers an account whose
+    /// email directly appears in `To:` (then `delivered_to`), falling back to primary.
+    pub(super) fn preferred_reply_account(
+        &self,
+        mail: &Mail,
+        header: &crate::data::Header,
+    ) -> Option<String> {
+        if mail.duplicates.is_empty() {
+            return mail.account.clone();
+        }
+        let account_email = |id: &str| {
+            self.settings
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| a.email.to_ascii_lowercase())
+        };
+        let to_addrs: HashSet<String> = header
+            .to
+            .iter()
+            .map(|p| p.address.trim().to_ascii_lowercase())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let delivered_addrs: HashSet<String> = header
+            .delivered_to
+            .iter()
+            .map(|a| a.trim().to_ascii_lowercase())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let copies: Vec<&Mail> = std::iter::once(mail)
+            .chain(mail.duplicates.iter())
+            .collect();
+        for copy in &copies {
+            let id = self.account_of(copy);
+            if account_email(id).is_some_and(|addr| to_addrs.contains(&addr)) {
+                return Some(id.to_string());
+            }
+        }
+        for copy in &copies {
+            let id = self.account_of(copy);
+            if account_email(id).is_some_and(|addr| delivered_addrs.contains(&addr)) {
+                return Some(id.to_string());
+            }
+        }
+        mail.account.clone()
+    }
+
+    /// The other accounts with a copy of `mail`, by address, or `None` when it has none.
+    pub(super) fn also_in(&self, mail: &Mail) -> Option<String> {
+        let accounts: Vec<String> = mail
+            .duplicates
+            .iter()
+            .map(|copy| {
+                let id = self.account_of(copy);
+                self.email_of(id).unwrap_or_else(|| id.to_string())
+            })
+            .collect();
+        (!accounts.is_empty()).then(|| accounts.join(", "))
+    }
+
     /// Where a thread is in the open mailbox's list.
     fn row_of(&self, key: &str, account: &str) -> Option<usize> {
         self.mails
@@ -4315,6 +4530,9 @@ impl Nimbra {
             return;
         }
         eprintln!("nimbra: {error}");
+        // This one takes its place, and goes once the mailbox loads though it may say the
+        // same (`fail_change` keeps its own).
+        self.must_show = None;
         if let Some(out) = error.downcast_ref::<mail::SignedOut>()
             && !self.shown_signed_out(&error)
         {
@@ -4504,7 +4722,12 @@ impl Nimbra {
         match (self.is_demo(), self.mailbox) {
             (true, View::Done) => self.done[i] && !self.mails[i].is_sample_draft(),
             (true, View::Search) => {
-                !self.done[i] && finder::sample_found(&self.mails[i], demo_query)
+                let asks = crate::notes::Asks::of(demo_query);
+                let found = match asks {
+                    crate::notes::Asks::Only(_) => false,
+                    _ => finder::sample_found(&self.mails[i], demo_query),
+                };
+                !self.done[i] && (found || self.note_found(&self.mails[i], &asks))
             }
             (true, View::Drafts) => self.mails[i].is_sample_draft(),
             (true, View::Inbox | View::ALL_INBOXES) if self.mails[i].is_sample_draft() => false,
@@ -4658,6 +4881,9 @@ impl Nimbra {
     fn open(&mut self, i: usize) {
         self.group_cursor = None;
         if i != self.selected {
+            // A note being written in the reader stays with its conversation, to go on with
+            // when it is open again (`note_card.rs`).
+            self.leave_note_edits();
             self.back.push(self.selected);
             self.forward.clear();
             self.selected = i;
@@ -5621,6 +5847,11 @@ impl Nimbra {
                     this.refit_zoom(cx);
                 }
                 this.display = display;
+                // The desktop picture stays where it is on screen (`wallpaper_windows`).
+                #[cfg(target_os = "windows")]
+                if !crate::display_prefs::opaque_sidebar() {
+                    this.notify_sidebar(cx);
+                }
             }));
         }
         // Its panes, as views of their own (`panes.rs`): before anything below asks for a
@@ -5636,7 +5867,7 @@ impl Nimbra {
             self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
                 if window
                     .focused(cx)
-                    .is_some_and(|focus| this.reader_stops.owns(&focus))
+                    .is_some_and(|f| this.reader_stops.owns(&f) || this.owns_note_field(&f, cx))
                 {
                     window.focus(&this.focus, cx);
                 }
@@ -5965,6 +6196,10 @@ impl Nimbra {
         self.watch_edge(window, cx);
         self.open_new_unread(cx);
         let place = self.sidebar_place(0.);
+        if place.is_none() {
+            // Nothing see-through to blur behind (`erase::sidebar` says where it is).
+            window.set_background_blur_bounds(gpui::Bounds::default());
+        }
         // 1 while the sidebar floats, down to 0 as it docks.
         let afloat = place.map_or(0., |place| place.inset / FLOAT_INSET);
         // The traffic lights travel with the sidebar (the inset is macOS's, the sidebar's
@@ -6058,12 +6293,7 @@ impl Nimbra {
                 }
                 this.notify_reader(cx);
             }))
-            // A click puts the reader's focus ring away until a key moves the keys again.
-            .capture_any_mouse_down(|_, window, _| {
-                if crate::ui::set_keyboard_focus(false) {
-                    window.refresh();
-                }
-            })
+            .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
                 if this.space_band_cursor().is_some() && !this.palette {
                     // In the Space switcher: the next Space.
@@ -6254,6 +6484,11 @@ impl Nimbra {
             }))
             // L: the tag button's menu, where the mail has labels (not on a server of folders
             // only, `targets_in_folders`).
+            .on_action(cx.listener(|this, _: &AddNote, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.edit_open_note(cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
                 if !this.palette && this.aim_many(cx) && !this.targets_in_folders() {
                     this.toggle_menu(Menu::Labels, window, cx);
@@ -6340,6 +6575,7 @@ impl Nimbra {
                     this.close_palette(cx);
                 } else if this.menu.take().is_some() {
                     cx.notify();
+                } else if this.close_note_with_keys(window, cx) {
                 } else if this.finder_open {
                     this.close_finder(cx);
                 } else if this.confirm.take().is_some() {
@@ -6566,16 +6802,27 @@ impl Nimbra {
                             .rounded(dp(radius))
                             .shadow(vec![shadow(t.shadow.opacity(afloat), 10., 30., -6.)]),
                     )
-                    .child(
-                        div()
-                            .absolute()
-                            .left(dp(place.x))
-                            .top(dp(place.inset))
-                            .w(dp(self.side_w()))
-                            .h(dp(height))
-                            .child(crate::erase::rounded(radius, t.surface)),
-                    )
                 })
+                // On Linux, docked too, while it is see-through: the window has its own colour
+                // under everything there (`ui::backdrop`), and its frame's shadow (`csd`).
+                .when(
+                    if cfg!(target_os = "linux") {
+                        t.sidebar.a < 1.
+                    } else {
+                        floating
+                    },
+                    |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left(dp(place.x))
+                                .top(dp(place.inset))
+                                .w(dp(self.side_w()))
+                                .h(dp(height))
+                                .child(crate::erase::sidebar(radius, t.surface)),
+                        )
+                    },
+                )
                 .child(
                     div()
                         .absolute()

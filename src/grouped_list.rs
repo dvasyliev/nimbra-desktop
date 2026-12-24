@@ -301,6 +301,23 @@ impl Nimbra {
         {
             late.push(open.clone());
         }
+        // Where copies of one email are combined, a copy a row already stands for gets no row.
+        let mut copies: HashSet<(String, String)> = list
+            .iter()
+            .flat_map(|mail| mail.all_copy_keys(&self.account_id))
+            .collect();
+        let combined = self.should_dedup(self.mailbox);
+        let mut emails: HashSet<crate::dedup::EmailKey> = list
+            .iter()
+            .filter(|_| combined)
+            .filter_map(|mail| crate::dedup::EmailKey::of_row(mail))
+            .collect();
+        late.retain(|mail| {
+            let email = combined
+                .then(|| crate::dedup::EmailKey::of_row(mail))
+                .flatten();
+            copies.insert(self.thread_key(mail)) && email.is_none_or(|e| emails.insert(e))
+        });
         let key = |mail: &Mail| self.thread_key(mail);
         crate::listing::insert_by_date(list, late, key, |mail| mail.timestamp_ms);
     }

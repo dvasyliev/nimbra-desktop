@@ -168,3 +168,79 @@ fn another_draft_opens_while_one_is_sent() {
     });
     assert_eq!(id.as_deref(), Some("d9"));
 }
+
+/// t1 open: Mira's message, then the reply to it still in Drafts. `mailbox`: listed there.
+fn a_reply_in_drafts_open(
+    mailbox: View,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) {
+    nimbra.update(cx, |n, cx| {
+        n.original = false;
+        n.select_mailbox(mailbox, cx)
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        let row = n.selected;
+        assert!(n.mails[row].header.draft, "the draft is the latest");
+        assert_eq!(n.mails[row].earlier.len(), 1);
+        // Mira's message open too.
+        n.mails[row].earlier[0].expanded = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+fn click(cx: &mut gpui::VisualTestContext, what: &'static str) {
+    let at = cx.debug_bounds(what).expect(what);
+    cx.simulate_click(at.center(), gpui::Modifiers::none());
+    wait(cx, Duration::from_secs(1));
+}
+
+/// `a_draft`'s server, with Mira's message (m1) before the draft.
+fn a_reply_in_drafts() -> Arc<Fake> {
+    let fake = a_draft();
+    let at = super::composer::now_ms() - 120_000;
+    fake.add_message("t1", "m1", &["INBOX"], at);
+    fake
+}
+
+#[test]
+fn only_a_click_on_the_draft_s_own_text_opens_the_editor() {
+    for mailbox in [View::Drafts, View::Inbox] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, a_reply_in_drafts());
+        a_reply_in_drafts_open(mailbox, &nimbra, cx);
+        click(cx, "message-body-1");
+        assert_eq!(open(&nimbra, cx), None, "another message's");
+        click(cx, "message-body-0");
+        assert!(open(&nimbra, cx).is_some(), "the draft's");
+    }
+}
+
+#[test]
+fn a_draft_s_own_menu_edits_it_and_no_other_message_s_does() {
+    use super::menus::MessageAction;
+    for mailbox in [View::Drafts, View::Inbox] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, a_reply_in_drafts());
+        a_reply_in_drafts_open(mailbox, &nimbra, cx);
+        let first = |n: &Nimbra, at| n.message_menu(at).first().map(|(action, ..)| *action);
+        nimbra.read_with(cx, |n, _| {
+            assert!(first(n, 0) == Some(MessageAction::EditDraft));
+            assert!(first(n, 1) != Some(MessageAction::EditDraft));
+        });
+        cx.update(|window, cx| {
+            nimbra.update(cx, |n, cx| n.toggle_menu(Menu::Message(0), window, cx))
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| n.menu_choice(Menu::Message(0), 0, cx));
+        wait(cx, Duration::from_secs(1));
+        assert!(open(&nimbra, cx).is_some());
+    }
+}

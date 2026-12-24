@@ -263,6 +263,13 @@ reading-source-truncated = A mostrar os primeiros 256 KB para manter a visualiza
 reading-source-too-large = Esta mensagem tem mais de 10 MB, por isso não foi copiada para a área de transferência. Use Guardar código-fonte.
 reading-source-copied = Código-fonte copiado
 reading-source-saved = Guardado: { $name }
+notes-add = Adicionar nota
+notes-edit = Editar nota
+notes-placeholder = Escreva uma nota para si…
+notes-save = Guardar nota
+notes-delete = Eliminar nota
+notes-deleted = Nota eliminada
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] Mostrar mais { $n } anexos
     }
 reading-labels-a11y = Etiquetas
+
+reading-also-in = Também em { $accounts }

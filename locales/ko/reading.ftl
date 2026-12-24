@@ -254,6 +254,13 @@ reading-source-truncated = 뷰어 속도를 유지하기 위해 처음 256 KB만
 reading-source-too-large = 이 메시지는 10 MB를 초과하여 클립보드에 복사하지 않았습니다. 대신 원본 저장을 사용하세요.
 reading-source-copied = 원본을 복사했습니다
 reading-source-saved = { $name } 저장됨
+notes-add = 메모 추가
+notes-edit = 메모 편집
+notes-placeholder = 나에게 메모 쓰기…
+notes-save = 메모 저장
+notes-delete = 메모 삭제
+notes-deleted = 메모를 삭제했습니다
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -266,3 +273,5 @@ reading-more-files-a11y =
        *[other] 첨부파일 { $n }개 더 보기
     }
 reading-labels-a11y = 라벨
+
+reading-also-in = { $accounts }에도 있음

@@ -148,5 +148,8 @@ list-row-group-a11y = 그룹
 list-group-back = 받은 편지함으로 돌아가기
 list-row-invite-a11y = 초대
 list-row-attachments-a11y = 첨부 파일
+list-row-note-a11y = 메모: { $note }
 list-loading-a11y = 메일 불러오는 중
 list-loading-more-a11y = 대화 더 불러오는 중
+
+list-duplicate-also-in = { $accounts }에도 있음

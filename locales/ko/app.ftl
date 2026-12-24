@@ -262,3 +262,4 @@ app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 대화
+app-file-window-failed = 파일 창을 열 수 없습니다: { $error }

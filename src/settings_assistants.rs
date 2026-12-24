@@ -388,8 +388,14 @@ impl SettingsWindow {
                     prompt: Some(t!("settings-assistants-files-choose")),
                 });
                 cx.spawn(async move |this, cx| {
-                    let Ok(Ok(Some(mut folders))) = picked.await else {
-                        return;
+                    let mut folders = match crate::picker::answer(picked.await) {
+                        Ok(Some(folders)) => folders,
+                        Ok(None) => return,
+                        Err(said) => {
+                            this.update(cx, |this, cx| this.reload_assistants(Some(said), cx))
+                                .ok();
+                            return;
+                        }
                     };
                     let Some(folder) = folders.pop().filter(|f| f.is_dir()) else {
                         return;

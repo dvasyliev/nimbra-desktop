@@ -272,3 +272,4 @@ app-cooldown-body = { $account } ha raggiunto il limite del suo servizio di post
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversazioni
+app-file-window-failed = Impossibile aprire la finestra dei file: { $error }

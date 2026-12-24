@@ -488,6 +488,8 @@ pub(super) struct SettingsWindow {
     copied: Option<&'static str>,
     /// Backup: what Export or Import did last, or why it could not.
     backup_note: Option<SharedString>,
+    /// Why the folder picker of "Save attachments to" did not open (`picker::answer`).
+    save_to_note: Option<SharedString>,
     #[cfg(target_os = "macos")]
     guide: notification_setup::Guide,
     /// Backup: a file read and checked, waiting for the dialog's Replace.
@@ -959,6 +961,7 @@ impl SettingsWindow {
             diagnostics_note: None,
             copied: None,
             backup_note: None,
+            save_to_note: None,
             #[cfg(target_os = "macos")]
             guide: Default::default(),
             confirm_import: None,
@@ -1669,12 +1672,7 @@ impl Render for SettingsWindow {
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
-            // A click puts the focus ring away until a key moves the focus again.
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
-                if crate::ui::set_keyboard_focus(false) {
-                    cx.notify();
-                }
-            }))
+            .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(
                 cx.listener(|this, _: &FocusNext, window, cx| this.tab_on(false, window, cx)),
             )
@@ -2770,6 +2768,52 @@ impl SettingsWindow {
         })
     }
 
+    /// A colour to pick (`ui::color_swatches`), named `label`; `pick` receives it, None for
+    /// the `automatic` one. One stop for the keyboard, as a segmented choice: ← and → pick
+    /// the colour beside the one picked.
+    #[allow(clippy::too_many_arguments)]
+    fn color_choice(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        label: &SharedString,
+        automatic: bool,
+        picked: Option<&str>,
+        cx: &mut Context<Self>,
+        pick: impl Fn(&mut Self, Option<&'static str>, &mut Context<Self>) + Clone + 'static,
+    ) -> AnyElement {
+        let palette = nimbra_core::label_colors::PALETTE.iter();
+        let colors: Vec<Option<&'static str>> = automatic
+            .then_some(None)
+            .into_iter()
+            .chain(palette.map(|(_, color)| Some(*color)))
+            .collect();
+        let at = colors.iter().position(|color| *color == picked);
+        let step = {
+            let pick = pick.clone();
+            move |this: &mut Self, by: isize, cx: &mut Context<Self>| {
+                let last = colors.len() as isize - 1;
+                let to = at.map_or(0, |at| (at as isize + by).clamp(0, last) as usize);
+                if Some(to) != at {
+                    pick(this, colors[to], cx)
+                }
+            }
+        };
+        let back = step.clone();
+        crate::ui::color_swatches(t, id, automatic, picked, |color| {
+            let pick = pick.clone();
+            Box::new(cx.listener(move |this, _, _, cx| pick(this, color, cx)))
+        })
+        .id((id, usize::MAX))
+        .role(Role::RadioGroup)
+        .aria_label(label.clone())
+        .stop(self.stops.get(id, cx), t)
+        .key_context("SettingsChoice")
+        .on_action(cx.listener(move |this, _: &OptionNext, _, cx| step(this, 1, cx)))
+        .on_action(cx.listener(move |this, _: &OptionPrev, _, cx| back(this, -1, cx)))
+        .into_any_element()
+    }
+
     /// A segmented choice; `pick` receives the index chosen. Like the inbox's All/Unread
     /// switch, the highlight slides from the old option to the new one. `beside` is the
     /// label it sits next to in its row ("" when it has the row's width): when it does not
@@ -3125,6 +3169,11 @@ impl SettingsWindow {
             (Some(folder), false) => folder.display().to_string(),
             (None, false) => String::new(),
         };
+        // A folder picker that did not open says why in the row's place for detail.
+        let save_detail = match &self.save_to_note {
+            Some(said) => said.to_string(),
+            None => save_detail,
+        };
         let save_label = setting!(
             General,
             "save-to",
@@ -3248,6 +3297,7 @@ impl SettingsWindow {
     /// each file (2), which starts in the folder.
     fn pick_save_to(&mut self, i: usize, cx: &mut Context<Self>) {
         let now = self.owner.read(cx).save_to.clone();
+        self.save_to_note = None;
         match i {
             0 => self.owner.update(cx, |n, cx| {
                 n.set_save_to(crate::saving::SaveTo::default(), cx)
@@ -3263,8 +3313,17 @@ impl SettingsWindow {
                     prompt: Some(t!("settings-save-choose")),
                 });
                 cx.spawn(async move |this, cx| {
-                    let Ok(Ok(Some(mut folders))) = picked.await else {
-                        return;
+                    let mut folders = match crate::picker::answer(picked.await) {
+                        Ok(Some(folders)) => folders,
+                        Ok(None) => return,
+                        Err(said) => {
+                            this.update(cx, |this, cx| {
+                                this.save_to_note = Some(said);
+                                cx.notify();
+                            })
+                            .ok();
+                            return;
+                        }
                     };
                     let Some(folder) = folders.pop().filter(|f| f.is_dir()) else {
                         return;
@@ -4812,6 +4871,53 @@ impl SettingsWindow {
                 look.account_colors = !look.account_colors
             })
         });
+        // Conversations' notes (`note_card.rs`): under their rows too, and their colour.
+        let row_notes_row = self.look_toggle(
+            t,
+            setting!(
+                Appearance,
+                "row-notes",
+                "settings-row-notes",
+                "settings-row-notes-detail",
+                keywords = ["notes", "note"]
+            ),
+            !look.hide_row_notes,
+            cx,
+            |look| look.hide_row_notes = !look.hide_row_notes,
+        );
+        let note_color = format!("#{:06x}", look.note_color.unwrap_or(crate::notes::YELLOW));
+        let note_color_label = setting!(
+            Appearance,
+            "note-color",
+            "settings-note-color",
+            "settings-note-color-detail",
+            keywords = ["notes", "colour", "yellow"],
+            target_id = |_| "row-notes".into()
+        )
+        .label();
+        let note_color_row = stacked_row(
+            t,
+            &note_color_label,
+            &t!("settings-note-color-detail"),
+            self.color_choice(
+                t,
+                "note-color",
+                &note_color_label,
+                false,
+                Some(&note_color),
+                cx,
+                |this, color, cx| {
+                    let color = color
+                        .and_then(|c| u32::from_str_radix(&c[1..], 16).ok())
+                        .filter(|&c| c != crate::notes::YELLOW);
+                    this.owner.update(cx, |n, cx| {
+                        let mut next = n.look;
+                        next.note_color = color;
+                        n.set_look(next, cx);
+                    });
+                },
+            ),
+        );
         // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
         let conversations_row = self.setting_row(
             t,
@@ -4985,7 +5091,13 @@ impl SettingsWindow {
                             "nord",
                             "jetbrains",
                             "mono",
-                            "meridian"
+                            "meridian",
+                            "catppuccin",
+                            "mocha",
+                            "latte",
+                            "tokyo night",
+                            "gruvbox",
+                            "rose pine"
                         ],
                         target_id = |_| ("colors-tile", 0usize).into()
                     )
@@ -5083,6 +5195,19 @@ impl SettingsWindow {
                         self.priority_row(t, cx),
                     ])
                     .collect(),
+            ),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "notes",
+                        "settings-notes",
+                        target_id = |_| "row-notes".into()
+                    )
+                    .label(),
+                ),
+                vec![row_notes_row, note_color_row],
             ),
             group(
                 t,
@@ -5298,13 +5423,17 @@ impl SettingsWindow {
             self.custom_hex
                 .update(cx, |input, cx| input.set(text, usize::MAX, cx));
         }
-        const PRESETS: [Colors; 6] = [
+        const PRESETS: [Colors; 10] = [
             Colors::Nimbra,
             Colors::Mono,
             Colors::One,
             Colors::Nord,
             Colors::JetBrains,
             Colors::Meridian,
+            Colors::Catppuccin,
+            Colors::TokyoNight,
+            Colors::Gruvbox,
+            Colors::RosePine,
         ];
         let names: Vec<SharedString> = std::iter::once(t!("settings-custom-start-pick"))
             .chain(PRESETS.iter().map(|c| colors_name(*c)))
@@ -6049,6 +6178,17 @@ impl SettingsWindow {
             n.settings.space_next_unread,
             n.settings.attachments_above,
         );
+        // Only with several accounts can the same email be there twice.
+        let duplicates = setting!(
+            Reading,
+            "deduplicate-mail",
+            "settings-deduplicate-mail",
+            "settings-deduplicate-mail-detail",
+            keywords = ["duplicates", "deduplicate", "forwarded", "all inboxes"],
+            available = |n| n.settings.on_accounts().count() > 1,
+        );
+        let combined = n.look.deduplicate_mail;
+        let duplicates_shown = duplicates.is_available(n);
         let mark_label = setting!(
             Reading,
             "mark",
@@ -6106,7 +6246,17 @@ impl SettingsWindow {
                 |n, i| n.settings.attachments_above = i == 1,
             ),
         );
-        let rows = vec![
+        let duplicates_row = duplicates_shown.then(|| {
+            self.setting_row(t, duplicates, |id| {
+                switch(t, id, combined)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner
+                            .update(cx, |n, cx| n.set_deduplicate_mail(!combined, cx));
+                    }))
+            })
+        });
+        let mut rows = vec![
             mark_row,
             self.toggle(
                 t,
@@ -6147,7 +6297,9 @@ impl SettingsWindow {
                 cx,
                 |n| {
                     n.settings.load_images = !n.settings.load_images;
-                    n.original_images = n.settings.load_images;
+                    // The open conversation's follow, except in Spam and Trash.
+                    n.original_images = n.settings.load_images
+                        && !n.mails.get(n.selected).is_some_and(super::reading::in_bin);
                 },
             ),
             self.toggle(
@@ -6167,6 +6319,7 @@ impl SettingsWindow {
             ),
             files_row,
         ];
+        rows.extend(duplicates_row);
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
@@ -6630,6 +6783,58 @@ impl SettingsWindow {
         cx.notify();
     }
 
+    /// Settings › Composing › Addresses: the Default pill on the address new mail from
+    /// `account` starts from, Make default on the others. `id` names the button (and its
+    /// keyboard stop).
+    fn default_from_control(
+        &self,
+        t: &Theme,
+        account: &str,
+        address: &str,
+        is_default: bool,
+        id: gpui::ElementId,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if is_default {
+            return pill(t, &t!("settings-addresses-default"), t.violet)
+                .id(id)
+                .role(Role::Label)
+                .aria_label(t!("settings-addresses-default"))
+                .when_speaking(|d| d.aria_description(t!("settings-addresses-default-detail")))
+                .into_any_element();
+        }
+        let label = setting!(
+            Composing,
+            "address-default",
+            "settings-addresses-make-default",
+            "settings-addresses-default-detail",
+            keywords = ["default", "from", "alias", "identity", "send as"],
+            target_id = |_| "addresses".into(),
+            available = |n| n.settings.accounts.iter().any(|a| !a.aliases.is_empty())
+        )
+        .label();
+        let (account, address) = (account.to_string(), address.to_string());
+        button(t, ButtonKind::Secondary, &label, None)
+            .id(id.clone())
+            .a11y_button(t!("settings-addresses-make-default"))
+            .aria_description(address.clone())
+            .stop(self.stops.get(id, cx), t)
+            .press_soft()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.make_default_from(account.clone(), address.clone(), cx)
+            }))
+            .into_any_element()
+    }
+
+    /// New mail from `account` starts from `address` (`AccountRef::set_default_from`).
+    fn make_default_from(&mut self, account: String, address: String, cx: &mut Context<Self>) {
+        self.set(cx, move |n| {
+            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
+                entry.set_default_from(Some(&address));
+            }
+        });
+    }
+
     /// Takes `address` off the account shown's aliases, and saves it.
     fn remove_alias(&mut self, account: String, address: String, cx: &mut Context<Self>) {
         self.set(cx, move |n| {
@@ -6893,20 +7098,6 @@ impl SettingsWindow {
                 .child(div().w_full().child(self.nickname.clone()))
                 .child(self.stops.reveal_for(&focus, 9., t)),
         );
-        let swatches = {
-            let id = account.id.clone();
-            crate::ui::color_swatches(t, "account-color", account.color.as_deref(), |color| {
-                let id = id.clone();
-                Box::new(cx.listener(move |this, _, _, cx| {
-                    let id = id.clone();
-                    this.set(cx, move |n| {
-                        if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == id) {
-                            entry.set_color(color);
-                        }
-                    });
-                }))
-            })
-        };
         let color_label = setting!(
             Accounts,
             "account-color",
@@ -6921,31 +7112,35 @@ impl SettingsWindow {
             t,
             &color_label,
             &t!("settings-account-color-detail"),
-            swatches
-                .id("account-color-swatches")
-                .role(Role::RadioGroup)
-                .aria_label(color_label.clone()),
+            self.color_choice(
+                t,
+                "account-color",
+                &color_label,
+                true,
+                account.color.as_deref(),
+                cx,
+                {
+                    let id = account.id.clone();
+                    move |this, color, cx| {
+                        let id = id.clone();
+                        this.set(cx, move |n| {
+                            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == id)
+                            {
+                                entry.set_color(color);
+                            }
+                        });
+                    }
+                },
+            ),
         );
         // The colour behind its initials wherever it shows without a photo (its mail
         // included), as a sender's from a click on their avatar.
-        let face_swatches = {
-            let email = account.email.clone();
-            let picked = self
-                .owner
-                .read(cx)
-                .settings
-                .avatar_color(&email)
-                .map(str::to_string);
-            crate::ui::color_swatches(t, "account-face-color", picked.as_deref(), |color| {
-                let email = email.clone();
-                Box::new(cx.listener(move |this, _, _, cx| {
-                    let email = email.clone();
-                    this.set(cx, move |n| {
-                        n.settings.set_avatar_color(&email, color);
-                    });
-                }))
-            })
-        };
+        let face_picked = self
+            .owner
+            .read(cx)
+            .settings
+            .avatar_color(&account.email)
+            .map(str::to_string);
         let face_label = setting!(
             Accounts,
             "account-avatar-color",
@@ -6960,10 +7155,23 @@ impl SettingsWindow {
             t,
             &face_label,
             &t!("settings-account-avatar-color-detail"),
-            face_swatches
-                .id("account-face-swatches")
-                .role(Role::RadioGroup)
-                .aria_label(face_label.clone()),
+            self.color_choice(
+                t,
+                "account-face-color",
+                &face_label,
+                true,
+                face_picked.as_deref(),
+                cx,
+                {
+                    let email = account.email.clone();
+                    move |this, color, cx| {
+                        let email = email.clone();
+                        this.set(cx, move |n| {
+                            n.settings.set_avatar_color(&email, color);
+                        });
+                    }
+                },
+            ),
         );
         // Signing in again: the provider's sign-in, its servers and password, or a token.
         let (provider, provider_name) = provider_of(&account);
@@ -8111,15 +8319,23 @@ impl SettingsWindow {
                 .child(div().w_full().child(self.always_bcc.clone()))
                 .child(self.stops.reveal_for(&focus, 9., t)),
         ));
-        // Gmail's reply-to address for the account's own address.
-        if !account.own.reply_to.is_empty() {
-            rows.push(row(
-                t,
-                &account.email,
-                &t!(
+        // The address new mail starts from (`AccountRef::default_from`); `None` is the
+        // account's own. With aliases, each address can be made the default.
+        let default_from = account.default_from().map(|p| p.address);
+        let choose = !account.aliases.is_empty();
+        // The account's own address: with aliases, or with Gmail's reply-to address for it.
+        if choose || !account.own.reply_to.is_empty() {
+            let own_default = default_from.is_none();
+            let detail = if account.own.reply_to.is_empty() {
+                String::new()
+            } else {
+                t!(
                     "settings-addresses-reply-to",
                     address = &account.own.reply_to
-                ),
+                )
+                .to_string()
+            };
+            let gmail_pill = (!account.own.reply_to.is_empty()).then(|| {
                 pill(t, &t!("settings-addresses-from-gmail"), t.violet)
                     .id("own-address")
                     // The row in words: the address, where replies go, and where from.
@@ -8134,10 +8350,36 @@ impl SettingsWindow {
                             ),
                             t!("settings-addresses-from-gmail")
                         ))
-                    }),
+                    })
+                    .into_any_element()
+            });
+            let default = choose.then(|| {
+                self.default_from_control(
+                    t,
+                    &account.id,
+                    &account.email,
+                    own_default,
+                    "own-default".into(),
+                    cx,
+                )
+            });
+            rows.push(row(
+                t,
+                &account.email,
+                &detail,
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(8.))
+                    .children(default)
+                    .children(gmail_pill),
             ));
         }
         for (i, alias) in account.aliases.iter().enumerate() {
+            let is_default = default_from
+                .as_deref()
+                .is_some_and(|d| d.eq_ignore_ascii_case(&alias.address));
             // What Gmail says of it: where replies go, whether new mail starts from it, and
             // when its mail may fail DMARC (`AccountRef::sent_unaligned`).
             let unaligned = account.sent_unaligned(alias);
@@ -8152,7 +8394,7 @@ impl SettingsWindow {
                     } else {
                         t!("settings-addresses-reply-to", address = &alias.reply_to).to_string()
                     },
-                    if alias.gmail_default {
+                    if alias.gmail_default && is_default {
                         t!("settings-addresses-gmail-default").to_string()
                     } else {
                         String::new()
@@ -8203,7 +8445,7 @@ impl SettingsWindow {
                         t.text3,
                     ))
                 })
-                .when(alias.gmail_default, |d| {
+                .when(alias.gmail_default && is_default, |d| {
                     d.child(meta(t!("settings-addresses-gmail-default"), t.text3))
                 })
                 .into_any_element();
@@ -8250,6 +8492,21 @@ impl SettingsWindow {
                         .into_any_element()
                 }
             };
+            let default = self.default_from_control(
+                t,
+                &account.id,
+                &alias.address,
+                is_default,
+                gpui::ElementId::from(("alias-default", i)),
+                cx,
+            );
+            let control = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(8.))
+                .child(default)
+                .child(control);
             let line = row_with(t, label, "", control);
             // Its mail may be treated as spam: a callout across the row, under it.
             rows.push(if unaligned {
@@ -11833,6 +12090,10 @@ fn colors_name(colors: Colors) -> SharedString {
         Colors::Nord => t!("settings-colors-nord"),
         Colors::JetBrains => t!("settings-colors-jetbrains"),
         Colors::Meridian => t!("settings-colors-meridian"),
+        Colors::Catppuccin => t!("settings-colors-catppuccin"),
+        Colors::TokyoNight => t!("settings-colors-tokyonight"),
+        Colors::Gruvbox => t!("settings-colors-gruvbox"),
+        Colors::RosePine => t!("settings-colors-rosepine"),
         Colors::Custom => t!("settings-colors-custom"),
     }
 }
@@ -13124,6 +13385,7 @@ mod provider_tests {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             mailboxes: Default::default(),
+            default_from: String::new(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),

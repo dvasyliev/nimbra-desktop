@@ -163,5 +163,8 @@ list-row-group-a11y = Groupe
 list-group-back = Retour à la boîte de réception
 list-row-invite-a11y = Invitation
 list-row-attachments-a11y = Pièces jointes
+list-row-note-a11y = Note : { $note }
 list-loading-a11y = Chargement du courrier
 list-loading-more-a11y = Chargement d’autres conversations
+
+list-duplicate-also-in = Aussi dans { $accounts }

@@ -261,3 +261,4 @@ app-cooldown-body = { $account } がメールサービスの上限に達しま�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 会話
+app-file-window-failed = ファイルの選択画面を開けませんでした：{ $error }

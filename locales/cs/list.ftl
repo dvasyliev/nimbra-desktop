@@ -169,5 +169,8 @@ list-row-group-a11y = Skupina
 list-group-back = Zpět do doručené pošty
 list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
+list-row-note-a11y = Poznámka: { $note }
 list-loading-a11y = Načítání pošty
 list-loading-more-a11y = Načítání dalších konverzací
+
+list-duplicate-also-in = Také v { $accounts }

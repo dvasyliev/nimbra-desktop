@@ -263,6 +263,13 @@ reading-source-truncated = Viser de første 256 KB for å holde visningen rask. 
 reading-source-too-large = Denne meldingen er større enn 10 MB, så den ble ikke kopiert til utklippstavlen. Bruk Lagre kildekode i stedet.
 reading-source-copied = Kildekode kopiert
 reading-source-saved = Lagret { $name }
+notes-add = Legg til notat
+notes-edit = Rediger notat
+notes-placeholder = Skriv et notat til deg selv …
+notes-save = Lagre notat
+notes-delete = Slett notat
+notes-deleted = Notat slettet
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] Vis { $n } vedlegg til
     }
 reading-labels-a11y = Etiketter
+
+reading-also-in = Også i { $accounts }

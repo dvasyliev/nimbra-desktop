@@ -268,3 +268,4 @@ app-cooldown-body = { $account } a atteint la limite de son service de messageri
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversations
+app-file-window-failed = Impossible d’ouvrir la fenêtre de fichiers : { $error }

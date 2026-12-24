@@ -155,5 +155,8 @@ list-row-group-a11y = Grupp
 list-group-back = Tillbaka till Inkorg
 list-row-invite-a11y = Inbjudan
 list-row-attachments-a11y = Bilagor
+list-row-note-a11y = Anteckning: { $note }
 list-loading-a11y = Läser in e-post
 list-loading-more-a11y = Läser in fler konversationer
+
+list-duplicate-also-in = Även i { $accounts }

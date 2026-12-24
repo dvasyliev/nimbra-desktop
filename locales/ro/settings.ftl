@@ -141,7 +141,7 @@ settings-mail-app-not-made =
 settings-sign-out = Deconectează
 # { $email } is the account's address.
 settings-sign-out-title = Vă deconectați de la { $email }?
-settings-sign-out-detail = Nimbra se deconectează de la cont și îi șterge mesajele de pe acest { -device }. Mesajele de pe server și celelalte conturi rămân neschimbate.
+settings-sign-out-detail = Nimbra se deconectează de la cont și îi șterge mesajele și notele tale despre ele de pe acest { -device }. Mesajele de pe server și celelalte conturi rămân neschimbate.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Dezactivați contul
@@ -230,6 +230,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Personalizat
 settings-custom-start = Pornește de la
 settings-custom-start-detail = Copiază culorile deschise și închise ale unui set, ca să le schimbi de acolo
@@ -319,6 +323,8 @@ settings-priority-how = Ca să adaugi un expeditor, deschide un e-mail de la el 
 settings-priority-none = Niciun expeditor prioritar
 settings-priority-remove = Elimină
 settings-priority-count-none = Niciunul
+settings-deduplicate-mail = Combină e-mailurile duplicat
+settings-deduplicate-mail-detail = Când același e-mail ajunge în mai multe conturi ale tale, Toate inboxurile îl afișează pe un singur rând și primești o singură notificare. Ce faci cu el se aplică tuturor copiilor.
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.
@@ -425,6 +431,9 @@ settings-addresses-via = Prin { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Din { $server }
 settings-addresses-gmail-default = Mesajele noi pornesc de la ea, ca în Gmail.
+settings-addresses-default = Implicită
+settings-addresses-make-default = Setează ca implicită
+settings-addresses-default-detail = Mesajele noi pornesc de la ea, în acest cont și în Toate inboxurile.
 settings-addresses-remove = Elimină adresa
 settings-addresses-unaligned = Gmail o trimite de pe propriile servere, așa că unii destinatari o pot trata ca spam. În Gmail, trimiteți-o prin serverul ei SMTP sau adăugați Gmail în SPF și DKIM pentru domeniul ei.
 settings-addresses-add-gmail = Adaugă o adresă
@@ -976,6 +985,11 @@ settings-openpgp-verify-detail = Rugați persoana să vi-o citească pe a sa, î
 settings-openpgp-mark-verified = Marchează ca verificată
 settings-openpgp-remove-key-ask = Eliminați cheia pentru { $address }?
 settings-openpgp-remove-key-detail = Mesajele către { $address } nu pot fi criptate până când Nimbra nu are din nou o cheie pentru această adresă.
+settings-notes = Note
+settings-row-notes = Afișează notele în listă
+settings-row-notes-detail = Arată fiecare notă sub e-mailul ei din listă.
+settings-note-color = Culoarea notelor
+settings-note-color-detail = Pentru notele din listă și din e-mailurile deschise.
 settings-attachment-reminder = Memento pentru atașamente
 settings-attachment-reminder-detail = Înainte de trimitere, întreabă când mesajul pomenește un atașament, dar nu are.
 settings-compose-in-window = Deschide mesajele noi și răspunsurile într-o fereastră nouă

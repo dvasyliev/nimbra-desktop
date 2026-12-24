@@ -304,3 +304,4 @@ app-cooldown-body = Účet { $account } dosáhl limitu své poštovní služby. 
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Konverzace
+app-file-window-failed = Okno se soubory nešlo otevřít: { $error }

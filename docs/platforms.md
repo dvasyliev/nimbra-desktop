@@ -47,7 +47,7 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/tray_badge_windows.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button and on the tray icon | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
 | Open at login | `src/system.rs`, `src/freedesktop.rs` | Login Items | not yet | an XDG autostart entry |
-| Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
+| Sidebar glass | `src/blur.rs`, `src/wallpaper.rs`, `src/wallpaper_windows.rs`, `src/erase.rs` | blurred wallpaper | blurred wallpaper, drawn by the app; flat without transparency effects | the desktop's blur on Wayland, else flat |
 | Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager, or itself for the tarball and the AppImage |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
@@ -79,9 +79,14 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | Right-click | the web view's own menu | the web view's own menu | Nimbra's own menu (`Menu::Email`): Open link, Copy link, Copy, Select all; never WebKit's |
 
 WPE's glue (`wpe/glue.c`, and printing's `print_linux/wpe_print.c`) is C, built by
-`build.rs` into a static library linked into the app with WPE WebKit (`wpe-webkit-2.0`,
+`build.rs` into a shared library, `libnimbra_wpe.so`, that links WPE WebKit (`wpe-webkit-2.0`,
 `wpe-platform-2.0` and `wpe-platform-headless-2.0` in pkg-config, from `NIMBRA_WPE_DIR`
-first when it is set). A build without WPE WebKit's files still builds, with no web views.
+first when it is set) and is left beside the binary. The app opens it at its first web view
+(`wpe/loader.rs`), so WebKit costs a launch nothing: from `../lib/nimbra` (the packages), else
+from beside the binary (a build run in place), and only the one of its own build (both carry
+an id made from the glue's sources: a package updated while Nimbra runs replaces the file).
+When it can't, the log says why and emails show in Nimbra's own reader. A build without WPE
+WebKit's files still builds, with no web views.
 WPE WebKit always runs its web and network processes in bubblewrap, and ends the app when
 it can't start them: before the first view, Nimbra checks that `/usr/bin/bwrap` and
 `/usr/bin/xdg-dbus-proxy` are there and that bubblewrap runs (`wpe::sandbox`). If not, it
@@ -303,15 +308,20 @@ empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), 
 set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
 first when there is one. Physical hardware never reports that vendor, so nothing changes there.
 
-WPE WebKit draws the emails and the editor on a GPU of its own choosing unless the app names
-one, and its choice (Mesa's default render node) can be the processor's graphics on a PC that
-also has a graphics card. With more than one GPU, the app names the windows' one
-(`webview::wpe::gpu`): `GPUI_DEVICE_ID`'s when set, else the display server's (GPUI's
-`compositor_gpu`, Nimbra's patch). WebKit then hands frames over as linear ARGB8888 GPU
-buffers (`glue.c` offers that one format) instead of shared memory, read the same way. With
-one GPU nothing is named and frames come in shared memory, as before. The log says which
-(`emails' frames come in …`). WebKit's own `WPE_DRM_DEVICE=/dev/dri/renderD128` forces the
-GPU-buffer path on any machine, to try it.
+WPE WebKit draws emails with the processor, straight into shared memory: the app reads the
+pixels back anyway, and drawing them on the GPU costs tens of megabytes a page. The editor is
+drawn on the GPU, and so is an email with 3D transforms or `backdrop-filter`, which the
+processor would draw differently (`needs_gpu` in `webview::wpe::view`); such an email's
+frames are held to 60 a second (`pace_rendered` in `glue.c`).
+
+That GPU is of WebKit's own choosing unless the app names one, and its choice (Mesa's default
+render node) can be the processor's graphics on a PC that also has a graphics card. With more
+than one GPU, the app names the windows' one (`webview::wpe::gpu`): `GPUI_DEVICE_ID`'s when
+set, else the display server's (GPUI's `compositor_gpu`, Nimbra's patch). WebKit then hands
+frames over as linear ARGB8888 GPU buffers (`glue.c` offers that one format) instead of shared
+memory, read the same way. With one GPU nothing is named and frames come in shared memory, as
+before. The log says which (`web views' frames come in …`). WebKit's own
+`WPE_DRM_DEVICE=/dev/dri/renderD128` forces the GPU-buffer path on any machine, to try it.
 
 ### Wayland
 
@@ -331,7 +341,7 @@ or an attachment's app Nimbra opens still gets the session's Wayland display. Wh
 | Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run. A window's last row or column of pixels can be half in it (751 points at 1.5 are 1126.5 pixels): each window draws its colour a point past its edges, under the rest (`ui::backdrop`) |
 | The print dialog (the desktop portal's) | over the window that asked, by its X11 id | over the window that asked, by a handle exported for it (xdg-foreign, `print_linux::parent`); the main window when that is a pop-up (`popup::anchored_popup`), which can't be exported. On its own where the desktop exports nothing |
 | Bringing the window forward (a second launch, the tray, a notification) | X11 focus | an xdg-activation request with the token of what the person acted on, when there is one (`activation`): a second launch hands over its `XDG_ACTIVATION_TOKEN` (or `DESKTOP_STARTUP_ID`) with its links (`one_instance`), a notification server sends `ActivationToken` before the click, a tray that makes one (KDE's) calls `ProvideXdgActivationToken`. Without one, most compositors mark the window as wanting attention rather than raising it |
-| Blur behind the window | none: the windows are opaque, the sidebar solid (`ui::main_window_background`) | the same |
+| Blur behind the window | none: the windows are opaque (`ui::main_window_background`), and the app draws the blurred desktop picture in the sidebar itself (`wallpaper_windows`) | behind the sidebar only (`erase::sidebar`), where the desktop says it blurs (`gpui_platform_linux::background_blur`, followed as it changes); else as on X11 |
 
 Unchanged on Wayland, through GPUI and D-Bus: the clipboard (and the primary selection),
 the input method (text-input-v3), cursor shapes, files dropped on the window, the file
@@ -343,8 +353,10 @@ CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (ar
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
 dependencies resolve, and uploads them as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
 `check-rpm` then installs the .rpm in a `fedora:latest` container and checks that every
-library the binary links resolves. Both jobs that build take WPE WebKit (below) from its
-release, checked by the SHA-256 in `linux/wpe.lock`; no Linux job builds WebKit.
+library the binary and WPE WebKit link resolves. Both checks also open an email of the sample
+mail (`scripts/check-opens-email.sh`), as Nimbra starts without WPE WebKit too. Both jobs that
+build take WPE WebKit (below) from its release, checked by the SHA-256 in `linux/wpe.lock`; no
+Linux job builds WebKit.
 
 ### WPE WebKit
 
@@ -400,6 +412,14 @@ look for the module beside itself, and for the dictionaries where the system kee
 .rpm `(hunspell-en-US or myspell-en_US)` (Fedora's and openSUSE's names), the PKGBUILD has
 `hunspell-en_us` as an optional dependency.
 
+FreeType is the system's too, but not the headers WebKit is built with. FreeType 2.13.0 made
+the structs color emoji fonts in the COLRv1 format are read into larger, under the same
+library name, so a WebKit built with Ubuntu 22.04's headers (2.11.1) crashed on the first
+emoji where the library is newer and the emoji font is COLRv1 (Fedora). The script builds with
+FreeType 2.13.3's headers, pinned by their SHA-256, and `patches/wpewebkit-colrv1.patch` stops
+a build with older ones and leaves COLRv1 fonts' colors out where the system's library is older
+than 2.13 (Ubuntu 22.04, Debian 12), whose own emoji fonts are bitmaps.
+
 It is built once per version, not on every push (a WebKit build takes hours), and pinned:
 
 - `linux/wpe.lock` names the version, its tarball's SHA-256, a build number (a new one for a
@@ -445,9 +465,9 @@ podman run --rm -v "$PWD:/src:ro" -v "$PWD/target/wpe:/work" -w /src -e HOME=/wo
 ```
 
 On Arch or openSUSE Tumbleweed, the system's WPE WebKit (`wpewebkit`, `wpewebkit-devel`)
-builds and runs Nimbra with no script. The packs set the binary's RUNPATH to
-`$ORIGIN/../lib/nimbra` (`patchelf`) when it links WPE WebKit; `NIMBRA_WPE_DIR` names the
-folder (by default the pinned one, from `scripts/wpe-fetch.sh`). To check a change to the
+builds and runs Nimbra with no script. The packs take the `libnimbra_wpe.so` beside the
+binary, and refuse one of another build; `NIMBRA_WPE_DIR` names WPE WebKit's folder (by
+default the pinned one, from `scripts/wpe-fetch.sh`). To check a change to the
 build script, options or patches, build it in the container as above
 (`NIMBRA_WPE_KEEP_WORK=1` keeps the build folder, `NIMBRA_WPE_RESUME=1` goes on with it after
 a failure, and `NIMBRA_WPE_JOBS` sets the compile jobs).
@@ -455,8 +475,8 @@ a failure, and `NIMBRA_WPE_JOBS` sets the compile jobs).
 ### Packages
 
 `scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`.
-When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` (the folder
-`scripts/wpe-build.sh` makes, without its headers), and the binary's RUNPATH points there.
+When the binary is built with WPE WebKit, each carries it in `lib/nimbra` beside `bin/` (the
+folder `scripts/wpe-build.sh` makes, without its headers), with `libnimbra_wpe.so`.
 
 - `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
   the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
@@ -504,8 +524,8 @@ app, the log folder) get those back (`restore_host_environment`, in the GPUI pat
 they never load the AppImage's libraries. Links go through the system's `xdg-open` there,
 not GIO, whose launcher (`gio-launch-desktop`) is not inside. WPE WebKit (from
 `NIMBRA_WPE_DIR`, or the pinned one) goes in `usr/lib` as it is and finds its helpers in
-`usr/lib/wpe-webkit-2.0` by itself; its sandbox needs the system's `bwrap` and
-`xdg-dbus-proxy`. `check-appimage` (`scripts/check-appimage.sh`) runs it on Fedora, Debian
+`usr/lib/wpe-webkit-2.0` by itself, and `libnimbra_wpe.so` in `usr/lib/nimbra`; its sandbox
+needs the system's `bwrap` and `xdg-dbus-proxy`. `check-appimage` (`scripts/check-appimage.sh`) runs it on Fedora, Debian
 12 and 13, and openSUSE, and on Arch for x86_64, with no WPE WebKit installed: every
 library resolves, and Nimbra starts with its web engine's processes. In CI's containers
 bubblewrap can't make namespaces, so there the check turns WPE WebKit's sandbox off

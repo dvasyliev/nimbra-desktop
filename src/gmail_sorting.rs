@@ -79,6 +79,10 @@ mod tests {
             serde_json::from_str(r#"{"id":"gmail-sorting-test","email":"me@example.com"}"#)
                 .expect("a Gmail account, as an older settings file has it");
         let mut settings = Settings::default();
+        assert!(!settings.has_split(&account), "no categories until chosen");
+        settings
+            .inbox_categories
+            .insert(account.id.clone(), CategoryStyle::Categories);
         assert!(settings.has_split(&account), "Gmail's categories show");
         assert!(!sorts(&settings, &account), "nothing is moved unasked");
         set(&account.id, true);

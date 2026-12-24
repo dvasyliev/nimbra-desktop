@@ -616,6 +616,9 @@ impl Nimbra {
             }
             Event::Woke | Event::Online => self.check_when_settled(cx),
             Event::DisplayOptions => self.display_options_changed(cx),
+            #[cfg(target_os = "windows")]
+            Event::Wallpaper => self.notify_sidebar(cx),
+            Event::Notes => cx.refresh_windows(),
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.
             Event::BadgeSetting => {
@@ -827,7 +830,7 @@ impl Nimbra {
 
     /// Archive or Mark as Read from a notification does what the same action does in the
     /// app, to the thread and account the notification is about; a click opens it.
-    fn answer_notification(
+    pub(super) fn answer_notification(
         &mut self,
         account: Option<String>,
         thread: String,
@@ -848,7 +851,9 @@ impl Nimbra {
             return;
         }
         if let Some(row) = self
-            .row_of(&thread, &account)
+            .mails
+            .iter()
+            .position(|m| m.matches_copy(&self.account_id, &account, &thread))
             .filter(|row| !self.done[*row] && self.visible().contains(row))
         {
             match change {
@@ -857,9 +862,16 @@ impl Nimbra {
                     self.remove_quietly(row, change, cx);
                     return;
                 }
+                mail::Change::Trash => {
+                    self.remove_quietly(row, change, cx);
+                    return;
+                }
                 mail::Change::MarkRead => {
                     self.set_unread(row, false, cx);
-                    crate::notify::withdraw(&account, &thread);
+                    for (dup_account, dup_id) in self.mails[row].all_copy_targets(&self.account_id)
+                    {
+                        crate::notify::withdraw(dup_account, dup_id);
+                    }
                     return;
                 }
                 _ => {}
@@ -882,20 +894,26 @@ impl Nimbra {
         };
         // The new mail kept for when its mailbox opens (`arrived`), and the lists kept for a
         // return, follow the change: they would show it as it came in.
-        let shown = &self.account_id;
+        let is = |m: &Mail| {
+            m.id.as_deref() == Some(thread.as_str())
+                && m.account.as_ref().unwrap_or(&self.account_id) == &account
+        };
+        let kept = self.cache.values().flatten().find(|m| is(m)).cloned();
         let arrived = self.pending.rows_of(&account, &thread).next().cloned();
-        let known = arrived.or_else(|| {
-            self.cache.values().flatten().find_map(|m| {
-                (m.id.as_deref() == Some(thread.as_str())
-                    && m.account.as_ref().unwrap_or(shown) == &account)
-                    .then(|| m.clone())
-            })
-        });
-        if let Some(mut mail) = known {
-            mail.account = Some(account.clone());
-            self.change_unlisted(&mail, &account, change, cx);
-        } else {
+        let Some(mut mail) = arrived.or(kept) else {
             self.sync_thread(client, account, thread, change, false, cx);
+            return;
+        };
+        mail.account = Some(account.clone());
+        // Where the list shows it as one row with other accounts' copies, it is one here too.
+        let copies = if self.look.deduplicate_mail {
+            self.copies_elsewhere(&mail)
+        } else {
+            Vec::new()
+        };
+        self.change_unlisted(&mail, &account, change, cx);
+        for copy in copies {
+            self.change_copy(&copy, change, cx);
         }
     }
 
@@ -1020,14 +1038,27 @@ impl Nimbra {
         }
         let shown = (self.connection.is_some() && !off_badge(&self.settings, &self.account_id))
             .then(|| self.inbox_unread());
-        badge(
+        let raw = badge(
             self.settings.badge_count,
             &self.account_id,
             shown,
             &self.account_unread,
             &self.unread_elsewhere,
             |id| self.others.contains_key(id) && !off_badge(&self.settings, id),
-        )
+        );
+        // With an account off the badge, its copies are not in the number: which of the
+        // unread are extra is not known, and mail is never left uncounted.
+        let all = self
+            .settings
+            .accounts
+            .iter()
+            .all(|a| !off_badge(&self.settings, &a.id));
+        let extra = if self.look.deduplicate_mail && all {
+            self.duplicate_unread_overlap
+        } else {
+            0
+        };
+        raw.saturating_sub(extra)
     }
 
     /// Whether the badge counts every folder now, so each account's unread outside its
@@ -1209,6 +1240,8 @@ impl Nimbra {
             cx.defer(move |cx| {
                 main.update(cx, |_, window, _| {
                     crate::blur::apply(window, crate::ui::sidebar_blur());
+                    #[cfg(target_os = "linux")]
+                    window.set_background_appearance(crate::ui::main_window_background());
                 })
                 .ok();
             });

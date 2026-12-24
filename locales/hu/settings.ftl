@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Kijelentkezés
 # { $email } is the account's address.
 settings-sign-out-title = Kijelentkezik ebből: { $email }?
-settings-sign-out-detail = A Nimbra kijelentkezik belőle, és törli a leveleit ezen a { -device }. A szerveren lévő levelei és a többi fiókja változatlanok maradnak.
+settings-sign-out-detail = A Nimbra kijelentkezik belőle, és törli a leveleit és a hozzájuk írt jegyzeteit ezen a { -device }. A szerveren lévő levelei és a többi fiókja változatlanok maradnak.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Fiók kikapcsolása
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridián
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Egyéni
 settings-custom-start = Kiindulás
 settings-custom-start-detail = Átmásolja egy készlet világos és sötét színeit, hogy onnan módosítsa őket
@@ -314,6 +318,8 @@ settings-priority-how = Feladó hozzáadásához nyisd meg egy levelét, és vá
 settings-priority-none = Nincs kiemelt feladó
 settings-priority-remove = Eltávolítás
 settings-priority-count-none = Nincs
+settings-deduplicate-mail = Ismétlődő e-mailek összevonása
+settings-deduplicate-mail-detail = Ha ugyanaz az e-mail több fiókjába is megérkezik, az Összes bejövő nézetben egyetlen sorként jelenik meg, és csak egy értesítés érkezik róla. Amit vele tesz, az minden másolatra érvényes.
 settings-pictures = Profilképek
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = Szerver: { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Forrás: { $server }
 settings-addresses-gmail-default = Az új üzenetek erről a címről indulnak, mint a Gmailben.
+settings-addresses-default = Alapértelmezett
+settings-addresses-make-default = Legyen alapértelmezett
+settings-addresses-default-detail = Az új üzenetek erről a címről indulnak, ebben a fiókban és az Összes bejövőben is.
 settings-addresses-remove = Cím eltávolítása
 settings-addresses-unaligned = A Gmail a saját szervereiről küldi, ezért egyes címzettek spamnek tekinthetik. A Gmailben küldje a cím saját SMTP-szerverén keresztül, vagy adja hozzá a Gmailt a domain SPF- és DKIM-rekordjaihoz.
 settings-addresses-add-gmail = Cím hozzáadása
@@ -976,6 +985,11 @@ settings-openpgp-verify-detail = Kérje meg, hogy olvassa fel Önnek a sajátjá
 settings-openpgp-mark-verified = Megjelölés ellenőrzöttként
 settings-openpgp-remove-key-ask = Eltávolítja ennek a címnek a kulcsát: { $address }?
 settings-openpgp-remove-key-detail = Nem lehet titkosítani a leveleket ide: { $address }, amíg a Nimbrának nem lesz újra kulcsa ehhez a címhez.
+settings-notes = Jegyzetek
+settings-row-notes = Jegyzetek megjelenítése a listában
+settings-row-notes-detail = A listában minden levél alatt megmutatja a jegyzetét.
+settings-note-color = Jegyzetek színe
+settings-note-color-detail = A listában és a megnyitott levelekben lévő jegyzetekhez.
 settings-attachment-reminder = Csatolmány-emlékeztető
 settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.
 settings-compose-in-window = Új üzenetek és válaszok megnyitása új ablakban

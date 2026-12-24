@@ -268,3 +268,4 @@ app-cooldown-body = Ο λογαριασμός { $account } έφτασε το ό�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Συζητήσεις
+app-file-window-failed = Δεν ήταν δυνατό το άνοιγμα του παραθύρου αρχείων: { $error }

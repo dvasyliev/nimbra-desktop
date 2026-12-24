@@ -77,9 +77,13 @@ pub fn zoom_for(size: crate::settings::TextSize) -> f32 {
 /// that still runs past the view (something placed outside the body) is as tall as it
 /// scrolls. An email that makes its page or body as tall as the view (`height:100%`) is
 /// measured at its own height, or it could never get shorter than the view once was.
+/// It answers 0, no height yet, until the email's page is there and read to its end (its
+/// pictures may still be on their way): the empty page a new view starts with has a height
+/// too, but not the policy `document` gives every email.
 /// Run by the app, not the mail; fixed text.
 const MEASURE: &str = "(function(){var d=document.documentElement,b=document.body;\
-if(!b)return 0;var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
+if(!b||document.readyState=='loading'||!d.querySelector('meta[http-equiv]'))return 0;\
+var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
 return k.map(function(p){return [n.style.getPropertyValue(p),n.style.getPropertyPriority(p)];});});\
 e.forEach(function(n){k.forEach(function(p){n.style.setProperty(p,'auto','important');});});\
 var s=getComputedStyle(d),r=b.getBoundingClientRect(),y=window.scrollY;\
@@ -535,6 +539,11 @@ pub fn follow_pressed_link(link: &str, account: Option<String>, window: gpui::An
     }
 }
 
+/// Whether an email's web view is a native one that sits over everything the app draws, so it
+/// has to go for a sheet or menu to show. Not on Linux: the app draws the email itself
+/// (`wpe`), and what it draws after it is over it.
+pub const OVER_THE_APP: bool = !cfg!(target_os = "linux");
+
 mod shallow;
 pub(crate) use shallow::shallow;
 
@@ -639,6 +648,13 @@ mod tests {
         for bad in ["0", "-3", "null", "\"x\"", "NaN", "Infinity", ""] {
             assert_eq!(measured(bad, 1.), None, "{bad}");
         }
+    }
+
+    /// Without it an email would never get a height, nor show.
+    #[test]
+    fn an_emails_page_has_the_policy_its_height_waits_for() {
+        assert!(MEASURE.contains("!d.querySelector('meta[http-equiv]'))return 0;"));
+        assert!(document("", false).contains("<meta http-equiv="));
     }
 
     #[test]

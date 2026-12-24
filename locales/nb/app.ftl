@@ -268,3 +268,4 @@ app-cooldown-body = { $account } har nådd grensen til e-posttjenesten sin. Nimb
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Samtaler
+app-file-window-failed = Kunne ikke åpne filvinduet: { $error }

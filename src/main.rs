@@ -22,6 +22,7 @@ mod composer_place;
 mod csd;
 mod data;
 mod daylight;
+mod dedup;
 // How the interface follows the system's text size and contrast (Settings › Appearance).
 mod display_prefs;
 // Windows' accessibility display settings, read and watched.
@@ -55,10 +56,12 @@ mod mail_views;
 mod mcp;
 mod memory;
 mod news;
+mod notes;
 mod notify;
 mod one_instance;
 mod paste_media;
 mod pending;
+mod picker;
 mod place;
 mod popup;
 mod print;
@@ -103,6 +106,9 @@ mod ui;
 mod update;
 mod usage;
 mod wallpaper;
+// The same on Windows, drawn by the app (its tests run everywhere).
+#[cfg(any(test, target_os = "windows"))]
+mod wallpaper_windows;
 mod webkeys;
 // Tests have the stand-in web view on the Mac (`webview`), and leave the real one's helpers unused.
 #[cfg_attr(all(target_os = "macos", test), allow(dead_code))]
@@ -164,6 +170,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "code",
     "layers",
     "pencil",
+    "sticky-note",
     "palette",
     "bell-off",
     "eye-off",
@@ -712,6 +719,7 @@ pub fn apply_shortcuts(cx: &mut App) {
     input::bind_keys(cx);
     cx.bind_keys(app::compose_pill_bindings());
     cx.bind_keys(app::label_sheet_bindings());
+    cx.bind_keys(app::space_sheet_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
     // Tab into the open conversation and through it; before the table, as below.
@@ -811,6 +819,12 @@ fn main() {
     update::remove_replaced();
     // Reads the account's sign-in and mail while the app and its window start.
     app::prefetch();
+    // Whether WebKit's sandbox runs here, tried while the window is made: the first web view
+    // waits for the answer.
+    #[cfg(target_os = "linux")]
+    let _ = std::thread::Builder::new()
+        .name("nimbra-sandbox".into())
+        .spawn(webview::wpe::chosen);
     // Assistants, if the user turned them on (`mcp`): their own thread.
     mcp::start_if_on();
     // The desktop widgets ask the running app what to show.
@@ -865,8 +879,6 @@ fn main() {
                 ),
             ])
             .expect("bundled fonts should load");
-        // Where Geist's capitals sit in a line, so avatars centre their initials.
-        crate::ui::measure_capitals(cx);
 
         // Arrows and the like go to a web view that has the keyboard, not through GPUI.
         webkeys::install();
@@ -1011,6 +1023,9 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
                 )
             },
             |window, cx| {
+                // Where Geist's capitals sit in a line, so avatars centre their initials. Not
+                // before the window is made: it waits for the system's fonts (Linux).
+                crate::ui::measure_capitals(cx);
                 blur::apply(window, crate::ui::sidebar_blur());
                 // The desktop switching between light and dark (macOS tells the app
                 // through AppKit, `integration`).
@@ -1050,6 +1065,7 @@ mod tests {
         let mut keymap = Keymap::new(input::bindings());
         keymap.add_bindings(app::compose_pill_bindings());
         keymap.add_bindings(app::label_sheet_bindings());
+        keymap.add_bindings(app::space_sheet_bindings());
         keymap.add_bindings(app::reader_key_bindings());
         keymap.add_bindings(shortcuts::bindings(&Default::default()));
         keymap.add_bindings(fixed_bindings());
@@ -1171,6 +1187,20 @@ mod tests {
             run(&keymap, &[shortcuts::MODAL, "TextInput"], &["escape"]),
             ["nimbra::Dismiss"]
         );
+    }
+
+    #[test]
+    fn letters_typed_while_the_editor_loads_are_not_answers() {
+        let keymap = keymap();
+        for key in ["r", "a", "f"] {
+            let loading = ["Composer", shortcuts::EDITOR_LOADING];
+            assert!(run(&keymap, &loading, &[key]).is_empty(), "{key}");
+            // Outside the message, or with the editor there (an email clicked keeps the
+            // app's own focus in it), they answer.
+            for path in [&["Composer"][..], &["Composer", shortcuts::EDITOR]] {
+                assert_eq!(run(&keymap, path, &[key]).len(), 1, "{key} {path:?}");
+            }
+        }
     }
 
     #[test]

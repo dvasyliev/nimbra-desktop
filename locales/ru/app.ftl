@@ -292,3 +292,4 @@ app-cooldown-body = { $account } достиг лимита своего почт
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Цепочки
+app-file-window-failed = Не удалось открыть окно выбора файлов: { $error }

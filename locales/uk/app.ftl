@@ -282,3 +282,4 @@ app-cooldown-body = { $account } досяг ліміту своєї поштов
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Розмови
+app-file-window-failed = Не вдалося відкрити вікно вибору файлів: { $error }

@@ -155,5 +155,8 @@ list-row-group-a11y = Gruppe
 list-group-back = Zurück zum Posteingang
 list-row-invite-a11y = Einladung
 list-row-attachments-a11y = Anhänge
+list-row-note-a11y = Notiz: { $note }
 list-loading-a11y = E-Mails werden geladen
 list-loading-more-a11y = Weitere Konversationen werden geladen
+
+list-duplicate-also-in = Auch in { $accounts }

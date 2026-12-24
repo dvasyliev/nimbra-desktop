@@ -263,6 +263,13 @@ reading-source-truncated = Affichage des 256 premiers Ko pour garder l’interfa
 reading-source-too-large = Ce message dépasse 10 Mo et n’a pas été copié dans le presse-papiers. Utilisez Enregistrer la source.
 reading-source-copied = Source copiée
 reading-source-saved = Enregistré : { $name }
+notes-add = Ajouter une note
+notes-edit = Modifier la note
+notes-placeholder = Écrivez-vous une note…
+notes-save = Enregistrer la note
+notes-delete = Supprimer la note
+notes-deleted = Note supprimée
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] Afficher { $n } autres pièces jointes
     }
 reading-labels-a11y = Libellés
+
+reading-also-in = Aussi dans { $accounts }

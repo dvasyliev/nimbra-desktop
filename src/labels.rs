@@ -1089,12 +1089,29 @@ impl Nimbra {
                 if !this.came_back(going, result.as_ref().err(), cx)
                     && let Err(error) = result
                 {
-                    this.fail(error, cx);
+                    this.fail_change(error, cx);
                 }
             })
             .ok();
         })
         .detach();
+    }
+
+    /// The thread is back in the inbox (or in line for it, offline) after Undo of a move to
+    /// a label: the label comes off now. Not before: on IMAP a label is a folder, and a
+    /// message in no folder goes to Archive, which not every server has or lets be made.
+    pub(super) fn unlabel_undone(&mut self, account: &str, id: &str, cx: &mut Context<Self>) {
+        let key = (id.to_string(), account.to_string());
+        let Some(label) = self.unlabelling.remove(&key) else {
+            return;
+        };
+        // Moved there again meanwhile: it stays.
+        if self.moved.get(&key) == Some(&label) {
+            return;
+        }
+        if let Some(client) = self.client_for(Some(account)) {
+            self.unlabel(client, key.1, key.0, label, cx);
+        }
     }
 
     /// Opens the label sheet to edit a label: its own name in the field, the label it is
@@ -1741,13 +1758,18 @@ impl Nimbra {
     /// `label_colors::PALETTE`, the one picked ringed. Under it, where the colour is kept
     /// when not on the mail server.
     fn color_choice(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let swatches =
-            crate::ui::color_swatches(t, "label-color", self.label_color.as_deref(), |color| {
+        let swatches = crate::ui::color_swatches(
+            t,
+            "label-color",
+            true,
+            self.label_color.as_deref(),
+            |color| {
                 Box::new(cx.listener(move |this, _, _, cx| {
                     this.label_color = color.map(str::to_string);
                     cx.notify();
                 }))
-            });
+            },
+        );
         div()
             .flex()
             .flex_col()
@@ -2225,7 +2247,7 @@ impl Nimbra {
                     this.notice = Some(t!("labels-leaving-offline"));
                     cx.notify();
                 } else {
-                    this.fail(error, cx);
+                    this.fail_change(error, cx);
                 }
             })
             .ok();
@@ -2296,7 +2318,7 @@ impl Nimbra {
                 if !this.came_back(going, result.as_ref().err(), cx)
                     && let Err(error) = result
                 {
-                    this.fail(error, cx);
+                    this.fail_change(error, cx);
                 }
             })
             .ok();

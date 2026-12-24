@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Logga ut
 # { $email } is the account's address.
 settings-sign-out-title = Logga ut från { $email }?
-settings-sign-out-detail = Nimbra loggar ut från kontot och raderar dess e-post från din { -device }. E-posten på servern och dina andra konton påverkas inte.
+settings-sign-out-detail = Nimbra loggar ut från kontot och raderar dess e-post och dina anteckningar om den från din { -device }. E-posten på servern och dina andra konton påverkas inte.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Slå av konto
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Anpassad
 settings-custom-start = Utgå från
 settings-custom-start-detail = Kopierar en uppsättnings ljusa och mörka färger att ändra därifrån
@@ -314,6 +318,8 @@ settings-priority-how = Öppna ett mejl från avsändaren och välj Prioritera i
 settings-priority-none = Inga prioriterade avsändare
 settings-priority-remove = Ta bort
 settings-priority-count-none = Inga
+settings-deduplicate-mail = Slå ihop duplicerade mejl
+settings-deduplicate-mail-detail = När samma mejl når flera av dina konton visas det som en rad i Alla inkorgar och du aviseras bara en gång. Det du gör med det gäller alla kopior.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = Via { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Från { $server }
 settings-addresses-gmail-default = Nya meddelanden utgår från den, som i Gmail.
+settings-addresses-default = Standard
+settings-addresses-make-default = Gör till standard
+settings-addresses-default-detail = Nya meddelanden utgår från den, i det här kontot och i Alla inkorgar.
 settings-addresses-remove = Ta bort adress
 settings-addresses-unaligned = Gmail skickar från sina egna servrar, så vissa mottagare kan behandla det som skräppost. I Gmail kan du skicka via adressens egen SMTP-server, eller lägga till Gmail i domänens SPF och DKIM.
 settings-addresses-add-gmail = Lägg till en adress
@@ -960,6 +969,11 @@ settings-openpgp-verify-detail = Be personen läsa upp sitt för dig, på plats 
 settings-openpgp-mark-verified = Markera som verifierad
 settings-openpgp-remove-key-ask = Vill du ta bort nyckeln för { $address }?
 settings-openpgp-remove-key-detail = E-post till { $address } kan inte krypteras förrän Nimbra har en nyckel för adressen igen.
+settings-notes = Anteckningar
+settings-row-notes = Visa anteckningar i listvyn
+settings-row-notes-detail = Visar varje anteckning under dess mejl i listan.
+settings-note-color = Anteckningsfärg
+settings-note-color-detail = För anteckningar i listan och i öppnade mejl.
 settings-attachment-reminder = Påminnelse om bilaga
 settings-attachment-reminder-detail = Frågar innan du skickar om meddelandet nämner en bilaga men saknar en.
 settings-compose-in-window = Öppna nya meddelanden och svar i ett nytt fönster

@@ -268,3 +268,4 @@ app-cooldown-body = A(z) { $account } elérte a levelezőszolgáltatása korlát
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Beszélgetések
+app-file-window-failed = Nem sikerült megnyitni a fájlablakot: { $error }

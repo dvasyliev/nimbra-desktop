@@ -1095,6 +1095,7 @@ impl Nimbra {
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     mailboxes: Default::default(),
+                    default_from: String::new(),
                     shared_mailboxes: Vec::new(),
                     // Added in the Space shown.
                     space: self.shown_space(),
@@ -1290,6 +1291,7 @@ impl Nimbra {
             None => {
                 let account = AccountRef {
                     mailboxes: Default::default(),
+                    default_from: String::new(),
                     shared_mailboxes: Vec::new(),
                     // Added in the Space shown.
                     space: self.shown_space(),
@@ -1429,11 +1431,6 @@ impl Nimbra {
             .p(dp(12.))
             .bg(t.scrim)
             .occlude()
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
-                if crate::ui::set_keyboard_focus(false) {
-                    cx.notify();
-                }
-            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
@@ -4535,6 +4532,7 @@ mod tests {
     fn an_address_already_here_is_refused_however_it_signs_in() {
         let account = |id: &str, email: &str, servers: Option<Servers>| AccountRef {
             mailboxes: Default::default(),
+            default_from: String::new(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),
@@ -5448,6 +5446,7 @@ mod signing_in_again_tests {
         let id = mail::new_account_id().expect("an account id");
         let mut account = AccountRef {
             mailboxes: Default::default(),
+            default_from: String::new(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),

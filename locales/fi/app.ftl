@@ -268,3 +268,4 @@ app-cooldown-body = { $account } saavutti sähköpostipalvelunsa rajan. Nimbra y
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Keskustelut
+app-file-window-failed = Tiedostoikkunaa ei voitu avata: { $error }

@@ -30,6 +30,7 @@ const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
 const SAVING: &str = "saving";
 const AI: &str = "ai";
+const NOTES: &str = "notes";
 const DISPLAY: &str = "display";
 
 impl Nimbra {
@@ -49,6 +50,7 @@ impl Nimbra {
             tray: Some(crate::tray::prefs()),
             saving: Some(self.save_to.clone()),
             ai: Some(crate::ai::settings::load().for_backup()),
+            notes: crate::notes::read(|notes| notes.for_backup(note_accounts(&self.settings))),
             display: Some(DisplayPart {
                 prefs: crate::display_prefs::current(),
                 interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
@@ -139,6 +141,9 @@ impl Nimbra {
         }
         if let Some(ai) = part.ai {
             crate::ai::settings::change(|here| *here = ai.restored_over(here));
+        }
+        if let Some(notes) = part.notes {
+            crate::notes::restore(notes.by_ids(note_accounts(&self.settings)));
         }
         if let Some(display) = part.display {
             // The engine keeps interface sizes to its own steps (175% at most): the app's
@@ -260,8 +265,13 @@ impl SettingsWindow {
             .unwrap_or_default();
         let asked = cx.prompt_for_new_path(&dir, Some(backup::FILE_NAME));
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(path))) = asked.await else {
-                return;
+            let path = match crate::picker::answer(asked.await) {
+                Ok(Some(path)) => path,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| this.note(said, cx)).ok();
+                    return;
+                }
             };
             let name = file_name(&path);
             let written = cx
@@ -293,8 +303,13 @@ impl SettingsWindow {
             prompt: Some(t!("settings-backup-import-prompt")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| this.note(said, cx)).ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;
@@ -466,6 +481,9 @@ struct AppPart {
     saving: Option<crate::saving::SaveTo>,
     /// AI without this computer's own parts (`ai::settings::Settings::for_backup`).
     ai: Option<crate::ai::settings::Settings>,
+    /// Notes on conversations, by account address (`Notes::for_backup`), added to those here
+    /// (`notes::restore`).
+    notes: Option<crate::notes::Notes>,
     /// Settings › Appearance: the system's text size followed, the contrast, and the
     /// interface size as picked (`display_prefs.rs`).
     display: Option<DisplayPart>,
@@ -501,6 +519,7 @@ fn app_values(
         (TRAY, json(&part.tray)?),
         (SAVING, json(&part.saving)?),
         (AI, json(&part.ai)?),
+        (NOTES, json(&part.notes)?),
         (DISPLAY, json(&part.display)?),
     ];
     Ok(parts
@@ -534,8 +553,15 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         tray: read(app, TRAY),
         saving: read(app, SAVING),
         ai: read(app, AI),
+        notes: read(app, NOTES),
         display: read(app, DISPLAY),
     }
+}
+
+/// Each account's id and address, which a backup's notes go by.
+fn note_accounts(settings: &nimbra_core::settings::Settings) -> impl Iterator<Item = (&str, &str)> {
+    let accounts = settings.accounts.iter();
+    accounts.map(|a| (a.id.as_str(), a.email.as_str()))
 }
 
 /// The account to open once a backup is in place: none while the one `shown` is still
@@ -843,6 +869,11 @@ mod tests {
                 on: true,
                 limit: 50_000,
                 ..Default::default()
+            }),
+            notes: Some({
+                let mut notes = crate::notes::Notes::default();
+                notes.set("ana@example.com", "t1", "Call back Friday", "", 1);
+                notes
             }),
             display: Some(DisplayPart {
                 prefs: crate::display_prefs::DisplayPrefs {

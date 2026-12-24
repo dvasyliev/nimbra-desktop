@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Sign out
 # { $email } is the account's address.
 settings-sign-out-title = Sign out of { $email }?
-settings-sign-out-detail = Nimbra signs out of it and deletes its mail from this { -device }. Its mail on the server, and your other accounts, stay as they are.
+settings-sign-out-detail = Nimbra signs out of it and deletes its mail and your notes on it from this { -device }. Its mail on the server, and your other accounts, stay as they are.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Turn off account
@@ -226,6 +226,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Custom
 settings-custom-start = Start from
 settings-custom-start-detail = Copies a set's light and dark colors, to change from there
@@ -331,6 +335,8 @@ settings-priority-none = No priority senders
 settings-priority-remove = Remove
 # Beside "Priority senders" when there are none (else the number).
 settings-priority-count-none = None
+settings-deduplicate-mail = Combine duplicate emails
+settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.
@@ -441,6 +447,10 @@ settings-addresses-via = Via { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = From { $server }
 settings-addresses-gmail-default = New messages start from it, as in Gmail.
+# Settings › Composing › Addresses: a pill on the address new messages start from, and the button that makes another address it.
+settings-addresses-default = Default
+settings-addresses-make-default = Make default
+settings-addresses-default-detail = New messages start from it, in this account and on All inboxes.
 settings-addresses-remove = Remove address
 settings-addresses-unaligned = Gmail sends it from its own servers, so some recipients may treat it as spam. In Gmail, send it through its own SMTP server, or add Gmail to its domain’s SPF and DKIM.
 settings-addresses-add-gmail = Add an address
@@ -1000,3 +1010,10 @@ settings-openpgp-verify-detail = Ask them to read theirs to you, in person or on
 settings-openpgp-mark-verified = Mark verified
 settings-openpgp-remove-key-ask = Remove the key for { $address }?
 settings-openpgp-remove-key-detail = Mail to { $address } can’t be encrypted until Nimbra has a key for them again.
+
+## Conversations' notes (Appearance).
+settings-notes = Notes
+settings-row-notes = Show notes in list view
+settings-row-notes-detail = Shows each note under its email in the list.
+settings-note-color = Note color
+settings-note-color-detail = Used for notes in the list and in open emails.

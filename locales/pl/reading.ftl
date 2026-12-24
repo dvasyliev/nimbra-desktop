@@ -281,6 +281,13 @@ reading-source-truncated = Pokazano pierwsze 256 KB, aby zachować płynność. 
 reading-source-too-large = Ta wiadomość ma więcej niż 10 MB, więc nie została skopiowana do schowka. Użyj Zapisz źródło.
 reading-source-copied = Skopiowano źródło
 reading-source-saved = Zapisano: { $name }
+notes-add = Dodaj notatkę
+notes-edit = Edytuj notatkę
+notes-placeholder = Napisz notatkę dla siebie…
+notes-save = Zapisz notatkę
+notes-delete = Usuń notatkę
+notes-deleted = Notatka usunięta
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -296,3 +303,5 @@ reading-more-files-a11y =
        *[other] Pokaż { $n } załącznika więcej
     }
 reading-labels-a11y = Etykiety
+
+reading-also-in = Także w { $accounts }

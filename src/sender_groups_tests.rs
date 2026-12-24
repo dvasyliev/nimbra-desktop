@@ -1352,3 +1352,35 @@ fn the_most_frequent_senders_not_grouped_yet_come_first() {
     let top: Vec<(&str, usize)> = top.iter().map(|(a, n)| (a.as_str(), *n)).collect();
     assert_eq!(top, [("b@example.org", 3), ("a@example.org", 2)]);
 }
+
+/// With duplicate emails combined too, a copy a row stands for gets no row of its own from
+/// the mail read for the groups.
+#[test]
+fn a_group_counts_an_email_in_two_accounts_once_when_duplicates_are_combined() {
+    let mut app = gpui::TestAppContext::single();
+    let work = Fake::new("me@work.example");
+    let home = Fake::new("me@home.example");
+    for (server, id, message, ago) in [
+        (&work, "w1", "<one@example.com>", MINUTE),
+        (&home, "h1", "<one@example.com>", MINUTE),
+        (&work, "w2", "<two@example.com>", DAY),
+    ] {
+        let mut row = from(id, "ana@example.com", &["INBOX"], ago);
+        row.message_ids = vec![message.into()];
+        server.add(row);
+    }
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    group(&nimbra, cx, &["ana@example.com"]);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.set_deduplicate_mail(true, cx);
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ["ana@example.com ×2"]);
+    // Come back to it: what was kept is shown at once, before the mail is checked again.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.select_mailbox(View::Inbox, cx);
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    assert_eq!(shown(&nimbra, cx), ["ana@example.com ×2"]);
+}

@@ -265,3 +265,4 @@ app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 對話
+app-file-window-failed = 無法開啟檔案視窗：{ $error }

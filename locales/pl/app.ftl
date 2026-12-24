@@ -288,3 +288,4 @@ app-cooldown-body = Konto { $account } osiągnęło limit swojej usługi poczty.
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Wątki
+app-file-window-failed = Nie udało się otworzyć okna plików: { $error }

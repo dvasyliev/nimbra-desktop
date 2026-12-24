@@ -1006,6 +1006,8 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
+        // Its note under its lines, as its slot has it (`list_slots`).
+        let noted = !self.look.hide_row_notes && self.note_of(m).is_some();
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
         let snoozed = super::threads::snooze_of(
             self.snoozed.iter().chain(&self.snoozed_elsewhere),
@@ -1224,9 +1226,11 @@ impl Nimbra {
         } else if text.own_lines {
             let first = line_of(text.second).child(subject).children(files);
             let preview = if text.two_line_preview {
+                // At most two lines: a note under one comes up close under it, and the
+                // row's room for a second goes under the note.
                 div()
                     .mt(dp(PREVIEW_GAP - LINE_GAP))
-                    .h(dp(2. * text.preview_line()))
+                    .max_h(dp(2. * text.preview_line()))
                     .min_w(dp(0.))
                     .child(snippet)
             } else {
@@ -1282,7 +1286,13 @@ impl Nimbra {
             .relative()
             .flex()
             .flex_none()
-            .h(dp(text.height()))
+            // Its note under its lines, in the row (`note_card.rs`).
+            .h(dp(text.height()
+                + if noted {
+                    super::note_card::noted_h(&text)
+                } else {
+                    0.
+                }))
             .text_size(dp(text.size))
             .line_height(dp(text.line))
             .gap(dp(ROW_PAD))
@@ -1503,7 +1513,28 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        d.child(mono(
+                                        d.when_some(self.also_in(m), |d, accounts| {
+                                            let label =
+                                                t!("list-duplicate-also-in", accounts = accounts);
+                                            d.child(
+                                                div()
+                                                    .id(("dup-badge", i))
+                                                    .flex_none()
+                                                    .mr(dp(5.))
+                                                    .px(dp(4.))
+                                                    .py(dp(1.))
+                                                    .rounded(dp(4.))
+                                                    .bg(t.raised)
+                                                    .border_1()
+                                                    .border_color(t.border)
+                                                    .text_size(dp(10.))
+                                                    .font_family(crate::theme::MONO)
+                                                    .text_color(t.text3)
+                                                    .tooltip(tip(t.dark, label, ""))
+                                                    .child(format!("+{}", m.duplicates.len())),
+                                            )
+                                        })
+                                        .child(mono(
                                             m.time.clone(),
                                             if stand_out && m.unread {
                                                 t.text2
@@ -1530,7 +1561,19 @@ impl Nimbra {
                                 )
                             }),
                     )
-                    .children(under),
+                    .children(under)
+                    .when(noted, |d| {
+                        // No longer than the preview's line (its icon takes three letters),
+                        // and on one line under the subject, past the sender's column.
+                        let indent = if text.one_line { sender_w + 8. } else { 0. };
+                        d.child(
+                            div()
+                                .flex()
+                                .min_w(dp(0.))
+                                .pl(dp(indent))
+                                .child(self.row_note(t, i, line.saturating_sub(3), cx)),
+                        )
+                    }),
             )
     }
 
@@ -2143,17 +2186,35 @@ impl Nimbra {
                             }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
+                            // Drawn in its row, which is taller by its gap and height.
+                            Slot::Note(..) => div().into_any_element(),
                             Slot::Waiting(n) => waiting_row(t, n),
                             Slot::ShowAll(total) => self.show_all_row(t, total, cx),
                         };
-                        let gap = if first + n > 0 { SLOT_GAP } else { 0. };
+                        let gap = match slot {
+                            Slot::Note(..) => 0.,
+                            _ if first + n > 0 => SLOT_GAP,
+                            _ => 0.,
+                        };
+                        let drawn_h = match *slot {
+                            Slot::Note(..) => 0.,
+                            Slot::Row(_) => match slots.get(first + n + 1) {
+                                Some(Slot::Note(_, note_h)) => row_h + note_h + SLOT_GAP,
+                                _ => row_h,
+                            },
+                            _ => slot.height(row_h),
+                        };
                         // A lit row has an edge of its own: no line over or under it.
                         let line = match (*slot, (first + n).checked_sub(1).map(|k| slots[k])) {
                             _ if separation != Separation::Lines => None,
-                            (slot, Some(over))
-                                if slot.mail().is_some() && over.mail().is_some() =>
-                            {
-                                (!lit(slot) && !lit(over)).then(|| line_between(t, text))
+                            (slot, Some(over)) if slot.mail().is_some() => {
+                                // A note is part of the row it is under.
+                                let over = match over {
+                                    Slot::Note(i, _) => Slot::Row(i),
+                                    over => over,
+                                };
+                                (over.mail().is_some() && !lit(slot) && !lit(over))
+                                    .then(|| line_between(t, text))
                             }
                             _ => None,
                         };
@@ -2215,7 +2276,7 @@ impl Nimbra {
                                 el,
                                 ("list-fold-row", fold * 100_000 + first + n),
                                 !self.folded(s),
-                                slot.height(row_h) + gap,
+                                drawn_h + gap,
                             ),
                             None => el,
                         }
@@ -2397,6 +2458,31 @@ impl Nimbra {
 
     /// The list's entries for the `visible` rows, a group's conversations as one.
     pub(super) fn list_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        let slots = self.grouped_slots(visible);
+        if self.look.hide_row_notes {
+            return slots;
+        }
+        // Each note under its row (`note_card.rs`).
+        let note_h = super::note_card::noted_h(&self.row_text()) - SLOT_GAP;
+        crate::notes::read(|notes| {
+            let mut with = Vec::with_capacity(slots.len());
+            for &slot in &slots {
+                with.push(slot);
+                if let Slot::Row(i) = slot {
+                    let m = &self.mails[i];
+                    let key = m.id.as_deref().unwrap_or(m.subject.as_str());
+                    if notes.get(self.account_of(m), key).is_some() {
+                        with.push(Slot::Note(i, note_h));
+                    }
+                }
+            }
+            with
+        })
+        .unwrap_or(slots)
+    }
+
+    /// As `list_slots`, without the notes.
+    fn grouped_slots(&self, visible: &[usize]) -> Vec<Slot> {
         let groups = self.sender_groups_in(visible);
         if groups.is_empty() {
             return self.row_slots(visible);
@@ -3544,6 +3630,8 @@ pub(super) enum Slot {
     Row(usize),
     /// A grouped sender's conversations, by the newest one's row (`grouped_list.rs`).
     Group(usize),
+    /// The row's note, under it (`note_card.rs`), and its height.
+    Note(usize, f32),
     Waiting(usize),
     /// Priority's "Show all" row, with how many conversations it has.
     ShowAll(usize),
@@ -3555,6 +3643,7 @@ impl Slot {
         match self {
             Slot::Section(_) | Slot::Header(_) => HEADER_H,
             Slot::Row(_) | Slot::Group(_) => row_h,
+            Slot::Note(_, height) => height,
             Slot::Waiting(_) => WAITING_H,
             Slot::ShowAll(_) => SHOW_ALL_H,
         }
@@ -3720,7 +3809,15 @@ pub(super) fn window_of(
     if start == slots.len() {
         return (start..start, total, 0.);
     }
-    let end = end.max(start);
+    // A note is drawn in its row (`note_card.rs`): never one without the other.
+    let (mut start, mut end) = (start, end.max(start));
+    if start > 0 && matches!(slots[start], Slot::Note(..)) {
+        start -= 1;
+        above = slot_top(slots, start, row_h) - if start == 0 { 0. } else { SLOT_GAP };
+    }
+    if end > start && matches!(slots.get(end), Some(Slot::Note(..))) {
+        end += 1;
+    }
     let rendered_end = if end == 0 {
         0.
     } else {
@@ -4292,10 +4389,12 @@ impl Nimbra {
 
     /// Whether row `m` says its conversation has a draft (`tally::drafts_in`), whoever saved
     /// it: here, an assistant or another mail app. Not in Drafts and Scheduled, where each
-    /// row is one, nor for a reply on its way, whose draft the server still lists.
+    /// row is one, nor for a reply on its way or sent, whose draft the server or a row kept
+    /// from before still lists.
     pub(super) fn holds_draft(&self, m: &Mail) -> bool {
         !matches!(self.mailbox.base(), View::Drafts | View::Scheduled)
-            && crate::tally::drafts_in(&m.message_labels, m.listed_in) > self.drafts_on_their_way(m)
+            && crate::tally::drafts_in(&m.message_labels, m.listed_in)
+                > self.drafts_on_their_way(m).max(self.draft_went(m).into())
     }
 
     /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,
@@ -4368,6 +4467,20 @@ impl Nimbra {
         }
         if state.attached.files {
             parts.push(t!("list-row-attachments-a11y").to_string());
+        }
+        // Its note, shown under it.
+        if !self.look.hide_row_notes
+            && let Some(note) = self.note_of(m)
+        {
+            let note = crate::notes::one_line(&note.text);
+            parts.push(t!("list-row-note-a11y", note = note).to_string());
+        }
+        // What the row's "+1" says in its tooltip.
+        if state.snoozed.is_none()
+            && state.scheduled_at.is_none()
+            && let Some(accounts) = self.also_in(m)
+        {
+            parts.push(t!("list-duplicate-also-in", accounts = accounts).to_string());
         }
         parts.extend(shows.iter().map(|label| label.to_string()));
         let preview = found_preview(m, &[]);

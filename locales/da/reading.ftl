@@ -263,6 +263,13 @@ reading-source-truncated = Viser de første 256 KB for at holde visningen hurtig
 reading-source-too-large = Denne besked er større end 10 MB, så den blev ikke kopieret til udklipsholderen. Brug Gem kildekode i stedet.
 reading-source-copied = Kildekode kopieret
 reading-source-saved = Gemte { $name }
+notes-add = Tilføj note
+notes-edit = Rediger note
+notes-placeholder = Skriv en note til dig selv…
+notes-save = Gem note
+notes-delete = Slet note
+notes-deleted = Note slettet
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] Vis { $n } vedhæftede filer mere
     }
 reading-labels-a11y = Etiketter
+
+reading-also-in = Også i { $accounts }

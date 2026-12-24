@@ -268,3 +268,4 @@ app-cooldown-body = { $account } heeft de limiet van zijn maildienst bereikt. Ni
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Gesprekken
+app-file-window-failed = Kan het bestandsvenster niet openen: { $error }

@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Oturumu kapat
 # { $email } is the account's address.
 settings-sign-out-title = { $email } hesabının oturumu kapatılsın mı?
-settings-sign-out-detail = Nimbra bu hesabın oturumunu kapatır ve postalarını bu { -device } üzerinden siler. Sunucudaki postaları ve diğer hesaplarınız olduğu gibi kalır.
+settings-sign-out-detail = Nimbra bu hesabın oturumunu kapatır ve postalarını ve onlara eklediğiniz notları bu { -device } üzerinden siler. Sunucudaki postaları ve diğer hesaplarınız olduğu gibi kalır.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Hesabı devre dışı bırak
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridyen
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Özel
 settings-custom-start = Başlangıç
 settings-custom-start-detail = Bir setin açık ve koyu renklerini kopyalar, oradan değiştirirsiniz
@@ -314,6 +318,8 @@ settings-priority-how = Gönderen eklemek için bir e-postasını açıp ⋯ men
 settings-priority-none = Öncelikli gönderen yok
 settings-priority-remove = Kaldır
 settings-priority-count-none = Yok
+settings-deduplicate-mail = Yinelenen e-postaları birleştir
+settings-deduplicate-mail-detail = Aynı e-posta birden fazla hesabınıza geldiğinde Tüm gelen kutularında tek satır olarak gösterilir ve yalnızca bir kez bildirim alırsınız. Onunla yaptıklarınız tüm kopyalara uygulanır.
 settings-pictures = Profil Resimleri
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = { $server } üzerinden
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Kaynak: { $server }
 settings-addresses-gmail-default = Gmail’deki gibi yeni iletiler bu adresle başlar.
+settings-addresses-default = Varsayılan
+settings-addresses-make-default = Varsayılan yap
+settings-addresses-default-detail = Bu hesapta ve Tüm gelen kutularında yeni iletiler bu adresle başlar.
 settings-addresses-remove = Adresi kaldır
 settings-addresses-unaligned = Gmail bunu kendi sunucularından gönderir; bu yüzden bazı alıcılar spam sayabilir. Gmail’de kendi SMTP sunucusu üzerinden gönderin veya Gmail’i alan adının SPF ve DKIM kayıtlarına ekleyin.
 settings-addresses-add-gmail = Adres ekle
@@ -960,6 +969,11 @@ settings-openpgp-verify-detail = Kişiden kendi parmak izini size yüz yüze ya 
 settings-openpgp-mark-verified = Doğrulandı olarak işaretle
 settings-openpgp-remove-key-ask = { $address } için anahtar kaldırılsın mı?
 settings-openpgp-remove-key-detail = Nimbra’da yeniden bir anahtar olana kadar { $address } adresine giden postalar şifrelenemez.
+settings-notes = Notlar
+settings-row-notes = Notları listede göster
+settings-row-notes-detail = Listede her notu e-postasının altında gösterir.
+settings-note-color = Not rengi
+settings-note-color-detail = Listedeki ve açık e-postalardaki notlar için.
 settings-attachment-reminder = Ek anımsatıcısı
 settings-attachment-reminder-detail = Göndermeden önce, ileti bir ekten bahsedip ek içermediğinde sorar.
 settings-compose-in-window = Yeni iletileri ve yanıtları yeni bir pencerede aç

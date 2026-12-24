@@ -335,6 +335,11 @@ impl Nimbra {
                 (false, false) => of(self.account_counts.get(&a.id)),
             })
             .sum();
+        let sum = if view == View::ALL_INBOXES && self.look.deduplicate_mail {
+            sum.saturating_sub(self.duplicate_unread_overlap)
+        } else {
+            sum
+        };
         Some((sum, total))
     }
 
@@ -2447,7 +2452,19 @@ impl Nimbra {
                     t.sidebar,
                     self.sidebar_scroll.clone(),
                 ))
-            })
+            });
+        // The desktop picture on both fades too (`wallpaper_windows`).
+        #[cfg(target_os = "windows")]
+        let page = {
+            use crate::erase::Edge;
+            let glass = |edge| {
+                let scroll = self.sidebar_scroll.clone();
+                crate::wallpaper_windows::fade(edge, SIDEBAR_FADE, SIDEBAR_CLEAR, scroll)
+            };
+            page.children(glass(Edge::Top))
+                .when(self.band_shown(), |d| d.children(glass(Edge::Bottom)))
+        };
+        let page = page
             .child(crate::scrollbars::bar(t, &self.sidebar_scroll))
             .into_any_element();
         (page, cursor)
@@ -2624,6 +2641,7 @@ impl Nimbra {
             let hover = t.hover;
             // Why it waits, and when it goes on, under the bar.
             let paused = self.fills_paused().filter(|_| !done);
+            let waits = paused.is_some();
             let note = div()
                 .id("downloading-mail")
                 // What it is doing, and how far (the bar says it too) or why it waits.
@@ -2707,9 +2725,13 @@ impl Nimbra {
                             )
                         }),
                 )
-                .child(match bar {
-                    Some(bar) => crate::ui::progress_bar(t, "downloading-bar", bar, 3.),
-                    None => div().w_full().h(dp(3.)).rounded_full().bg(t.hover),
+                // With no total yet the bar goes back and forth, and there is none while that
+                // would be wrong (it waits) or unwanted (Reduce motion): an empty track
+                // looks stuck.
+                .children(match bar {
+                    Some(bar) => Some(crate::ui::progress_bar(t, "downloading-bar", bar, 3.)),
+                    None if waits || crate::system::reduces_motion() => None,
+                    None => Some(crate::ui::busy_bar(t, "counting-bar", 3.)),
                 })
                 .children(paused.map(|paused| meta(paused, t.text3)));
             let shown = div().pb(dp(6.)).child(note).into_any_element();
@@ -2938,6 +2960,15 @@ impl Nimbra {
                 )
             });
 
+        // On Windows the app draws the desktop picture itself, over the sidebar's colour.
+        #[cfg(target_os = "windows")]
+        let glass = {
+            let inset = self.sidebar_place(0.).map_or(0., |place| place.inset);
+            crate::wallpaper_windows::sidebar(inset, FLOAT_RADIUS * inset / FLOAT_INSET)
+        };
+        #[cfg(not(target_os = "windows"))]
+        let glass = None::<gpui::Div>;
+
         div()
             .flex()
             .flex_col()
@@ -2953,6 +2984,7 @@ impl Nimbra {
                 t.border
             })
             .when(!floating, |d| d.bg(t.sidebar))
+            .children(glass)
             // Its own text colour (custom colours can give the sidebar one).
             .text_color(t.text)
             // Space for the native traffic lights; dragging here moves the window.

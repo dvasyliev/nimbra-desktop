@@ -88,7 +88,7 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/widgets.rs`, `src/widget_content.rs`, `macos/Widgets/`: the Mac's desktop widgets (see [Desktop widgets](#desktop-widgets))
 - `src/settings_window.rs`, `src/message_window.rs`, `src/add_account.rs`: the Settings window, a conversation in a window of its own, and the sheet that adds an IMAP account
 - `src/window_frame.rs`, `src/place.rs`: the main window's frame, and the account and mailbox it shows, across launches
-- `src/wallpaper.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
+- `src/wallpaper.rs`, `src/wallpaper_windows.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
 - `src/ui.rs`, `src/input.rs`: shared building blocks and the text field
 - `src/i18n.rs`, `locales/`: the languages Nimbra speaks: every word the app shows is a Fluent message in `locales/<id>/` (English in `en-US`), drawn with `t!("key")`; `build.rs` builds the files in (see [Translations](../CONTRIBUTING.md#translations))
 - `assets/`: the app icon, bundled Geist fonts (with italics) and Instrument Serif (only for Inbox zero's Classic look) (OFL), the wordmark outlined from Instrument Serif and Lucide-style icons
@@ -97,7 +97,7 @@ Code that differs between macOS, Windows and other systems sits behind one modul
 
 ## Sidebar glass
 
-The sidebar is glass over the desktop picture. `src/wallpaper.rs` puts a native layer with the desktop picture, blurred, under the app's drawing, placed where the picture is on screen, so the glass shows the desktop and never another app's window; macOS moves it with the window, so it never lags. Under it, `src/blur.rs` still asks the window server for a backdrop blur, because GPUI's own blurred window mode did not blur on macOS 27. That call is a private API: fine for now, but a risk for App Store review. Windows and Linux fall back to GPUI's built-in behaviour.
+The sidebar is glass over the desktop picture. `src/wallpaper.rs` puts a native layer with the desktop picture, blurred, under the app's drawing, placed where the picture is on screen, so the glass shows the desktop and never another app's window; macOS moves it with the window, so it never lags. Under it, `src/blur.rs` still asks the window server for a backdrop blur, because GPUI's own blurred window mode did not blur on macOS 27. That call is a private API: fine for now, but a risk for App Store review. On Linux a Wayland window can't know where it is on the screen, so the desktop blurs what is behind the sidebar (`ext-background-effect-v1`, or KDE's older protocol); on X11, or where the desktop has no blur or it is off, the sidebar is solid. On Windows the window is opaque, and `src/wallpaper_windows.rs` draws the glass itself: each monitor's desktop picture, blurred once and small, laid faintly over the sidebar's colour where the picture is on screen, and drawn again as the window moves.
 
 ## App icon
 

@@ -271,3 +271,4 @@ app-cooldown-body = { $account } arriti kufirin e shërbimit të vet të postës
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Biseda
+app-file-window-failed = Dritarja e skedarëve nuk u hap dot: { $error }

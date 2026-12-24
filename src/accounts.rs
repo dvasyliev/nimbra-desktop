@@ -226,7 +226,13 @@ impl Nimbra {
     /// The inbox categories the sidebar lists (`listing::split_mailboxes`): the shown
     /// account's, or under All inboxes every account's together (at least its inbox).
     pub(super) fn shown_split(&self) -> Vec<View> {
-        let styles: Vec<CategoryStyle> = if self.every_mode() {
+        self.split_of(self.every_mode())
+    }
+
+    /// The inbox categories of every account in the Space together (`every`), or of the
+    /// account shown.
+    pub(super) fn split_of(&self, every: bool) -> Vec<View> {
+        let styles: Vec<CategoryStyle> = if every {
             self.settings
                 .space_accounts()
                 .map(|a| self.settings.categories(a))
@@ -245,7 +251,6 @@ impl Nimbra {
                 .iter()
                 .any(|s| nimbra_core::listing::split_mailboxes(*s).contains(view))
         };
-        let every = self.every_mode();
         [
             View::Inbox,
             View::Priority,
@@ -287,8 +292,15 @@ impl Nimbra {
 
     /// The account keeps mail in folders (IMAP, Microsoft): a message is in one, so it is
     /// a folder the app names, not a label. Gmail's labels and JMAP's mailboxes can be
-    /// several on a message.
+    /// several on a message, Gmail's over IMAP too (an app password, `gmail_imap`): there
+    /// the engine puts them on a message where it is.
     pub(super) fn has_folders(&self, id: &str) -> bool {
+        self.over_imap(id) && !self.gmail_imap(id)
+    }
+
+    /// The account's mail is read over IMAP (Microsoft's and Gmail's with an app password
+    /// too), which names a message by its Message-ID, not by an id of the server's.
+    pub(super) fn over_imap(&self, id: &str) -> bool {
         matches!(
             self.kind_of(id),
             Some(AccountKind::Imap | AccountKind::Microsoft)
@@ -548,14 +560,12 @@ impl Nimbra {
             |m| m.account.clone().unwrap_or_else(|| id.clone()),
             |a| spaces::in_shown_space(&self.settings, a),
         );
-        if !self.hidden_drafts.is_empty() {
-            mails.retain(|m| {
-                let account = m.account.clone().unwrap_or_else(|| id.clone());
-                m.id.clone()
-                    .is_none_or(|thread| !self.hidden_drafts.contains_key(&(thread, account)))
-            });
-        }
+        self.leave_out_hidden_drafts(mailbox, &id, &mut mails);
         self.cache.insert(mailbox, mails.clone());
+        let (mails, overlap) = self.deduplicate_rows(mailbox, mails);
+        if mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        }
         self.mailbox = mailbox;
         self.mails = mails;
         self.list_whole_groups();
@@ -622,7 +632,15 @@ impl Nimbra {
                 cx.notify();
                 return;
             }
-            None => return,
+            // No sign-in to read, as on a first launch, with no account yet: the welcome,
+            // never the loading screen for good.
+            None => {
+                if !self.is_demo() {
+                    self.status = Status::SignedOut;
+                    cx.notify();
+                }
+                return;
+            }
         };
         let prefetched = prefetch::reading(&id);
         let reading = self.read_keychain(cx);
@@ -1176,6 +1194,7 @@ impl Nimbra {
         self.palette = false;
         self.removed_by.clear();
         self.drafted.clear();
+        self.removed_duplicates.clear();
         self.moved.clear();
         self.left_folder.clear();
         crate::integration::end_pauses();
@@ -1244,6 +1263,7 @@ impl Nimbra {
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     mailboxes: Default::default(),
+                    default_from: String::new(),
                     shared_mailboxes: Vec::new(),
                     // Added in the Space shown.
                     space: self.shown_space(),
@@ -1427,8 +1447,17 @@ impl Nimbra {
             prompt: Some(t!("accounts-choose")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.picture_error = Some((account, said));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;
@@ -1621,7 +1650,7 @@ impl Nimbra {
     /// stays where it is (`list_anchor`).
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
-        let mut fresh = fresh;
+        let mut fresh = crate::data::flatten_mails(fresh);
         // The search result opened from the search panel, open while the servers' results
         // it belongs to were on their way (the kept mail's came first, `search_kept_first`),
         // stays listed and open though they do not have it.
@@ -1630,12 +1659,21 @@ impl Nimbra {
             && let Some(opened) = &self.search_opened
             && let Some(open) = self.mails.get(self.selected)
             && self.done.get(self.selected) != Some(&true)
-            && self.thread_key(open) == self.thread_key(opened)
-            && !fresh
-                .iter()
-                .any(|m| self.thread_key(m) == self.thread_key(open))
+            && open
+                .all_copy_keys(&self.account_id)
+                .contains(&self.thread_key(opened))
         {
-            fresh.insert(0, open.clone());
+            // Each account's copy of its own, as the others here: combined again below.
+            let gone: Vec<Mail> = open
+                .raw_copies()
+                .into_iter()
+                .filter(|copy| {
+                    !fresh
+                        .iter()
+                        .any(|m| self.thread_key(m) == self.thread_key(copy))
+                })
+                .collect();
+            fresh.splice(0..0, gone);
         }
         self.add_whole_groups(&mut fresh);
         // With what was changed here and is not listed yet (`pending`): what left this
@@ -1679,8 +1717,14 @@ impl Nimbra {
         if inbox_like(self.mailbox) {
             self.unsnooze_answered(&fresh);
         }
+        let (fresh, overlap) = self.deduplicate_rows(self.mailbox, fresh);
+        if self.mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        } else if !self.look.deduplicate_mail {
+            self.duplicate_unread_overlap = 0;
+        }
         // Everything kept by position follows its thread into the new list.
-        let relisted = crate::listing::relist(
+        let mut relisted = crate::listing::relist(
             &self.mails,
             fresh,
             &self.history,
@@ -1690,6 +1734,9 @@ impl Nimbra {
             },
             |m| m.timestamp_ms,
         );
+        if self.should_dedup(self.mailbox) {
+            relisted.follow_copies(&self.mails, |m| m.all_copy_keys(&shown));
+        }
         // The open conversation as the reader shows it, should it be listed anew below.
         let open = self
             .mails
@@ -1717,7 +1764,8 @@ impl Nimbra {
         }
         // Discarded drafts stay hidden while their delete is on its way, and until the
         // listing no longer has them.
-        if !self.hidden_drafts.is_empty() {
+        // Only in Drafts: a reply's draft has its conversation's id (`leave_out_hidden_drafts`).
+        if !self.hidden_drafts.is_empty() && self.mailbox.base() == View::Drafts {
             let mut listed = std::collections::HashSet::new();
             for (i, mail) in self.mails.iter().enumerate() {
                 let Some(id) = mail.id.clone() else {
@@ -1969,6 +2017,7 @@ impl Nimbra {
         self.abandon_sends(&account);
         let gone = account.clone();
         std::thread::spawn(move || {
+            crate::notes::forget_account(&gone);
             nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
@@ -2061,6 +2110,7 @@ impl Nimbra {
     }
 
     pub(super) fn detach_account(&mut self, account: &str) {
+        self.drop_note_edits(account);
         self.forget_space_rows(account);
         self.forget_db(account);
         self.forget_priority_of(account);
@@ -2100,9 +2150,11 @@ impl Nimbra {
         self.abandon_sends(&account);
         let gone = account.clone();
         std::thread::spawn(move || {
+            crate::notes::forget_account(&gone);
             nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
+        self.drop_note_edits(&account);
         self.forget_space_rows(&account);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);

@@ -131,7 +131,7 @@ settings-mail-app-not-made =
 settings-sign-out = 로그아웃
 # { $email } is the account's address.
 settings-sign-out-title = { $email }에서 로그아웃하겠습니까?
-settings-sign-out-detail = Nimbra가 이 계정에서 로그아웃하고 이 { -device }에서 해당 메일을 삭제합니다. 서버에 있는 메일과 다른 계정은 그대로 유지됩니다.
+settings-sign-out-detail = Nimbra가 이 계정에서 로그아웃하고 이 { -device }에서 해당 메일과 메일에 남긴 메모를 삭제합니다. 서버에 있는 메일과 다른 계정은 그대로 유지됩니다.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = 계정 끄기
@@ -220,6 +220,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = 사용자 지정
 settings-custom-start = 시작 기준
 settings-custom-start-detail = 세트의 라이트 및 다크 색상을 복사해 거기서부터 바꿉니다
@@ -309,6 +313,8 @@ settings-priority-how = 발신자를 추가하려면 그 사람의 메일을 열
 settings-priority-none = 우선 발신자가 없습니다
 settings-priority-remove = 제거
 settings-priority-count-none = 없음
+settings-deduplicate-mail = 중복 이메일 합치기
+settings-deduplicate-mail-detail = 같은 이메일이 여러 계정에 도착하면 모든 받은 편지함에서 한 줄로 표시하고 알림은 한 번만 보냅니다. 이 이메일에 한 작업은 모든 사본에 적용됩니다.
 settings-pictures = 프로필 사진
 
 # The mail text size's names, in Settings and over each message.
@@ -413,6 +419,9 @@ settings-addresses-via = { $server } 경유
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = { $server }에서 가져옴
 settings-addresses-gmail-default = Gmail과 마찬가지로 새로운 메시지는 이 주소에서 시작합니다.
+settings-addresses-default = 기본
+settings-addresses-make-default = 기본으로 설정
+settings-addresses-default-detail = 이 계정과 모든 받은 편지함에서 새로운 메시지는 이 주소에서 시작합니다.
 settings-addresses-remove = 주소 제거
 settings-addresses-unaligned = Gmail이 자체 서버에서 이 주소로 보내므로 일부 수신자가 스팸으로 처리할 수 있습니다. Gmail에서 해당 주소의 SMTP 서버를 통해 보내도록 설정하거나, 해당 도메인의 SPF 및 DKIM에 Gmail을 추가하십시오.
 settings-addresses-add-gmail = 주소 추가
@@ -944,6 +953,11 @@ settings-openpgp-verify-detail = 직접 만나거나 통화하면서 상대방�
 settings-openpgp-mark-verified = 확인됨으로 표시
 settings-openpgp-remove-key-ask = { $address }의 키를 삭제하시겠습니까?
 settings-openpgp-remove-key-detail = Nimbra에 그 사람의 키가 다시 생길 때까지 { $address }에 보내는 메일을 암호화할 수 없습니다.
+settings-notes = 메모
+settings-row-notes = 목록에 메모 표시
+settings-row-notes-detail = 목록에서 각 메일 아래에 메모를 보여 줍니다.
+settings-note-color = 메모 색상
+settings-note-color-detail = 목록과 열어 본 메일의 메모에 쓰입니다.
 settings-attachment-reminder = 첨부 파일 알림
 settings-attachment-reminder-detail = 보내기 전에 메시지에서 첨부를 언급했는데 첨부 파일이 없으면 확인합니다.
 settings-compose-in-window = 새 메시지와 답장을 새 창에서 열기

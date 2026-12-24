@@ -263,6 +263,13 @@ reading-source-truncated = Näytetään ensimmäiset 256 KB sujuvuuden säilytt�
 reading-source-too-large = Tämä viesti on yli 10 MB, joten sitä ei kopioitu leikepöydälle. Käytä sen sijaan Tallenna lähdekoodi.
 reading-source-copied = Lähdekoodi kopioitu
 reading-source-saved = Tallennettu: { $name }
+notes-add = Lisää muistiinpano
+notes-edit = Muokkaa muistiinpanoa
+notes-placeholder = Kirjoita itsellesi muistiinpano…
+notes-save = Tallenna muistiinpano
+notes-delete = Poista muistiinpano
+notes-deleted = Muistiinpano poistettu
+
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -276,3 +283,5 @@ reading-more-files-a11y =
        *[other] Näytä { $n } liitettä lisää
     }
 reading-labels-a11y = Tunnisteet
+
+reading-also-in = Myös tilillä { $accounts }

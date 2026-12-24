@@ -948,6 +948,27 @@ fn a_choice_moved_with_the_arrow_keys_is_saved() {
 }
 
 #[test]
+fn a_note_colour_is_picked_with_the_arrow_keys() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Appearance;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let color = |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| n.look.note_color);
+    assert_eq!(color(cx), None, "yellow");
+    press(settings, cx, "note-color", "right");
+    let next = color(cx);
+    assert!(next.is_some());
+    press(settings, cx, "note-color", "left");
+    assert_eq!(color(cx), None);
+}
+
+#[test]
 fn with_the_attachment_reminder_off_a_message_that_mentions_one_is_sent() {
     let work = server_with("me@work.example", "w1");
     let mut app = gpui::TestAppContext::single();

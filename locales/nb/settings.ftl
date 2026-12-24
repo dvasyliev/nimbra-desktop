@@ -136,7 +136,7 @@ settings-mail-app-not-made =
 settings-sign-out = Logg av
 # { $email } is the account's address.
 settings-sign-out-title = Vil du logge av { $email }?
-settings-sign-out-detail = Nimbra logger av kontoen og sletter e-posten fra denne { -device }. E-posten på tjeneren og de andre kontoene dine forblir som de er.
+settings-sign-out-detail = Nimbra logger av kontoen og sletter e-posten og notatene dine til den fra denne { -device }. E-posten på tjeneren og de andre kontoene dine forblir som de er.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Slå av konto
@@ -225,6 +225,10 @@ settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
 settings-colors-meridian = Meridian
+settings-colors-catppuccin = Catppuccin
+settings-colors-tokyonight = Tokyo Night
+settings-colors-gruvbox = Gruvbox
+settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Egendefinert
 settings-custom-start = Start fra
 settings-custom-start-detail = Kopierer et setts lyse og mørke farger, så du kan endre dem derfra
@@ -314,6 +318,8 @@ settings-priority-how = Åpne en e-post fra avsenderen, og velg Prioriter i meny
 settings-priority-none = Ingen prioriterte avsendere
 settings-priority-remove = Fjern
 settings-priority-count-none = Ingen
+settings-deduplicate-mail = Slå sammen duplikate e-poster
+settings-deduplicate-mail-detail = Når den samme e-posten kommer til flere av kontoene dine, vises den som én rad i Alle innbokser, og du varsles bare én gang. Det du gjør med den, gjelder for alle kopiene.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.
@@ -419,6 +425,9 @@ settings-addresses-via = Via { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Fra { $server }
 settings-addresses-gmail-default = Nye meldinger starter fra den, som i Gmail.
+settings-addresses-default = Standard
+settings-addresses-make-default = Gjør til standard
+settings-addresses-default-detail = Nye meldinger starter fra den, i denne kontoen og i Alle innbokser.
 settings-addresses-remove = Fjern adresse
 settings-addresses-unaligned = Gmail sender den fra sine egne tjenere, så noen mottakere kan behandle den som søppelpost. I Gmail kan du sende den via SMTP-tjeneren til adressen, eller legge Gmail til i SPF og DKIM for domenet.
 settings-addresses-add-gmail = Legg til en adresse
@@ -960,6 +969,11 @@ settings-openpgp-verify-detail = Be vedkommende lese opp sitt for deg, ansikt ti
 settings-openpgp-mark-verified = Merk som bekreftet
 settings-openpgp-remove-key-ask = Vil du fjerne nøkkelen for { $address }?
 settings-openpgp-remove-key-detail = E-post til { $address } kan ikke krypteres før Nimbra har en nøkkel for adressen igjen.
+settings-notes = Notater
+settings-row-notes = Vis notater i listevisning
+settings-row-notes-detail = Viser hvert notat under e-posten i listen.
+settings-note-color = Notatfarge
+settings-note-color-detail = Brukes for notater i listen og i åpne e-poster.
 settings-attachment-reminder = Påminnelse om vedlegg
 settings-attachment-reminder-detail = Spør før sending når meldingen nevner et vedlegg, men ikke har noe.
 settings-compose-in-window = Åpne nye meldinger og svar i et nytt vindu

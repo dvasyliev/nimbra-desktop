@@ -248,10 +248,11 @@ pub struct Slot {
     placed: Cell<bool>,
     /// The latest message's: it does not open to its height, it is there.
     latest: Cell<bool>,
-    /// When it was made, for how long it may keep the reader waiting (`waiting`).
+    /// When it was made, for how long its page's process has lived (`STEADY_LIFE`).
     made: std::time::Instant,
-    /// When its height was last asked for while it has none (`measure_waiting`).
-    asked: Cell<Option<std::time::Instant>>,
+    /// When it was made, or opened with no height yet, for how long it may keep the reader
+    /// waiting (`waiting`).
+    waited_since: Cell<std::time::Instant>,
     /// The zoom its height was measured at.
     zoom: Cell<f32>,
     /// Shown as its message is open (`Wanted::open`).
@@ -445,13 +446,16 @@ impl Slot {
     /// Its page is still loading or being measured, for a while at most: one that never
     /// answers does not keep the reader waiting.
     pub fn waiting(&self) -> bool {
-        !self.gave_up.get() && self.height.get() <= 0. && self.made.elapsed() < LONGEST
+        !self.gave_up.get()
+            && self.height.get() <= 0.
+            && self.waited_since.get().elapsed() < LONGEST
     }
 
     /// Its email could not be shown: its page never answered in time, or its process
     /// kept going. The reader offers to try again (`retry`).
     pub fn failed(&self) -> bool {
-        self.gave_up.get() || (self.height.get() <= 0. && self.made.elapsed() >= LONGEST)
+        self.gave_up.get()
+            || (self.height.get() <= 0. && self.waited_since.get().elapsed() >= LONGEST)
     }
 
     /// Makes its view again, from nothing, at the owner's next frame.
@@ -783,7 +787,7 @@ impl MailViews {
                         placed: Cell::new(false),
                         latest: Cell::new(latest),
                         made: std::time::Instant::now(),
-                        asked: Cell::new(None),
+                        waited_since: Cell::new(std::time::Instant::now()),
                         zoom: Cell::new(zoom),
                         open: Cell::new(open),
                         loaded: Cell::new(false),
@@ -823,7 +827,11 @@ impl MailViews {
                     slot
                 }
             };
-            slot.open.set(open);
+            // Loaded ahead, it has no height while its pictures are on their way: the reader
+            // waits for it only from now.
+            if !slot.open.replace(open) && open && slot.height.get() <= 0. {
+                slot.waited_since.set(std::time::Instant::now());
+            }
             // Left blank (`RESTARTS`): nothing is loaded or shown until it is tried again.
             if slot.gave_up.get() {
                 slot.view.set_visible(false);
@@ -876,6 +884,31 @@ impl MailViews {
             }
         }
         true
+    }
+
+    /// A reply shown from Send gives way to its own copy (`sent`: the Message-ID it showed
+    /// with, and its copy's): the copy takes over its view, which keeps its height and what
+    /// it shows until the copy's page has loaded, instead of a new one that starts blank.
+    /// Before `sync`.
+    pub fn take_over(&mut self, sent: &[(String, String)]) {
+        for (shown, copy) in sent {
+            let Some((old, new)) = self
+                .slots
+                .keys()
+                .find_map(|key| Some((key.clone(), taken_over(key, shown, copy)?)))
+            else {
+                continue;
+            };
+            // Its copy has a view already: that one shows.
+            if self.slots.contains_key(&new) {
+                continue;
+            }
+            if let Some(slot) = self.slots.remove(&old) {
+                self.left.retain(|left| *left != old);
+                self.restarts.remove(&old);
+                self.slots.insert(new, slot);
+            }
+        }
     }
 
     /// The key of the view `id`, while there is one.
@@ -1070,22 +1103,16 @@ impl MailViews {
         }
     }
 
-    /// Asks the shown emails that have no height yet for one, every so often (each frame
-    /// asks; this keeps it to `EVERY`), so they show as soon as their text is laid out.
+    /// Asks the shown emails that have no height yet for one, each frame, so they show as
+    /// soon as their text is laid out. Until then the answer costs nothing (`MEASURE`).
     pub fn measure_waiting(&self) {
-        const EVERY: std::time::Duration = std::time::Duration::from_millis(50);
         if !self.shown {
             return;
         }
         for slot in self.slots.values() {
-            if slot.height.get() > 0.
-                || !slot.placed.get()
-                || slot.asked.get().is_some_and(|at| at.elapsed() < EVERY)
-            {
-                continue;
+            if slot.height.get() <= 0. && slot.placed.get() {
+                slot.measure_early();
             }
-            slot.asked.set(Some(std::time::Instant::now()));
-            slot.measure_early();
         }
     }
 
@@ -1240,7 +1267,14 @@ impl MailViews {
             });
     }
 
+    /// Something of the app's opens over the emails: they go at once, before the next draw,
+    /// where they would sit over it (`webview::OVER_THE_APP`). Elsewhere they stay, and only
+    /// give the keyboard back.
     pub fn hide(&mut self) {
+        if !crate::webview::OVER_THE_APP {
+            self.release_keyboard();
+            return;
+        }
         self.shown = false;
         for slot in self.slots.values() {
             slot.view.set_visible(false);
@@ -1421,9 +1455,30 @@ pub fn message_key(thread: &str, mail: &crate::data::Row, index: usize) -> Strin
     }
 }
 
+/// The key (`message_key`) of a reply's own copy, `copy`, when `key` is the one of the
+/// reply as it showed from Send, `shown`.
+fn taken_over(key: &str, shown: &str, copy: &str) -> Option<String> {
+    let thread = key.strip_suffix(&format!("<{shown}>"))?;
+    Some(format!("{thread}<{copy}>"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reply_s_own_copy_takes_over_its_view() {
+        let mut row = crate::data::Row::default();
+        row.header.message_id = "on-its-way:7".into();
+        let shown = message_key("a/t1", &row, 0);
+        row.header.message_id = "<sent@example.com>".into();
+        let copy = message_key("a/t1", &row, 0);
+        assert_eq!(
+            taken_over(&shown, "on-its-way:7", "<sent@example.com>"),
+            Some(copy)
+        );
+        assert_eq!(taken_over(&shown, "on-its-way:77", "<x@y>"), None);
+    }
 
     #[test]
     fn pictures_are_kept_within_the_platforms_limit_and_memory() {

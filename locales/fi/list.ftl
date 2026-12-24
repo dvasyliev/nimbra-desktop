@@ -155,5 +155,8 @@ list-row-group-a11y = Ryhmä
 list-group-back = Takaisin saapuneisiin
 list-row-invite-a11y = Kutsu
 list-row-attachments-a11y = Liitteet
+list-row-note-a11y = Muistiinpano: { $note }
 list-loading-a11y = Ladataan postia
 list-loading-more-a11y = Ladataan lisää keskusteluja
+
+list-duplicate-also-in = Myös tilillä { $accounts }
