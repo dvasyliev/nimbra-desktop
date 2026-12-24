@@ -1956,7 +1956,12 @@ impl Nimbra {
             };
             let hidden = bar.is_hidden(view);
             let hover = t.hover;
-            let title = self.title(view);
+            // All inboxes heads its categories as the Inbox: the row above has that name.
+            let title = self.title(if view == View::ALL_INBOXES {
+                View::Inbox
+            } else {
+                view
+            });
             let selected = self.mailbox == view;
             // Its count is its unread (not Drafts' or Scheduled's total). Spam keeps
             // its count but not the bold: unread there is almost always junk.
