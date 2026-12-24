@@ -94,14 +94,15 @@ impl Nimbra {
     /// Those of `rows` whose sender is grouped, each with its entry.
     fn entries_among(&self, rows: &[usize]) -> Vec<(usize, &str)> {
         let mut found = Vec::new();
-        if self.grouped.is_empty() || !inbox_like(self.mailbox) {
+        if self.grouped.is_empty() || !groups_senders(self.mailbox) {
             return found;
         }
         let mut own: HashMap<&str, Vec<String>> = HashMap::new();
         let grouped = set_of(&self.grouped);
         for &i in rows {
             let mail = &self.mails[i];
-            if self.section_at(i) != list::Section::Rest {
+            // Only an inbox has sections to stand in.
+            if inbox_like(self.mailbox) && self.section_at(i) != list::Section::Rest {
                 continue;
             }
             let account = self.account_of(mail);
@@ -355,7 +356,9 @@ impl Nimbra {
             .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
             .flat_map(|g| g.rows)
             .collect();
-        shown.extend(rows.iter().filter(|&&i| self.is_priority(&self.mails[i])));
+        if inbox_like(self.mailbox) {
+            shown.extend(rows.iter().filter(|&&i| self.is_priority(&self.mails[i])));
+        }
         if open {
             if let Some(entry) = self.open_entry() {
                 shown.extend(self.rows_of(entry, rows));
@@ -379,7 +382,7 @@ impl Nimbra {
         }
         let view = self.mailbox;
         if self.reading_groups
-            || !inbox_like(view)
+            || !groups_senders(view)
             || self.status != Status::Ready
             || !(self.groups_due || !self.group_mail.contains_key(&view))
         {
@@ -510,6 +513,12 @@ impl Nimbra {
             top
         })
     }
+}
+
+/// The mailboxes whose senders are grouped: an inbox, All Mail, Done, Trash and Spam.
+fn groups_senders(view: View) -> bool {
+    let rest = [View::AllMail, View::Done, View::Trash, View::Spam];
+    inbox_like(view) || rest.contains(&view.base())
 }
 
 fn set_of(entries: &[String]) -> HashSet<&str> {

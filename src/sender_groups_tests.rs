@@ -296,19 +296,36 @@ fn with_starred_first_a_starred_conversation_stands_apart_from_its_group() {
 }
 
 #[test]
-fn only_an_inbox_groups_senders() {
+fn all_mail_done_trash_and_spam_group_senders_and_no_other_mailbox_does() {
     let fake = inbox_of("me@example.com", &[("ann", "ann@example.com")]);
-    for id in ["a", "b"] {
-        fake.add(from(id, "news@linear.app", &["TRASH"], MINUTE));
+    for (ids, labels) in [
+        (["d1", "d2"], &[][..]),
+        (["t1", "t2"], &["TRASH"][..]),
+        (["s1", "s2"], &["SPAM"][..]),
+        (["f1", "f2"], &["STARRED"][..]),
+    ] {
+        for id in ids {
+            fake.add(from(id, "news@linear.app", labels, MINUTE));
+        }
     }
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
     group(&nimbra, cx, &["news@linear.app"]);
-    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Trash, cx));
-    cx.run_until_parked();
-    let mut listed = shown(&nimbra, cx);
-    listed.sort();
-    assert_eq!(listed, ["a", "b"]);
+    // Starred first puts no section outside an inbox, so a starred one groups there.
+    nimbra.update(cx, |nimbra, _| nimbra.look.starred_first = true);
+    for (view, grouped) in [
+        (View::AllMail, true),
+        (View::Done, true),
+        (View::Trash, true),
+        (View::Spam, true),
+        (View::Starred, false),
+    ] {
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(view, cx));
+        cx.run_until_parked();
+        let listed = shown(&nimbra, cx);
+        let rows = listed.iter().any(|r| r.starts_with("news@linear.app ×"));
+        assert_eq!(rows, grouped, "{view:?}: {listed:?}");
+    }
 }
 
 #[test]
