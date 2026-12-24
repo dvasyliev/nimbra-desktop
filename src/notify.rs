@@ -554,10 +554,13 @@ pub fn preview_sound() {
     play(MAIL_SOUND);
 }
 
-/// The hello that greets a new user, with the first screen's animation.
+/// The hello that greets a new user, with the first screen's animation. Not in a debug
+/// build, where tests and screenshot runs start as a new user over and over.
 #[cfg(target_os = "macos")]
 pub fn welcome_sound() {
-    play("welcome.caf");
+    if !cfg!(debug_assertions) {
+        play("welcome.caf");
+    }
 }
 
 /// Plays one of the app's own sounds (in its Resources) now. Nothing when it has none (a
