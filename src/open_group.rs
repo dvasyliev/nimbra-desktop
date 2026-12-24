@@ -1,8 +1,9 @@
 //! A grouped sender's conversations as a list of their own, in the inbox's place: opened
 //! from their row (`group_row.rs`), with the way back above them. The mailbox stays the one
-//! open: only what its list shows changes (`shown_rows`).
+//! open: only what its list shows changes (`shown_rows`). All of Priority opens the same way
+//! (`PRIORITY_ENTRY`).
 
-use super::list::{LIST_LEFT, LIST_RIGHT};
+use super::list::{LIST_LEFT, LIST_RIGHT, PRIORITY_ENTRY};
 use super::*;
 
 pub(super) struct OpenGroup {
@@ -109,7 +110,7 @@ impl Nimbra {
         let Some(entry) = self.open_entry() else {
             return;
         };
-        let grouped = self.grouped.iter().any(|e| e == entry);
+        let grouped = entry == PRIORITY_ENTRY || self.grouped.iter().any(|e| e == entry);
         if self.status == Status::Ready && (!grouped || self.left_in_group().is_empty()) {
             self.group_cursor = self.leave_group();
         }
@@ -125,6 +126,9 @@ impl Nimbra {
     /// What the open group is called, as its row in the inbox is.
     pub(super) fn open_group_name(&self) -> Option<SharedString> {
         let entry = self.open_entry()?;
+        if entry == PRIORITY_ENTRY {
+            return Some(t!("list-priority-title"));
+        }
         let newest = entry
             .contains('@')
             .then(|| self.left_in_group().first().copied())

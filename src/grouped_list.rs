@@ -76,8 +76,14 @@ impl Nimbra {
         groups
     }
 
-    /// Those of `rows` grouped under `entry`, in their order.
+    /// Those of `rows` grouped under `entry` (or all in Priority), in their order.
     pub(super) fn rows_of(&self, entry: &str, rows: &[usize]) -> Vec<usize> {
+        if entry == list::PRIORITY_ENTRY {
+            let priority = rows.iter().copied();
+            return priority
+                .filter(|&i| self.is_priority(&self.mails[i]))
+                .collect();
+        }
         let of_entry = self.entries_among(rows).into_iter();
         of_entry
             .filter(|(_, e)| *e == entry)

@@ -121,6 +121,8 @@ list-mailbox-done = Klaar
 list-section-priority = PRIORITEIT
 list-section-starred = MET STER
 list-section-rest = AL HET ANDERE
+list-priority-show-all = Alles tonen ({ $n })
+list-priority-title = Prioriteit
 
 ## Dragging threads
 

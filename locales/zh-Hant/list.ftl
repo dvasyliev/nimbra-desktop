@@ -116,6 +116,8 @@ list-mailbox-done = 完成
 list-section-priority = 優先
 list-section-starred = 已加星號
 list-section-rest = 其他所有郵件
+list-priority-show-all = 顯示全部（{ $n }）
+list-priority-title = 優先
 
 ## Dragging threads
 

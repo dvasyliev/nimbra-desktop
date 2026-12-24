@@ -4414,6 +4414,7 @@ impl Nimbra {
         if self.in_sections() {
             rows.retain(|&i| i == self.selected || !self.folded_away(self.section_at(i)));
             rows.sort_by_key(|&i| self.section_at(i));
+            self.limit_priority(&mut rows);
         }
         rows
     }
@@ -4423,7 +4424,9 @@ impl Nimbra {
         i < self.mails.len()
             && self.shows(i, &self.demo_query())
             && !self.is_beyond_the_list(i)
-            && (i == self.selected || !self.folded_away(self.section_at(i)) || !self.in_sections())
+            && (!self.in_sections()
+                || (i == self.selected || !self.folded_away(self.section_at(i)))
+                    && !self.past_priority_limit(i))
     }
 
     /// How many listed threads are unread, a folded section's too.
