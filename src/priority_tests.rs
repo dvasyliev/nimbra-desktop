@@ -203,6 +203,35 @@ fn a_rows_menu_marks_under_the_read_item_and_names_the_sender() {
 }
 
 #[test]
+fn a_messages_menu_marks_its_conversation_and_takes_it_out() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = inbox(&mut app);
+    nimbra.update(cx, |nimbra, cx| {
+        let at = row(nimbra, "ana");
+        nimbra.click_row(at, Default::default(), 1, cx);
+    });
+    settle(cx);
+    let pick = |label: &str, cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            nimbra.update(cx, |nimbra, cx| {
+                nimbra.toggle_menu(menus::Menu::Message(0), window, cx);
+            })
+        });
+        settle(cx);
+        nimbra.update(cx, |nimbra, cx| {
+            let index = (nimbra.message_menu(0).iter())
+                .position(|(_, _, shown)| shown.as_ref() == label)
+                .expect("the menu offers it");
+            nimbra.menu_choice(menus::Menu::Message(0), index, cx);
+        });
+    };
+    pick("Mark as priority", cx);
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    pick("Remove from Priority", cx);
+    assert!(priority(&nimbra, cx).is_empty());
+}
+
+#[test]
 fn a_priority_conversation_of_a_grouped_sender_stands_alone() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = inbox(&mut app);
