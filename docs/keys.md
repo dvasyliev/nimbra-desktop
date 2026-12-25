@@ -78,6 +78,7 @@ The keys for writing, in the composer.
 | `⇧⌘↵` | Send later: opens its menu of times and Pick a date |
 | `⌘S` | Save the draft now (drafts also save themselves) |
 | `⇧⌘A` | Attach files |
+| `⌘;` | Templates: insert one, save the message as one, or manage them |
 | `⇧⌘⌫` | Discard the draft (as the **Discard** button; `⌘Z` brings it back) |
 | `⌘J` | Writing help: write, reply, improve, fix grammar, shorten, expand, change the tone, translate or ask, on the selection or else the whole message. The answer shows on a card above the message: `↵` replaces (one step `⌘Z` undoes), `esc` discards |
 | `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject, the formatting toolbar, the message, the attached files and the footer's buttons, wrapping around; `⇧Tab` from the message goes back to the toolbar |

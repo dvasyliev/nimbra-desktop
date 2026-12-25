@@ -27,13 +27,13 @@ use crate::app::{
     AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles,
     Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
     First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
-    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkPriority,
-    MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
-    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage,
-    PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads,
-    SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
-    Trash, Undo,
+    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, InsertTemplate, Last, MarkDone,
+    MarkPriority, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings,
+    OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
+    PrintMessage, PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
+    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
+    ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -377,6 +377,13 @@ pub static TABLE: &[Shortcut] = {
             boxed::<AttachFiles>,
         ),
         s(
+            "insert-template",
+            Writing,
+            &["cmd-;", "ctrl-;"],
+            C,
+            boxed::<InsertTemplate>,
+        ),
+        s(
             "full-compose",
             Writing,
             &["cmd-shift-f", "ctrl-shift-f"],
@@ -685,6 +692,7 @@ pub fn editor_keys() -> serde_json::Value {
         "save": of("save-draft"),
         "later": of("send-later"),
         "attach": of("attach-files"),
+        "template": of("insert-template"),
         "discard": of("discard-draft"),
         "full": of("full-compose"),
         "bold": of("bold"),
@@ -1495,6 +1503,9 @@ mod tests {
         // And copying the sender's address.
         ("cmd-shift-c", M, "CopySenderAddress"),
         ("ctrl-shift-c", M, "CopySenderAddress"),
+        // And inserting a template.
+        ("cmd-;", C, "InsertTemplate"),
+        ("ctrl-;", C, "InsertTemplate"),
     ];
 
     #[test]
@@ -1576,6 +1587,8 @@ mod tests {
             "ctrl-shift-f",
             "cmd-shift-a",
             "ctrl-shift-a",
+            "cmd-;",
+            "ctrl-;",
             "cmd-shift-enter",
             "ctrl-shift-enter",
             "cmd-j",

@@ -84,6 +84,7 @@ Accounts are named by their email address.
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
 | `search_notes`     | Read   | Your private notes on conversations, by words or all of them.   |
+| `list_templates`   | Read   | Your email templates, as plain text: those of the accounts it may read. |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |

@@ -569,6 +569,60 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
         .await,
     );
     assert_eq!(read["user_note"], json!("Call back Friday"));
+    // Templates: those of every account and of an allowed one, never another's.
+    crate::templates::load();
+    // Nor one that goes out from an account the assistant may not read.
+    TEST_ACCOUNTS.lock().unwrap().push((
+        "off".into(),
+        "off@example.com".into(),
+        mail.clone() as Arc<mail::Client>,
+    ));
+    for (id, account, from) in [
+        ("t-all", None, None),
+        ("t-work", Some(""), None),
+        ("t-home", Some("a1"), None),
+        ("t-off", None, Some("Off@example.com")),
+    ] {
+        assert!(crate::templates::change(|t| t.put(
+            crate::templates::Template {
+                id: id.into(),
+                name: id.into(),
+                account: account.map(str::to_string),
+                from: from.map(str::to_string),
+                html: "<p>Hi {first_name}</p>".into(),
+                ..Default::default()
+            }
+        )));
+    }
+    let listed = structured(&call(&writer, "list_templates", json!({})).await);
+    // The store is the process's own: only the templates put above are looked at.
+    let ours: Vec<_> = listed["templates"]
+        .as_array()
+        .expect("templates")
+        .iter()
+        .filter(|t| {
+            ["t-all", "t-work", "t-home", "t-off"]
+                .iter()
+                .any(|id| t["name"] == json!(id))
+        })
+        .collect();
+    let names: Vec<_> = ours.iter().map(|t| t["name"].clone()).collect();
+    assert_eq!(names, [json!("t-all"), json!("t-work")]);
+    assert_eq!(ours[0]["text"], json!("Hi {first_name}"));
+    let home_only = call(
+        &writer,
+        "list_templates",
+        json!({"account": "home@example.com"}),
+    )
+    .await;
+    assert_eq!(home_only.is_error, Some(true));
+    crate::templates::change(|t| {
+        ["t-all", "t-work", "t-home", "t-off"]
+            .iter()
+            .all(|id| t.remove(id).is_some())
+    });
+    TEST_ACCOUNTS.lock().unwrap().pop();
+
     let search = |query: &str| call(&writer, "search_notes", json!({"query": query}));
     let found = structured(&search("FRIDAY").await);
     assert_eq!(found["notes"][0]["thread_id"], json!("t9"));

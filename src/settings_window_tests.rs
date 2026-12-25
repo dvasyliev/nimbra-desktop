@@ -3110,3 +3110,118 @@ fn grouping_by_sender_is_found_and_switched_on_and_off() {
     press(settings, cx, "group-by-sender", "enter");
     assert!(!grouped(cx));
 }
+
+/// Settings on the form of one new template, "t-settings".
+fn open_template(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) {
+    crate::templates::load();
+    crate::templates::change(|all| {
+        all.put(crate::templates::Template {
+            id: "t-settings".into(),
+            name: "Intro".into(),
+            ..Default::default()
+        })
+    });
+    keys(settings, cx, "secondary-5");
+    press(settings, cx, "templates-page", "space");
+    press(settings, cx, "edit-template-t-settings", "space");
+}
+
+fn kept() -> Option<crate::templates::Template> {
+    crate::templates::read(|all| all.get("t-settings").cloned()).flatten()
+}
+
+#[test]
+fn a_template_is_deleted_only_after_the_dialog_says_so() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    press(settings, cx, "delete-template", "space");
+    keys(settings, cx, "escape");
+    assert!(kept().is_some());
+    press(settings, cx, "delete-template", "space");
+    assert!(kept().is_some());
+    keys(settings, cx, "enter");
+    assert!(kept().is_none());
+}
+
+#[test]
+fn a_templates_from_is_picked_from_the_list_of_accounts() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    press(settings, cx, "template-from", "space");
+    let list = settings
+        .read_with(cx, |s, _| s.sig_picker)
+        .unwrap()
+        .expect("the list of accounts opens");
+    // ↓ from "As written" to the account.
+    cx.cx.simulate_keystrokes(list.into(), "down enter");
+    cx.run_until_parked();
+    assert_eq!(kept().unwrap().from.as_deref(), Some("me@work.example"));
+}
+
+#[test]
+fn a_templates_variables_are_offered_in_one_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    press(settings, cx, "template-variables", "space");
+    let open = settings
+        .read_with(cx, |s, _| s.sig_picker.is_some())
+        .unwrap();
+    assert!(open);
+}
+
+fn template_editor_says(
+    settings: WindowHandle<SettingsWindow>,
+    event: crate::editor::EditorEvent,
+    cx: &mut VisualTestContext,
+) {
+    settings
+        .update(cx, |s, _, cx| s.template_editor_event(event, cx))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+#[test]
+fn tab_and_shift_tab_leave_a_templates_text() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    for event in [
+        crate::editor::EditorEvent::Down,
+        crate::editor::EditorEvent::Up,
+    ] {
+        settings
+            .update(cx, |s, window, cx| {
+                window.focus(&s.templates.focus.clone(), cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        template_editor_says(settings, event, cx);
+        let still = settings
+            .update(cx, |s, window, _| s.templates.focus.is_focused(window))
+            .unwrap();
+        assert!(!still);
+    }
+}
+
+#[test]
+fn a_wheel_turn_over_a_templates_text_scrolls_the_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    let top = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.stops.scroll.offset().y)
+            .unwrap()
+    };
+    let before = top(cx);
+    template_editor_says(settings, crate::editor::EditorEvent::Overscroll(40.), cx);
+    assert!(top(cx) < before);
+}

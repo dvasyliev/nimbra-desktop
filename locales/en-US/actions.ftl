@@ -86,6 +86,8 @@ actions-address-copied = Address copied
 # The composer's signature menu.
 actions-menu-no-signature = No signature
 actions-menu-edit-signatures = Edit signatures…
+actions-menu-save-template = Save as template
+actions-menu-manage-templates = Manage templates…
 actions-menu-reset-signature = Reset to saved signature
 # A signature saved without a name.
 actions-menu-untitled-signature = Untitled

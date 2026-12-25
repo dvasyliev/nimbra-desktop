@@ -193,6 +193,7 @@ impl Menu {
             Menu::Row(_) | Menu::SenderGroup(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
             Menu::Signature => t!("settings-signatures"),
+            Menu::Template => t!("compose-templates"),
             Menu::Answer => t!("compose-answer-tip"),
             Menu::Copy | Menu::Email => t!("actions-menu-copy"),
             Menu::Ai(_) => t!("settings-ai-on"),
@@ -237,6 +238,8 @@ pub(super) enum Menu {
     Hidden(&'static str),
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
+    /// The From account's email templates, then saving the message as one.
+    Template,
     /// Reply, Reply all or Forward, from the composer's switch on an answer (`switch_answer`).
     Answer,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
@@ -754,12 +757,16 @@ pub(super) fn account_row(
         .rounded(dp(7.))
         .cursor_pointer()
         .press(t)
-        .child(account_face(
-            &account.initials,
-            &account.email,
-            account.photo.as_ref(),
-            24.,
-        ))
+        .child(if account.id.is_empty() {
+            every_accounts_face(t)
+        } else {
+            account_face(
+                &account.initials,
+                &account.email,
+                account.photo.as_ref(),
+                24.,
+            )
+        })
         .child(
             div()
                 .flex_1()
@@ -3068,6 +3075,22 @@ impl Nimbra {
                 self.signature_choices = choices;
                 items
             }
+            Menu::Template => {
+                use super::compose_templates::TemplateChoice;
+                let templates = self.compose_templates();
+                let mut choices: Vec<TemplateChoice> = Vec::new();
+                let mut items = Vec::new();
+                for (id, name) in &templates {
+                    choices.push(TemplateChoice::Insert(id.clone()));
+                    items.push(("file-text", short(name, 40), t.text2));
+                }
+                choices.push(TemplateChoice::Save);
+                items.push(("plus", t!("actions-menu-save-template"), t.text2));
+                choices.push(TemplateChoice::Manage);
+                items.push(("list", t!("actions-menu-manage-templates"), t.text2));
+                self.template_choices = choices;
+                items
+            }
             // Edit, make one inside, move, delete (`keyboard_menus::SideAction`).
             Menu::Label(_) | Menu::EveryLabel(_) => self
                 .side_actions(menu)
@@ -3391,6 +3414,23 @@ impl Nimbra {
         let picking = if let Menu::Ai(super::ai_compose::AiPage::Translate(_)) = menu {
             // Writing help's languages, with the row for a typed one last.
             Some((self.ai_language_tree(), items.len(), Some(items.len() - 1)))
+        } else if menu == Menu::Template {
+            let templates = self.compose_templates();
+            let tree: Vec<PickLabel> = templates
+                .iter()
+                .enumerate()
+                .map(|(item, (_, name))| PickLabel {
+                    item,
+                    depth: 0,
+                    own: name.clone(),
+                    whole: name.clone(),
+                    above: Vec::new(),
+                    parent: false,
+                    inbox: false,
+                    also: String::new(),
+                })
+                .collect();
+            (!tree.is_empty()).then_some((tree, templates.len(), None))
         } else {
             (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
                 .then_some((tree, account_labels.len(), None))
@@ -3521,6 +3561,7 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
             | Menu::Signature
+            | Menu::Template
             | Menu::Answer
             | Menu::Category(_)
             | Menu::Copy
@@ -4600,6 +4641,7 @@ impl Nimbra {
                     self.switch_answer(kind, cx);
                 }
             }
+            (Menu::Template, index) => self.template_chosen(index, cx),
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -5603,6 +5645,7 @@ impl Nimbra {
             | Menu::EveryLabel(_)
             | Menu::From
             | Menu::Signature
+            | Menu::Template
             | Menu::Answer
             | Menu::Category(_)
             | Menu::Copy

@@ -7090,6 +7090,30 @@ fn a_reply_written_in_its_conversation_leaves_the_drafts_count_once_sent() {
     });
 }
 
+/// Without the formatting editor (here: the test window has no web view), a template
+/// inserted as the composer opens still reaches the message.
+#[gpui::test]
+fn template_should_reach_the_plain_lines_when_the_editor_fails(cx: &mut gpui::TestAppContext) {
+    let fake = Fake::new("me@example.com");
+    let (_one, _, nimbra, cx) = launched_with(cx, std::slice::from_ref(&fake));
+    crate::templates::load();
+    crate::templates::change(|templates| {
+        templates.put(crate::templates::Template {
+            id: "t-plain".into(),
+            name: "t-plain".into(),
+            html: "<p>Thank you.</p>".into(),
+            ..Default::default()
+        })
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.new_from_template("t-plain", cx));
+    cx.run_until_parked();
+    let typed = nimbra.update(cx, |nimbra, cx| {
+        nimbra.compose.as_ref().map(|c| c.typed(cx))
+    });
+    crate::templates::change(|templates| templates.remove("t-plain").is_some());
+    assert_eq!(typed.as_deref(), Some("Thank you."));
+}
+
 /// Typing on in the search panel gives up the search of the kept mail for what was typed
 /// before, and the one for what is typed now goes on.
 #[test]

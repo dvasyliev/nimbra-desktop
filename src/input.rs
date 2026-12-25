@@ -129,6 +129,9 @@ pub fn bindings() -> Vec<KeyBinding> {
 
 const SECRET_DOT: &str = "•";
 
+/// Finds the ranges of a field's text to colour (`TextInput::mark`).
+type Marks = fn(&str) -> Vec<Range<usize>>;
+
 pub struct TextInput {
     focus_handle: FocusHandle,
     content: SharedString,
@@ -144,6 +147,8 @@ pub struct TextInput {
     /// Colours for the placeholder, the cursor and the selection.
     pub muted: Hsla,
     pub accent: Hsla,
+    /// The ranges of the text to colour with the accent (`mark`).
+    marks: Option<Marks>,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -203,6 +208,11 @@ pub fn window_in_front(window: &Window, cx: &App) -> bool {
 }
 
 impl TextInput {
+    /// Colours the ranges `marks` finds in the text with the accent, as variables are.
+    pub fn mark(&mut self, marks: Marks) {
+        self.marks = Some(marks);
+    }
+
     pub fn new(cx: &mut Context<Self>, placeholder: &str, muted: Hsla, accent: Hsla) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
@@ -213,6 +223,7 @@ impl TextInput {
             expanded: None,
             muted,
             accent,
+            marks: None,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -1005,6 +1016,40 @@ fn apply_marked_replace(
     (updated, marked, selected)
 }
 
+/// `runs` with `ranges` (in order) in the accent, on its wash.
+fn marked_runs(runs: Vec<TextRun>, ranges: &[Range<usize>], accent: Hsla) -> Vec<TextRun> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for run in runs {
+        let end = start + run.len;
+        let mut at = start;
+        for range in ranges {
+            let (from, to) = (range.start.max(at), range.end.min(end));
+            if from >= to {
+                continue;
+            }
+            out.push(TextRun {
+                len: from - at,
+                ..run.clone()
+            });
+            out.push(TextRun {
+                len: to - from,
+                color: accent,
+                background_color: Some(accent.opacity(0.14)),
+                ..run.clone()
+            });
+            at = to;
+        }
+        out.push(TextRun {
+            len: end - at,
+            ..run
+        });
+        start = end;
+    }
+    out.retain(|run| run.len > 0);
+    out
+}
+
 /// The text's runs: one, or with an input method's marked text underlined.
 fn styled_runs(
     input: &TextInput,
@@ -1307,7 +1352,10 @@ impl Element for TextElement {
             (content, style.color)
         };
 
-        let runs = styled_runs(input, &display_text, style.font(), text_color);
+        let mut runs = styled_runs(input, &display_text, style.font(), text_color);
+        if let Some(marks) = input.marks.filter(|_| !content_empty && !input.secret) {
+            runs = marked_runs(runs, &marks(&display_text), input.accent);
+        }
 
         let font_size = style.font_size.to_pixels(window.rem_size());
         let line = window
@@ -1398,6 +1446,15 @@ impl Element for TextElement {
         let shown = self.input.read(cx).cursor_shown;
         // Everything stays inside the field's own box.
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+            line.paint_background(
+                point(bounds.left() - scroll_x, bounds.top()),
+                window.line_height(),
+                gpui::TextAlign::Left,
+                None,
+                window,
+                cx,
+            )
+            .unwrap();
             if let Some(selection) = prepaint.selection.take() {
                 window.paint_quad(selection)
             }
@@ -2380,5 +2437,27 @@ mod tests {
         cx.update(|window, _| window.activate_window());
         cx.run_until_parked();
         assert!(blinking(cx));
+    }
+
+    #[test]
+    fn marked_ranges_take_the_accent_and_its_wash() {
+        let accent = gpui::red();
+        let run = TextRun {
+            len: 12,
+            font: gpui::font("Inter"),
+            color: gpui::blue(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let runs = marked_runs(vec![run], std::slice::from_ref(&(3..8)), accent);
+        let shown: Vec<_> = runs
+            .iter()
+            .map(|r| (r.len, r.color == accent, r.background_color.is_some()))
+            .collect();
+        assert_eq!(
+            shown,
+            [(3, false, false), (5, true, true), (4, false, false)]
+        );
     }
 }
