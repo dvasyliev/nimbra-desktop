@@ -67,7 +67,15 @@ pub fn conversation_step(
     senders: &Senders,
 ) -> Step {
     let labeled = kept.is_some_and(|kept| kept.labeled);
+    let holds = kept.is_some_and(|kept| kept.holds(senders));
     if has_label != labeled {
+        // Labeled elsewhere while already here: it stays in as it was.
+        if let Some(kept) = kept.filter(|_| has_label && holds) {
+            return Step::Adopt(Kept {
+                labeled: true,
+                ..kept.clone()
+            });
+        }
         let how = if has_label { How::Marked } else { How::Out };
         return Step::Adopt(Kept {
             how,
@@ -75,7 +83,6 @@ pub fn conversation_step(
             labeled: has_label,
         });
     }
-    let holds = kept.is_some_and(|kept| kept.holds(senders));
     if holds == has_label {
         Step::Nothing
     } else {

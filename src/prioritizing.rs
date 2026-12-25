@@ -15,6 +15,7 @@ pub(super) struct Priority {
     /// that, as it may have been taken out.
     read: HashSet<String>,
     reading: HashSet<String>,
+    pub(super) sync: super::priority_labels::State,
 }
 
 impl Priority {
@@ -42,7 +43,11 @@ impl Priority {
         self.read.clear();
     }
 
-    fn of(&self, account: &str, key: &str) -> Option<&Kept> {
+    pub(super) fn has_read(&self, account: &str) -> bool {
+        self.read.contains(account)
+    }
+
+    pub(super) fn of(&self, account: &str, key: &str) -> Option<&Kept> {
         self.kept.get(account)?.get(key)
     }
 
@@ -160,9 +165,10 @@ impl Nimbra {
             self.read_priority(account, cx);
         }
         self.keep_priority(came);
+        self.sync_priority_rows(cx);
     }
 
-    fn read_priority(&mut self, account: String, cx: &mut Context<Self>) {
+    pub(super) fn read_priority(&mut self, account: String, cx: &mut Context<Self>) {
         let Some(store) = self.store_of(&account) else {
             // The sample has none, nor does a mailbox listed without one. Else it opens
             // with its mail, and is asked again then.
@@ -190,8 +196,9 @@ impl Nimbra {
                 for (key, record) in read {
                     kept.entry(key).or_insert(record);
                 }
-                this.priority.read.insert(account);
+                this.priority.read.insert(account.clone());
                 this.groups_due = true;
+                this.sync_priority_senders(account, cx);
                 cx.notify();
             })
             .ok();
@@ -200,8 +207,33 @@ impl Nimbra {
     }
 
     /// Keeps these conversations' records (none: forgotten), here and in their accounts'
-    /// stores. What they were.
+    /// stores, with what is known of their labels. What they were.
     fn keep_priority(
+        &mut self,
+        mut records: Vec<(ThreadKey, Option<Kept>)>,
+    ) -> Vec<(ThreadKey, Option<Kept>)> {
+        for ((key, account), record) in &mut records {
+            let kept = self.priority.of(account, key);
+            *record = crate::priority_sync::carried(kept, record.take());
+        }
+        self.put_priority(records)
+    }
+
+    /// The accounts' records are of no label: none of them is on one now.
+    pub(super) fn unlabel_priority(&mut self, account: &str) {
+        fn unlabel(kept: &mut Conversations) {
+            kept.values_mut().for_each(|kept| kept.labeled = false);
+        }
+        if let Some(kept) = self.priority.kept.get_mut(account) {
+            unlabel(kept);
+        }
+        if let Some(store) = self.store_of(account) {
+            drop(store.update_soon(rules::RECORD, unlabel));
+        }
+    }
+
+    /// `keep_priority`, with the records as they are.
+    pub(super) fn put_priority(
         &mut self,
         records: Vec<(ThreadKey, Option<Kept>)>,
     ) -> Vec<(ThreadKey, Option<Kept>)> {
@@ -217,7 +249,6 @@ impl Nimbra {
         let mut by_account: HashMap<String, Vec<(String, Option<Kept>)>> = HashMap::new();
         for ((key, account), record) in records {
             let kept = self.priority.kept.entry(account.clone()).or_default();
-            let record = crate::priority_sync::carried(kept.get(&key), record);
             let was = put(kept, key.clone(), record.clone());
             before.push(((key.clone(), account.clone()), was));
             by_account.entry(account).or_default().push((key, record));
@@ -241,8 +272,9 @@ impl Nimbra {
         before
     }
 
-    fn save_priority_senders(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn save_priority_senders(&mut self, cx: &mut Context<Self>) {
         self.groups_due = true;
+        self.sync_every_priority(cx);
         rules::changed(&self.priority.senders);
         cx.background_executor()
             .spawn(async { rules::save() })
@@ -387,5 +419,6 @@ impl Nimbra {
         self.priority.kept.remove(account);
         self.priority.read.remove(account);
         self.priority.reading.remove(account);
+        self.priority.sync.forget(account);
     }
 }

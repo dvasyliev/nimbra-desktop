@@ -40,7 +40,7 @@ pub(super) enum MoveTarget {
 
 impl Nimbra {
     /// Changes the label list, keeping the open label mailbox pointing at the same label.
-    fn change_labels(
+    pub(super) fn change_labels(
         &mut self,
         change: impl FnOnce(&mut Vec<mail::Label>),
         cx: &mut Context<Self>,
@@ -163,6 +163,7 @@ impl Nimbra {
                     return;
                 }
                 this.labels_listed = true;
+                this.sync_all_priority(cx);
                 // Kept in an order from before (`label_order`): put in order.
                 if same_labels(&this.labels, &listed)
                     && this.labels.is_sorted_by_key(|l| label_order(&l.name))

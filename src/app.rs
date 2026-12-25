@@ -121,6 +121,8 @@ mod prefetch;
 // The inbox's Priority section: the senders and conversations in it.
 #[path = "prioritizing.rs"]
 mod prioritizing;
+#[path = "priority_labels.rs"]
+mod priority_labels;
 pub(crate) use prefetch::start as prefetch;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]

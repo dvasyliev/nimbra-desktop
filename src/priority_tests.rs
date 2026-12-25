@@ -4,6 +4,7 @@
 use super::app_tests::{OneApp, launched_with};
 use super::list::Section;
 use super::*;
+use nimbra_core::mail::Provider;
 use nimbra_core::testing::Fake;
 
 type Launched<'a> = (
@@ -37,13 +38,17 @@ fn person(address: &str) -> mail::Person {
     }
 }
 
-/// An inbox, newest first: `bob`, `ana`, `ana-older`.
-fn inbox(app: &mut gpui::TestAppContext) -> Launched<'_> {
-    let fake = Fake::new("me@example.com");
+fn fill(fake: &Fake) {
     let now = chrono::Utc::now().timestamp_millis();
     fake.add(mail_from("bob", "bob@example.com", now - 60_000));
     fake.add(mail_from("ana", "ana@example.com", now - 120_000));
     fake.add(mail_from("ana-older", "ana@example.com", now - 180_000));
+}
+
+/// An inbox, newest first: `bob`, `ana`, `ana-older`.
+fn inbox(app: &mut gpui::TestAppContext) -> Launched<'_> {
+    let fake = Fake::new("me@example.com");
+    fill(&fake);
     let (one, _, nimbra, cx) = launched_with(app, std::slice::from_ref(&fake));
     settle(cx);
     (one, fake, nimbra, cx)
@@ -480,4 +485,151 @@ fn a_labels_list_has_priority_and_grouped_senders_too() {
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].rows.len(), 2);
     });
+}
+
+/// The server's label of that name.
+fn label_id(fake: &Fake, name: &str) -> Option<String> {
+    let labels = fake.labels().unwrap();
+    labels.into_iter().find(|l| l.name == name).map(|l| l.id)
+}
+
+fn ask_labels(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh_labels(true, cx));
+    settle(cx);
+}
+
+fn delete(fake: &Fake, name: &str) {
+    let id = label_id(fake, name).expect("the label");
+    fake.delete_label(&id).unwrap();
+}
+
+fn is_sender(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, address: &str) -> bool {
+    nimbra.read_with(cx, |nimbra, _| nimbra.is_priority_sender(address))
+}
+
+/// `inbox` and the rest, signed in with Google: the labels are Gmail's.
+fn launched_with_gmail<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fakes: &[Arc<Fake>],
+) -> (OneApp, Entity<Nimbra>, &'a mut gpui::VisualTestContext) {
+    let (one, _, nimbra, cx) = launched_with(app, fakes);
+    settle(cx);
+    // The same server in memory, the accounts now counted as Google's.
+    nimbra.update(cx, |nimbra, cx| {
+        let accounts = nimbra.settings.accounts.iter_mut();
+        accounts.for_each(|a| a.servers = None);
+        nimbra.save_settings(cx);
+    });
+    ask_labels(&nimbra, cx);
+    (one, nimbra, cx)
+}
+
+fn gmail_inbox(app: &mut gpui::TestAppContext) -> Launched<'_> {
+    let fake = Fake::new("me@example.com");
+    fill(&fake);
+    let (one, nimbra, cx) = launched_with_gmail(app, std::slice::from_ref(&fake));
+    (one, fake, nimbra, cx)
+}
+
+const ANA: &str = "Priority/ana@example.com";
+
+#[test]
+fn prioritizing_a_sender_makes_their_label() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(label_id(&fake, ANA).is_some());
+    let base = label_id(&fake, "Priority").expect("the Priority label");
+    assert!(fake.labels_of("ana").contains(&base));
+    mark(&nimbra, cx, "ana", false);
+    settle(cx);
+    assert!(!fake.labels_of("ana").contains(&base));
+}
+
+#[test]
+fn a_label_made_elsewhere_prioritizes_the_sender() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    fake.create_label("Priority").unwrap();
+    fake.create_label(ANA).unwrap();
+    ask_labels(&nimbra, cx);
+    assert!(is_sender(&nimbra, cx, "ana@example.com"));
+}
+
+#[test]
+fn a_label_deleted_elsewhere_stops_the_sender() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    delete(&fake, ANA);
+    ask_labels(&nimbra, cx);
+    assert!(!is_sender(&nimbra, cx, "ana@example.com"));
+    assert!(label_id(&fake, ANA).is_none());
+}
+
+#[test]
+fn a_deleted_priority_label_comes_back() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    delete(&fake, "Priority");
+    ask_labels(&nimbra, cx);
+    let base = label_id(&fake, "Priority").expect("made again");
+    assert!(is_sender(&nimbra, cx, "ana@example.com"));
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    assert!(fake.labels_of("ana").contains(&base));
+}
+
+#[test]
+fn a_conversation_labeled_elsewhere_goes_in() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    let base = fake.create_label("Priority").unwrap().id;
+    ask_labels(&nimbra, cx);
+    for (add, held) in [(true, &["bob"][..]), (false, &[])] {
+        let ids = [base.as_str()];
+        let (add, remove): (&[&str], &[&str]) = if add { (&ids, &[]) } else { (&[], &ids) };
+        fake.relabel("bob", add, remove).unwrap();
+        fake.changes.lock().unwrap().threads = vec!["bob".into()];
+        nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+        assert_eq!(priority(&nimbra, cx), held);
+    }
+}
+
+#[test]
+fn an_offline_sync_changes_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(is_sender(&nimbra, cx, "ana@example.com"));
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert!(label_id(&fake, "Priority").is_none());
+    ask_labels(&nimbra, cx);
+    assert!(label_id(&fake, ANA).is_some());
+}
+
+#[test]
+fn a_sender_removed_in_one_account_goes_from_both() {
+    let mut app = gpui::TestAppContext::single();
+    let fakes = [Fake::new("me@example.com"), Fake::new("two@example.com")];
+    let now = chrono::Utc::now().timestamp_millis();
+    fakes[0].add(mail_from("ana", "ana@example.com", now - 60_000));
+    let (_one, nimbra, cx) = launched_with_gmail(&mut app, &fakes);
+    settle(cx);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(label_id(&fakes[1], ANA).is_some());
+    delete(&fakes[1], ANA);
+    ask_labels(&nimbra, cx);
+    ask_labels(&nimbra, cx);
+    assert!(!is_sender(&nimbra, cx, "ana@example.com"));
+    assert!(label_id(&fakes[0], ANA).is_none());
+    assert!(label_id(&fakes[1], ANA).is_none());
 }
