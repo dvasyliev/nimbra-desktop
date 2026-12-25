@@ -70,6 +70,7 @@ mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;
 mod priority_senders;
+mod priority_sync;
 #[cfg(not(target_os = "macos"))]
 mod program;
 mod quitting;

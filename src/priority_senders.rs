@@ -76,6 +76,9 @@ pub struct Kept {
     pub how: How,
     /// When its latest message had come by then (ms).
     pub at: i64,
+    /// Whether it had the Priority label on the server when last looked (`priority_sync.rs`).
+    #[serde(default)]
+    pub labeled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -145,6 +148,7 @@ pub fn noted(
     Some(Kept {
         how: How::Came { by, since },
         at: latest,
+        labeled: false,
     })
 }
 
@@ -269,6 +273,7 @@ mod tests {
         Kept {
             how: How::Came { by, since },
             at,
+            labeled: false,
         }
     }
 
@@ -328,6 +333,7 @@ mod tests {
         let marked = Kept {
             how: How::Marked,
             at: 5,
+            labeled: false,
         };
         assert!(marked.holds(&Senders::default()));
         let senders = senders(&[(ANA, 1)]);
@@ -368,6 +374,7 @@ mod tests {
         let out = Kept {
             how: How::Out,
             at: 110,
+            labeled: false,
         };
         assert!(!out.holds(&senders));
         assert_eq!(
@@ -430,6 +437,7 @@ mod tests {
                 Kept {
                     how: How::Out,
                     at: 3,
+                    labeled: false,
                 },
             ),
         ]

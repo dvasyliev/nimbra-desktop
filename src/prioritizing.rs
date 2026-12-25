@@ -217,6 +217,7 @@ impl Nimbra {
         let mut by_account: HashMap<String, Vec<(String, Option<Kept>)>> = HashMap::new();
         for ((key, account), record) in records {
             let kept = self.priority.kept.entry(account.clone()).or_default();
+            let record = crate::priority_sync::carried(kept.get(&key), record);
             let was = put(kept, key.clone(), record.clone());
             before.push(((key.clone(), account.clone()), was));
             by_account.entry(account).or_default().push((key, record));
@@ -287,7 +288,14 @@ impl Nimbra {
                     since: now,
                 };
                 let at = mail.timestamp_ms;
-                (self.thread_key(mail), Some(Kept { how, at }))
+                (
+                    self.thread_key(mail),
+                    Some(Kept {
+                        how,
+                        at,
+                        labeled: false,
+                    }),
+                )
             });
         let conversations = self.keep_priority(here.into_iter().collect());
         let name = short(from.label(), 40);
@@ -318,7 +326,14 @@ impl Nimbra {
             .filter(|mail| self.is_priority(mail) != on)
             .map(|mail| {
                 let (how, at) = (how.clone(), mail.timestamp_ms);
-                (self.thread_key(mail), Some(Kept { how, at }))
+                (
+                    self.thread_key(mail),
+                    Some(Kept {
+                        how,
+                        at,
+                        labeled: false,
+                    }),
+                )
             })
             .collect();
         if records.is_empty() {
