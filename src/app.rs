@@ -72,6 +72,8 @@ mod certificates;
 #[path = "openpgp_keys.rs"]
 mod openpgp_keys;
 use openpgp_keys::WantedKeys;
+#[path = "compose_templates.rs"]
+mod compose_templates;
 #[path = "composer.rs"]
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
@@ -368,6 +370,7 @@ actions!(
         SaveDraft,
         ToggleFullCompose,
         AttachFiles,
+        InsertTemplate,
         SendLaterMenu,
         ToggleOriginal,
         /// A summary of the open conversation from the user's own model (`ai_ui`).
@@ -1301,6 +1304,8 @@ pub struct Nimbra {
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// What each item of the open signature menu does, in order.
     signature_choices: Vec<SignatureChoice>,
+    /// What the composer's Templates menu lists, as it was opened.
+    template_choices: Vec<compose_templates::TemplateChoice>,
     /// The composer's From menu's choices, as it opened (`menus::from_choices`).
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
@@ -2283,6 +2288,9 @@ impl Nimbra {
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
             sample_signatures(&mut settings);
         }
+        if !screen.is_empty() && sample {
+            compose_templates::sample_templates();
+        }
         // NIMBRA_SPACES=1: the sample's accounts in Spaces, for screenshots of the switcher.
         let sample_spaces = sample && std::env::var_os("NIMBRA_SPACES").is_some();
         if sample_spaces {
@@ -2731,6 +2739,7 @@ impl Nimbra {
             editor_window: None,
             editor_origin: Default::default(),
             signature_choices: Vec::new(),
+            template_choices: Vec::new(),
             from_choices: Vec::new(),
             copied: None,
             copy_hover: HashMap::new(),
@@ -3031,6 +3040,10 @@ impl Nimbra {
             "compose" | "send-later" | "send-later-date"
         ) {
             this.open_compose(ComposeKind::New, cx);
+        }
+        // NIMBRA_SCREEN=compose-templates: a new message with a sample template in it.
+        if screen == "compose-templates" {
+            this.new_from_template("sample-intro", cx);
         }
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
         if screen == "reply" {
@@ -3387,6 +3400,7 @@ impl Nimbra {
             let chosen = screen == "settings-accounts-picture";
             // settings-grouped: Appearance scrolled to "Group mail by sender".
             let row = (screen == "settings-grouped").then_some("group-by-sender");
+            let templates = screen == "settings-templates";
             // After the main window is up.
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -3397,6 +3411,17 @@ impl Nimbra {
                         this.chosen_photos.insert(first.id.clone());
                     }
                     this.open_settings_with(Some(tab), None, false, row, cx);
+                    if templates {
+                        // Once the window is there: it opens after this update.
+                        let me = cx.entity();
+                        cx.defer(move |cx| {
+                            if let Some(settings) = me.read(cx).settings_window {
+                                settings
+                                    .update(cx, |s, _, cx| s.open_templates_page(cx))
+                                    .ok();
+                            }
+                        });
+                    }
                 })
                 .ok();
             })
@@ -3488,7 +3513,11 @@ impl Nimbra {
             this.notice = Some(t!("app-portable-unguarded"));
         }
         this.watch_news(cx);
-        cx.background_spawn(async { crate::notes::load() }).detach();
+        cx.background_spawn(async {
+            crate::notes::load();
+            crate::templates::load();
+        })
+        .detach();
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
         // the window should not freeze (or fail to appear) while that is open.

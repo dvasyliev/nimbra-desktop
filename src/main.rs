@@ -99,6 +99,7 @@ mod system_contacts;
 mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
+mod templates;
 mod theme;
 mod toast;
 mod tooltip;

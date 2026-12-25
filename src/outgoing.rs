@@ -1652,7 +1652,9 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        if composer.forgot_attachment(remind, Some(at), cx) {
+        if composer.unfilled_variables(Some(at), cx)
+            || composer.forgot_attachment(remind, Some(at), cx)
+        {
             cx.notify();
             return;
         }
@@ -1833,6 +1835,7 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
+                        let id = crate::templates::date_scheduled(&store, &*client, &id)?;
                         scheduled::send_with_report(&store, &*client, &id)
                     })
                     .await;
@@ -1920,7 +1923,7 @@ impl Nimbra {
         let Some(composer) = &mut self.compose else {
             return;
         };
-        if composer.forgot_attachment(remind, None, cx) {
+        if composer.unfilled_variables(None, cx) || composer.forgot_attachment(remind, None, cx) {
             cx.notify();
             return;
         }
@@ -1938,6 +1941,12 @@ impl Nimbra {
             cx.notify();
             return;
         };
+        let mut outgoing = outgoing;
+        crate::templates::date(
+            &mut outgoing,
+            composer.quoted.as_deref(),
+            &crate::templates::today(),
+        );
         let mail = QueuedMail {
             draft_id: composer.draft_id.clone(),
             outgoing: super::composer::sent_as(&self.settings.accounts, &account, outgoing),

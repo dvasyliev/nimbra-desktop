@@ -30,6 +30,7 @@ const TRAY: &str = "tray";
 const SAVING: &str = "saving";
 const AI: &str = "ai";
 const NOTES: &str = "notes";
+const TEMPLATES: &str = "templates";
 const DISPLAY: &str = "display";
 
 impl Nimbra {
@@ -49,6 +50,9 @@ impl Nimbra {
             saving: Some(self.save_to.clone()),
             ai: Some(crate::ai::settings::load().for_backup()),
             notes: crate::notes::read(|notes| notes.for_backup(note_accounts(&self.settings))),
+            templates: crate::templates::read(|templates| {
+                templates.for_backup(note_accounts(&self.settings))
+            }),
             display: Some(DisplayPart {
                 prefs: crate::display_prefs::current(),
                 interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
@@ -139,6 +143,9 @@ impl Nimbra {
         }
         if let Some(notes) = part.notes {
             crate::notes::restore(notes.by_ids(note_accounts(&self.settings)));
+        }
+        if let Some(templates) = part.templates {
+            crate::templates::restore(templates.by_ids(note_accounts(&self.settings)));
         }
         if let Some(display) = part.display {
             // The engine keeps interface sizes to its own steps (175% at most): the app's
@@ -477,6 +484,9 @@ struct AppPart {
     /// Notes on conversations, by account address (`Notes::for_backup`), added to those here
     /// (`notes::restore`).
     notes: Option<crate::notes::Notes>,
+    /// Email templates, their accounts by address (`Templates::for_backup`), added to
+    /// those here (`templates::restore`).
+    templates: Option<crate::templates::Templates>,
     /// Settings › Appearance: the system's text size followed, the contrast, and the
     /// interface size as picked (`display_prefs.rs`).
     display: Option<DisplayPart>,
@@ -512,6 +522,7 @@ fn app_values(
         (SAVING, json(&part.saving)?),
         (AI, json(&part.ai)?),
         (NOTES, json(&part.notes)?),
+        (TEMPLATES, json(&part.templates)?),
         (DISPLAY, json(&part.display)?),
     ];
     Ok(parts
@@ -544,11 +555,12 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         saving: read(app, SAVING),
         ai: read(app, AI),
         notes: read(app, NOTES),
+        templates: read(app, TEMPLATES),
         display: read(app, DISPLAY),
     }
 }
 
-/// Each account's id and address, which a backup's notes go by.
+/// Each account's id and address, which a backup's notes and templates go by.
 fn note_accounts(settings: &nimbra_core::settings::Settings) -> impl Iterator<Item = (&str, &str)> {
     let accounts = settings.accounts.iter();
     accounts.map(|a| (a.id.as_str(), a.email.as_str()))
@@ -863,6 +875,16 @@ mod tests {
                 let mut notes = crate::notes::Notes::default();
                 notes.set("ana@example.com", "t1", "Call back Friday", "", 1);
                 notes
+            }),
+            templates: Some({
+                let mut templates = crate::templates::Templates::default();
+                templates.put(crate::templates::Template {
+                    id: "1".into(),
+                    name: "Intro".into(),
+                    account: Some("ana@example.com".into()),
+                    ..Default::default()
+                });
+                templates
             }),
             display: Some(DisplayPart {
                 prefs: crate::display_prefs::DisplayPrefs {

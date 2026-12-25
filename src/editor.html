@@ -43,6 +43,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 @keyframes blink { 50% { opacity: 0; } }
 #editor .sig { color: var(--dim); }
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+::highlight(variables) { color: var(--accent); background-color: color-mix(in srgb, var(--accent) 14%, transparent); }
 #source { display: none; outline: none; min-height: 160px; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
 #sighandle { display: none; align-items: center; gap: 6px; margin-top: 14px; padding: 2px 6px 2px 0; border: 0; border-radius: 6px; background: transparent; color: var(--dim); font: inherit; font-size: 12px; line-height: 16px; cursor: pointer; opacity: .75; }
 #sighandle:hover { opacity: 1; }
@@ -193,6 +194,26 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   const bar = document.getElementById('linkbar');
   const url = document.getElementById('url');
   let session = 0;
+  // The variables of a template ({first_name}), coloured where they are written without
+  // touching the letter: the names to colour, null for every one, or false for none.
+  let variables = false;
+  function markVariables() {
+    if (!window.Highlight || !CSS.highlights) return;
+    const found = [];
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    for (let node = variables !== false && walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of node.data.matchAll(/\{(?!\s)([^{}<>\n]{1,60})\}/g)) {
+        const name = match[1].split('|')[0].trimEnd();
+        if (!name || (variables && !variables.includes(name))) continue;
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        found.push(range);
+      }
+    }
+    CSS.highlights.set('variables', new Highlight(...found));
+  }
+  new MutationObserver(markVariables).observe(editor, { subtree: true, childList: true, characterData: true });
   // Tab out of the editor (Settings' signature): at the top level Tab goes to the next
   // control instead of typing a tab.
   let tabLeaves = false;
@@ -2020,6 +2041,10 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     placeholder(text) { editor.dataset.placeholder = String(text); editor.setAttribute('aria-placeholder', String(text)); },
     // What a screen reader calls the editable text (the message's, unless set).
     label(text) { editor.setAttribute('aria-label', String(text)); },
+    markVariables(names) {
+      variables = names;
+      markVariables();
+    },
     theme(vars) {
       for (const [name, value] of Object.entries(vars)) {
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));
@@ -2075,6 +2100,49 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       aiRange = null;
       changed();
       state();
+    },
+    // An email template in place of everything written, as one step Undo takes back, the
+    // cursor where it says {cursor} (else after it).
+    insertTemplate(html) {
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      beginStep(editor);
+      runCommand('insertHTML', false, String(html));
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      let cursor = null;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.data.indexOf('{cursor}');
+        if (at < 0) continue;
+        node.data = node.data.split('{cursor}').join('');
+        cursor = cursor || [node, at];
+      }
+      if (cursor) selection.collapse(cursor[0], cursor[1]);
+      endStep();
+      aiRange = null;
+      changed();
+      state();
+    },
+    // A template's variables, filled once whom they are about is known.
+    fillTemplate(pairs) {
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      const texts = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) texts.push(node);
+      beginStep(editor);
+      for (const node of texts) {
+        for (const [token, value] of pairs) {
+          let at = node.data.indexOf(token);
+          while (at >= 0) {
+            node.replaceData(at, token.length, value);
+            at = node.data.indexOf(token, at + value.length);
+          }
+        }
+      }
+      endStep();
+      changed();
     },
     // The clipboard's text, from the app, pasted without any formatting (⇧⌘V, ⌥⇧⌘V).
     insertPlain(text) {
@@ -2142,7 +2210,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // it, as in the message.
   sig.addEventListener('focus', () => post({ t: 'focus', s: session }));
   const appKey = (event) => {
-    for (const key of ['send', 'later', 'save', 'attach', 'discard', 'full', 'ai']) {
+    for (const key of ['send', 'later', 'save', 'attach', 'template', 'discard', 'full', 'ai']) {
       if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return true; }
     }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
@@ -2308,6 +2376,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     else if (is(event, 'later')) { event.preventDefault(); post({ t: 'key', k: 'later' }); }
     else if (is(event, 'save')) { event.preventDefault(); post({ t: 'key', k: 'save' }); }
     else if (is(event, 'attach')) { event.preventDefault(); post({ t: 'key', k: 'attach' }); }
+    else if (is(event, 'template')) { event.preventDefault(); post({ t: 'key', k: 'template' }); }
     else if (is(event, 'discard')) { event.preventDefault(); post({ t: 'key', k: 'discard' }); }
     else if (is(event, 'full')) { event.preventDefault(); post({ t: 'key', k: 'full' }); }
     else if (is(event, 'ai')) { event.preventDefault(); post({ t: 'key', k: 'ai' }); }

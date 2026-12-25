@@ -191,6 +191,15 @@ compose-image-remove = Remove
 # { $word } is the word it found, as written in the list below.
 compose-forgot-attachment = You wrote “{ $word }”, but nothing is attached. Did you mean to attach files?
 compose-send-anyway = Send anyway
+compose-template-unfilled = Not filled in yet: { $names }
+compose-template-fill = Fill in
+compose-templates = Templates
+compose-template-replace = The template replaces the text you wrote.
+compose-template-confirm = Replace
+compose-template-cancel = Cancel
+templates-untitled = Untitled template
+templates-saved = Saved the template “{ $name }”
+templates-not-saved = The template was not saved: it is too large, or there are too many
 # Words and phrases that say a file comes with the message, separated by commas, matched
 # as whole words in any case. Keep it short and sure: a word that often means something
 # else asks for nothing. End a word with * to match it as a stem (anhäng* for angehängt is

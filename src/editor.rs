@@ -48,6 +48,8 @@ pub enum EditorEvent {
     /// later's menu) and ⇧⌘A (Attach files).
     Send,
     SendLater,
+    /// The key for the Templates menu, pressed while typing.
+    Template,
     Attach,
     /// ⇧⌘⌫ (or the key Settings gives Discard draft): the composer's Discard.
     Discard,
@@ -231,6 +233,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "save" => EditorEvent::Save,
             "later" => EditorEvent::SendLater,
             "attach" => EditorEvent::Attach,
+            "template" => EditorEvent::Template,
             "discard" => EditorEvent::Discard,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
@@ -645,6 +648,17 @@ mod platform {
             self.call("replaceBody", &[html.into()]);
         }
 
+        /// Puts an email template's `html` in place of everything written, with the cursor
+        /// where it says `{cursor}`.
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
+        }
+
+        /// Writes each pair's value where its variable still stands.
+        pub fn fill_template(&self, pairs: &[(String, String)]) {
+            self.call("fillTemplate", &[serde_json::json!(pairs)]);
+        }
+
         /// Inserts `text` at the cursor as plain text, with no formatting.
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
@@ -698,6 +712,12 @@ mod platform {
         pub fn exec(&self, command: &str) {
             self.take_keyboard();
             self.call("exec", &[command.into()]);
+        }
+
+        /// Colours the variables written in the text: those `names` lists, or with None
+        /// every one. The letter itself is not changed.
+        pub fn mark_variables(&self, names: Option<Vec<String>>) {
+            self.call("markVariables", &[names.into()]);
         }
 
         /// Tab outside a list leaves the editor (`EditorEvent::Down`) instead of typing a tab.
@@ -829,6 +849,8 @@ mod platform {
         pub fn pin_selection(&self) {}
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
+        pub fn insert_template(&self, _: &str) {}
+        pub fn fill_template(&self, _: &[(String, String)]) {}
         pub fn allow_images(&self, _: bool) {}
         pub fn signature_pictures(&self, _: bool) {}
         pub fn clear_images(&self) {}
@@ -843,6 +865,8 @@ mod platform {
         pub fn set_zoom(&self, _: f32) {}
         pub fn paste_fallback(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
+        pub fn mark_variables(&self, _: Option<Vec<String>>) {}
+
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
         pub fn blur(&self) {}
@@ -968,6 +992,17 @@ mod drawn {
             self.call("replaceBody", &[html.into()]);
         }
 
+        /// Puts an email template's `html` in place of everything written, with the cursor
+        /// where it says `{cursor}`.
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
+        }
+
+        /// Writes each pair's value where its variable still stands.
+        pub fn fill_template(&self, pairs: &[(String, String)]) {
+            self.call("fillTemplate", &[serde_json::json!(pairs)]);
+        }
+
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
         }
@@ -1015,6 +1050,12 @@ mod drawn {
         pub fn exec(&self, command: &str) {
             self.view.focus();
             self.call("exec", &[command.into()]);
+        }
+
+        /// Colours the variables written in the text: those `names` lists, or with None
+        /// every one. The letter itself is not changed.
+        pub fn mark_variables(&self, names: Option<Vec<String>>) {
+            self.call("markVariables", &[names.into()]);
         }
 
         pub fn tab_leaves(&self) {

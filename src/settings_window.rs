@@ -35,6 +35,8 @@ mod settings_backup;
 mod settings_openpgp;
 #[path = "settings_smime.rs"]
 mod settings_smime;
+#[path = "settings_templates.rs"]
+mod settings_templates;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
 #[path = "settings_diagnostics.rs"]
 mod settings_diagnostics;
@@ -105,6 +107,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-composing-html", Tab::Composing),
     ("settings-composing-preview", Tab::Composing),
     ("settings-composing-ai", Tab::Composing),
+    ("settings-templates", Tab::Composing),
     ("settings-notifications", Tab::Notifications),
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
@@ -148,6 +151,32 @@ enum SigPick {
     Signature(String),
     /// "No signature".
     Nothing,
+}
+
+/// The colours of a text editor in Settings (the signature's, a template's).
+fn editor_theme(t: &Theme) -> serde_json::Value {
+    let css = |color: Hsla| {
+        let c = color.to_rgb();
+        format!(
+            "rgba({},{},{},{:.3})",
+            (c.r * 255.).round(),
+            (c.g * 255.).round(),
+            (c.b * 255.).round(),
+            c.a
+        )
+    };
+    serde_json::json!({
+        "--bg": css(t.raised),
+        "--text": css(t.text),
+        "--dim": css(t.text3),
+        "--accent": css(t.violet),
+        "--link": css(t.link()),
+        "--line": css(t.border_strong),
+        "--shadow": css(t.shadow),
+        "--max": "none",
+        // 12 from the frame's edge, less the view's inset.
+        "--pad": format!("{}px", 12. - SIG_EDITOR_INSET),
+    })
 }
 
 /// The signature editor's height: room for a long signature without the page scrolling.
@@ -450,6 +479,8 @@ pub(super) struct SettingsWindow {
     blocked_page: bool,
     /// Appearance › Priority senders is open.
     priority_page: bool,
+    /// Composing › Templates (`settings_templates.rs`).
+    templates: settings_templates::Page,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -677,6 +708,7 @@ impl SettingsWindow {
             })
         };
         let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
+        let (templates, template_fields) = settings_templates::Page::new(cx);
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
         let always_bcc = field(cx, || t!("settings-always-bcc-placeholder"));
         let nickname = field(cx, SharedString::default);
@@ -693,6 +725,7 @@ impl SettingsWindow {
         ai_key.update(cx, |input, _| input.set_secret(true));
         let sidebar_focus = cx.focus_handle().tab_stop(true);
         let mut subscriptions = subscriptions;
+        subscriptions.extend(template_fields);
         let record_focus = cx.focus_handle();
         let dialog_focus = cx.focus_handle();
         let sidebar_search = field(cx, || t!("settings-search"));
@@ -970,6 +1003,7 @@ impl SettingsWindow {
             openpgp_passphrase,
             blocked_page: false,
             priority_page: false,
+            templates,
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -1005,6 +1039,7 @@ impl SettingsWindow {
         self.forget_usage();
         self.blocked_page = false;
         self.priority_page = false;
+        self.templates.open = false;
         self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
@@ -1022,6 +1057,12 @@ impl SettingsWindow {
     /// Accounts shows `account`'s page (`account_page`).
     pub(super) fn open_account_page(&mut self, account: Option<String>) {
         self.editing_account = account;
+    }
+
+    /// Composing shows the templates' page (`NIMBRA_SCREEN=settings-templates`).
+    pub(super) fn open_templates_page(&mut self, cx: &mut Context<Self>) {
+        self.templates.open = true;
+        cx.notify();
     }
 
     /// The control with the stop `id` focused and scrolled into view once the page draws,
@@ -1604,6 +1645,7 @@ impl Render for SettingsWindow {
         }
         self.sig_focused = self.sig_editor_focus.is_focused(window);
         self.sync_signature_editor(window, cx);
+        self.sync_template_editor(window, cx);
         if self.tab == Tab::Composing && !self.sig_chips_measured {
             self.sig_chips_measured = true;
             // The screenshot of writing help's chat, open on the signature.
@@ -1663,6 +1705,7 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Appearance if self.priority_page => Some((tab.label(), t!("settings-priority"))),
+            Tab::Composing if self.templates.open => Some((tab.label(), t!("settings-templates"))),
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Assistants if self.activity_page => {
                 Some((tab.label(), t!("settings-assistants-activity-all")))
@@ -3601,6 +3644,12 @@ impl SettingsWindow {
     /// to Privacy & Security, and a step back through Add account.
     /// False when no page was open: a section is shown already.
     fn page_back(&mut self, cx: &mut Context<Self>) -> bool {
+        // A template goes back to the list, the list to Composing.
+        if self.templates.open {
+            self.templates.back();
+            cx.notify();
+            return true;
+        }
         let adding = self
             .owner
             .read(cx)
@@ -6439,6 +6488,9 @@ impl SettingsWindow {
     }
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.templates.open {
+            return self.templates_page(t, cx);
+        }
         let n = self.owner.read(cx);
         let (undo, quote, done, remind, own_window) = (
             n.settings.undo_send,
@@ -6524,7 +6576,15 @@ impl SettingsWindow {
             cx,
             |n| n.settings.compose_in_window = !n.settings.compose_in_window,
         );
-        let mut rows = vec![undo_row, quote_row, done_row, remind_row, window_row];
+        let templates_row = self.templates_row(t, cx);
+        let mut rows = vec![
+            undo_row,
+            quote_row,
+            done_row,
+            remind_row,
+            window_row,
+            templates_row,
+        ];
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
         if n.settings.on_accounts().count() >= 2
@@ -8803,8 +8863,15 @@ impl SettingsWindow {
         });
     }
 
+    /// Whether the dialog up is a template's: no signature can be deleted from its page.
+    fn deleting_template(&self) -> bool {
+        self.tab == Tab::Composing && self.templates.open
+    }
+
     fn confirm_delete_signature(&mut self, cx: &mut Context<Self>) {
-        if let Some((id, _)) = self.confirm_delete.take() {
+        if self.deleting_template() {
+            self.delete_template();
+        } else if let Some((id, _)) = self.confirm_delete.take() {
             self.set(cx, |n| n.settings.delete_signature(&id));
             self.sig_pick = None;
             self.sig_source = None;
@@ -8857,11 +8924,21 @@ impl SettingsWindow {
             AccountPick::Signatures => self.sig_anchor.clone(),
             AccountPick::SendFrom => self.send_anchor.clone(),
             AccountPick::Addresses => self.alias_anchor.clone(),
+            AccountPick::TemplateAccount => self.templates.account_anchor.clone(),
+            AccountPick::TemplateFrom => self.templates.from_anchor.clone(),
+        };
+        // "All accounts" and "As written" are no address.
+        let face = if email.contains('@') {
+            face
+        } else {
+            super::menus::every_accounts_face(t)
         };
         let field_id = match pick {
             AccountPick::Signatures => "signature-account",
             AccountPick::SendFrom => "send-from-account",
             AccountPick::Addresses => "addresses-account",
+            AccountPick::TemplateAccount => "template-account",
+            AccountPick::TemplateFrom => "template-from",
         };
         let expanded = self.sig_picker.is_some() && self.list_from == Some(field_id);
         div()
@@ -9581,7 +9658,7 @@ impl SettingsWindow {
                     div()
                         .flex()
                         .flex_col()
-                        .child(self.signature_toolbar(t, cx))
+                        .child(self.format_toolbar(t, Toolbar::Signature, cx))
                         .child(field)
                         .into_any_element()
                 } else {
@@ -9669,8 +9746,12 @@ impl SettingsWindow {
 
     /// The formatting buttons over the signature's text editor, as the composer has them:
     /// what a signature uses (bold, italic, underline, links, clearing), not lists or quotes.
-    fn signature_toolbar(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let f = self.sig_format;
+    /// A template's text takes the same buttons, without writing help.
+    fn format_toolbar(&self, t: &Theme, of: Toolbar, cx: &mut Context<Self>) -> impl IntoElement {
+        let f = match of {
+            Toolbar::Signature => self.sig_format,
+            Toolbar::Template => self.templates.format,
+        };
         let tool = |id: usize,
                     name: &'static str,
                     label: &'static str,
@@ -9696,17 +9777,15 @@ impl SettingsWindow {
                 .child(icon(name, 15., if active { t.text } else { t.text2 }))
                 .labelled_tip(t.dark, crate::i18n::lookup(label, None), key)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(editor) = &this.sig_editor {
-                        editor.exec(command);
-                    }
-                    // The keys go back into the signature, where the button acted.
-                    this.sig_parked = false;
-                    this.pending_focus = Some(this.sig_editor_focus.clone());
+                    this.format_exec(of, command);
                     cx.notify();
                 }))
         };
         // A button whose menu the page drops under it (`composer`'s, the same menus).
-        let left = self.sig_editor_left.clone();
+        let left = match of {
+            Toolbar::Signature => self.sig_editor_left.clone(),
+            Toolbar::Template => self.templates.editor_left.clone(),
+        };
         let menu_tool = |id: usize, name: &'static str, label: &'static str, menu: &'static str| {
             let left = left.clone();
             let hover = t.hover;
@@ -9729,11 +9808,7 @@ impl SettingsWindow {
                 .labelled_tip(t.dark, crate::i18n::lookup(label, None), "")
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     let x = f32::from(event.position().x) - left.get() - 12.;
-                    if let Some(editor) = &this.sig_editor {
-                        editor.exec(&format!("menu:{menu}:{}", x.max(0.).round()));
-                    }
-                    this.sig_parked = false;
-                    this.pending_focus = Some(this.sig_editor_focus.clone());
+                    this.format_exec(of, &format!("menu:{menu}:{}", x.max(0.).round()));
                     cx.notify();
                 }))
         };
@@ -9745,7 +9820,10 @@ impl SettingsWindow {
         div()
             .id("sig-toolbar")
             .role(Role::Toolbar)
-            .aria_label(t!("settings-signature-text"))
+            .aria_label(match of {
+                Toolbar::Signature => t!("settings-signature-text"),
+                Toolbar::Template => t!("settings-templates-body"),
+            })
             .flex()
             .flex_wrap()
             .items_center()
@@ -9800,9 +9878,23 @@ impl SettingsWindow {
             .child(tool(10, "undo", "compose-format-undo", "⌘Z", "undo", false).when(!f[6], dim))
             .child(tool(11, "redo", "compose-format-redo", "⇧⌘Z", "redo", false).when(!f[7], dim))
             // Writing help, when it's on: the body becomes its chat.
-            .when(Self::sig_ai_available(), |d| {
+            .when(of == Toolbar::Signature && Self::sig_ai_available(), |d| {
                 d.child(div().flex_1()).child(self.sig_ai_button(t, cx))
             })
+    }
+
+    /// The toolbar's `command` in its editor, which gets the keys back.
+    fn format_exec(&mut self, of: Toolbar, command: &str) {
+        match of {
+            Toolbar::Signature => {
+                if let Some(editor) = &self.sig_editor {
+                    editor.exec(command);
+                }
+                self.sig_parked = false;
+                self.pending_focus = Some(self.sig_editor_focus.clone());
+            }
+            Toolbar::Template => self.template_exec(command),
+        }
     }
 
     /// The Preview is drawn in the editor's web view, as the message shows the signature:
@@ -9847,6 +9939,7 @@ impl SettingsWindow {
     /// Composing is shown and no dialog covers it: (signature id, mode).
     fn sig_editor_wanted(&self, cx: &App) -> Option<(String, SigMode)> {
         if self.tab != Tab::Composing
+            || self.templates.open
             || self.confirm_delete.is_some()
             || self.confirm_remove.is_some()
         {
@@ -9918,13 +10011,7 @@ impl SettingsWindow {
         }
         self.sig_keys = focused && !self.sig_parked;
         if let Some(back) = self.sig_tab.take() {
-            crate::ui::set_keyboard_focus(true);
-            self.stops.reveal();
-            if back {
-                window.focus_prev(cx);
-            } else {
-                window.focus_next(cx);
-            }
+            self.tab_from_editor(back, window, cx);
             // The keys come back to the window now, and its frame stops showing the focus.
             editor.blur();
             self.sig_keys = false;
@@ -9933,29 +10020,7 @@ impl SettingsWindow {
         }
         let dark = self.owner.read(cx).dark;
         if self.sig_editor_dark != Some(dark) {
-            let t = Theme::of(dark);
-            let css = |color: Hsla| {
-                let c = color.to_rgb();
-                format!(
-                    "rgba({},{},{},{:.3})",
-                    (c.r * 255.).round(),
-                    (c.g * 255.).round(),
-                    (c.b * 255.).round(),
-                    c.a
-                )
-            };
-            editor.theme(serde_json::json!({
-                "--bg": css(t.raised),
-                "--text": css(t.text),
-                "--dim": css(t.text3),
-                "--accent": css(t.violet),
-                "--link": css(t.link()),
-                "--line": css(t.border_strong),
-                "--shadow": css(t.shadow),
-                "--max": "none",
-                // 12 from the frame's edge, less the view's inset.
-                "--pad": format!("{}px", 12. - SIG_EDITOR_INSET),
-            }));
+            editor.theme(editor_theme(&Theme::of(dark)));
             editor.placeholder(&t!("settings-signature-placeholder"));
             self.sig_editor_dark = Some(dark);
         }
@@ -9989,6 +10054,27 @@ impl SettingsWindow {
             editor.set_visible(true);
             self.sig_shown = true;
         }
+    }
+
+    /// Tab (`back`: Shift-Tab) left an editor: on to the control beside it.
+    fn tab_from_editor(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        self.stops.reveal();
+        if back {
+            window.focus_prev(cx);
+        } else {
+            window.focus_next(cx);
+        }
+    }
+
+    /// A wheel turn an editor had no room for scrolls the page it is on.
+    fn scroll_under_editor(&mut self, dy: f32, cx: &mut Context<Self>) {
+        let page = &self.stops.scroll;
+        let mut offset = page.offset();
+        let bottom = -page.max_offset().y.abs();
+        offset.y = (offset.y - px(dy)).clamp(bottom, px(0.));
+        page.set_offset(offset);
+        cx.notify();
     }
 
     fn signature_editor_event(
@@ -10063,14 +10149,7 @@ impl SettingsWindow {
                 crate::ui::set_keyboard_focus(true);
             }
             // The editor had nothing more to scroll that way: the page scrolls.
-            EditorEvent::Overscroll(dy) => {
-                let page = &self.stops.scroll;
-                let mut offset = page.offset();
-                let bottom = -page.max_offset().y.abs();
-                offset.y = (offset.y - px(dy)).clamp(bottom, px(0.));
-                page.set_offset(offset);
-                cx.notify();
-            }
+            EditorEvent::Overscroll(dy) => self.scroll_under_editor(dy, cx),
             EditorEvent::Up => self.sig_tab = Some(true),
             EditorEvent::Down => self.sig_tab = Some(false),
             EditorEvent::Format { session, state } if session == self.sig_session => {
@@ -10098,9 +10177,11 @@ impl SettingsWindow {
             AccountPick::Signatures => self.sig_account(cx).map(|(id, _)| id),
             AccountPick::SendFrom => n.settings.default_account().map(str::to_string),
             AccountPick::Addresses => self.alias_account(cx).map(|a| a.id),
+            AccountPick::TemplateAccount => self.shown_template().and_then(|t| t.account),
+            AccountPick::TemplateFrom => self.shown_template().and_then(|t| t.from),
         }
         .unwrap_or_default();
-        let accounts: Vec<super::menus::AccountChoice> = n
+        let mut accounts: Vec<super::menus::AccountChoice> = n
             .signature_accounts()
             .into_iter()
             // New messages are never from an account turned off.
@@ -10113,10 +10194,30 @@ impl SettingsWindow {
                 email,
             })
             .collect();
+        match pick {
+            AccountPick::TemplateAccount => accounts.insert(
+                0,
+                nobody(t!("settings-templates-all-accounts"), selected.is_empty()),
+            ),
+            // A template keeps its From as an address, not the account's id.
+            AccountPick::TemplateFrom => {
+                for account in &mut accounts {
+                    account.id.clone_from(&account.email);
+                    account.on = account.id == selected;
+                }
+                accounts.insert(
+                    0,
+                    nobody(t!("settings-templates-from-any"), selected.is_empty()),
+                );
+            }
+            _ => {}
+        }
         let anchor = match pick {
             AccountPick::Signatures => self.sig_anchor.get(),
             AccountPick::SendFrom => self.send_anchor.get(),
             AccountPick::Addresses => self.alias_anchor.get(),
+            AccountPick::TemplateAccount => self.templates.account_anchor.get(),
+            AccountPick::TemplateFrom => self.templates.from_anchor.get(),
         };
         self.open_list(
             ListPick::Account(pick),
@@ -10249,12 +10350,30 @@ impl SettingsWindow {
     /// The dialog over the window asking whether to delete a signature.
     fn delete_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (id, name) = self.confirm_delete.as_ref()?;
-        let shared = self
-            .owner
-            .read(cx)
-            .settings
-            .signature(id)
-            .is_some_and(|s| s.shared);
+        let (title, detail) = if self.deleting_template() {
+            (
+                t!("settings-templates-delete-title", name = name.as_str()),
+                t!("settings-templates-delete-detail"),
+            )
+        } else {
+            let shared = self
+                .owner
+                .read(cx)
+                .settings
+                .signature(id)
+                .is_some_and(|s| s.shared);
+            (
+                t!(
+                    "settings-signature-delete-title",
+                    name = signature_name(name)
+                ),
+                if shared {
+                    t!("settings-signature-delete-shared")
+                } else {
+                    t!("settings-signature-delete-detail")
+                },
+            )
+        };
         let danger = div()
             .id("confirm-delete-signature")
             .a11y_button(t!("settings-signature-delete-confirm"))
@@ -10303,15 +10422,8 @@ impl SettingsWindow {
                     div()
                         .id("delete-signature")
                         .role(Role::AlertDialog)
-                        .aria_label(t!(
-                            "settings-signature-delete-title",
-                            name = signature_name(name)
-                        ))
-                        .aria_description(if shared {
-                            t!("settings-signature-delete-shared")
-                        } else {
-                            t!("settings-signature-delete-detail")
-                        })
+                        .aria_label(title.clone())
+                        .aria_description(detail.clone())
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -10334,16 +10446,9 @@ impl SettingsWindow {
                                 .text_size(dp(15.))
                                 .line_height(dp(20.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(t!(
-                                    "settings-signature-delete-title",
-                                    name = signature_name(name)
-                                )),
+                                .child(title),
                         )
-                        .child(div().text_color(t.text2).child(if shared {
-                            t!("settings-signature-delete-shared")
-                        } else {
-                            t!("settings-signature-delete-detail")
-                        }))
+                        .child(div().text_color(t.text2).child(detail))
                         .child(
                             crate::ui::dialog_buttons(
                                 None,
@@ -12830,6 +12935,13 @@ fn provider_logo(t: &Theme, kind: Provider, size: f32) -> AnyElement {
     }
 }
 
+/// Whose text the formatting buttons act on.
+#[derive(Clone, Copy, PartialEq)]
+enum Toolbar {
+    Signature,
+    Template,
+}
+
 /// What the list of accounts under an account field picks.
 #[derive(Clone, Copy, PartialEq)]
 enum AccountPick {
@@ -12839,6 +12951,21 @@ enum AccountPick {
     SendFrom,
     /// The account whose other addresses Settings › Composing shows.
     Addresses,
+    /// The account a template is offered in, or all of them.
+    TemplateAccount,
+    /// The address a template is sent from, or the one of the message.
+    TemplateFrom,
+}
+
+/// The first row of a template's account lists, for no account in particular.
+fn nobody(label: SharedString, on: bool) -> super::menus::AccountChoice {
+    super::menus::AccountChoice {
+        id: String::new(),
+        email: label.to_string(),
+        initials: String::new(),
+        photo: None,
+        on,
+    }
 }
 
 /// Gmail's settings, on the accounts tab, where "Send mail as" addresses are added.
@@ -13095,6 +13222,9 @@ impl AccountPicker {
                         AccountPick::SendFrom => settings
                             .owner
                             .update(cx, |n, cx| n.set_default_account(picked, cx)),
+                        AccountPick::TemplateAccount | AccountPick::TemplateFrom => {
+                            settings.pick_for_template(pick, picked, cx)
+                        }
                     })
                     .ok();
             }

@@ -613,6 +613,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    let id = crate::templates::date_scheduled(&store, &*client, &id)?;
                     scheduled::send_with_report(&store, &*client, &id)
                 })
                 .await;

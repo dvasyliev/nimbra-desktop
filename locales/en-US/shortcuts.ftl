@@ -65,6 +65,7 @@ shortcuts-action-send-scheduled-now = Send a scheduled message now
 shortcuts-action-save-draft = Save draft
 shortcuts-action-discard-draft = Discard draft
 shortcuts-action-attach-files = Attach files
+shortcuts-action-insert-template = Insert template
 shortcuts-action-full-compose = Open in its own window, or back
 shortcuts-action-bold = Bold
 shortcuts-action-italic = Italic

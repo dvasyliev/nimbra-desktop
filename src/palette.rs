@@ -36,6 +36,8 @@ pub(super) enum PaletteRun {
     NewSpace,
     /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
     DeliverSample,
+    /// A new message filled from the template with this id (`compose_templates.rs`).
+    Template(String),
     Move(MoveTarget),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
@@ -475,6 +477,20 @@ impl Nimbra {
                 ),
             ));
         }
+        // A new message from each template.
+        app.extend(
+            crate::templates::read(|all| all.all().to_vec())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|template| {
+                    let label = t!("palette-new-from-template", name = template.name.as_str());
+                    let run = PaletteRun::Template(template.id);
+                    (
+                        false,
+                        row("file-text", label.to_string(), SharedString::default(), run),
+                    )
+                }),
+        );
         let strip = |rows: Vec<(bool, PaletteRow)>| rows.into_iter().map(|(_, r)| r).collect();
         let mut go = Vec::new();
         // The other Spaces, with their keys, first among where to go.
@@ -750,6 +766,7 @@ impl Nimbra {
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
             PaletteRun::GoSpace(id) => self.switch_space(&id, cx),
             PaletteRun::NewSpace => self.open_space_sheet(None, cx),
+            PaletteRun::Template(id) => self.new_from_template(&id, cx),
             PaletteRun::DeliverSample => {
                 self.deliver_sample_mail(cx);
             }

@@ -53,6 +53,20 @@ pub(super) struct Composer {
     /// Where that switch is, in its window: left and bottom, for its menu opened from the
     /// keyboard.
     pub(super) answer_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
+    /// Where the Templates button is, for its menu from the keyboard.
+    pub(super) template_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
+    /// A template asked to replace what is written: its id, until answered.
+    pub(super) template_ask: Option<String>,
+    /// A template's text for the editor to take once it has the message.
+    pub(super) template_insert: Option<String>,
+    /// Set once a template went in: whom its variables were last filled for.
+    pub(super) templated: Option<(Option<String>, Option<String>)>,
+    /// Variables to fill in the editor, as written and their value (`refill_template`).
+    pub(super) template_fill: Vec<(String, String)>,
+    /// Variables Send found still to be filled, and the time it was to leave at.
+    pub(super) unfilled: Option<(String, Option<i64>)>,
+    /// Those Send anyway was pressed for.
+    pub(super) unfilled_accepted: String,
     /// The From account button, a Tab stop when there is an account to change to.
     pub(super) from_focus: FocusHandle,
     /// Finished addresses in To, Cc and Bcc, shown as pills; the fields hold only what is
@@ -1356,6 +1370,9 @@ impl Nimbra {
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
         let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
+        subject.update(cx, |input, _| {
+            input.mark(crate::templates::marked_in_a_letter)
+        });
         let (line, s3) = self.new_field(Field::Line(0), &t!("compose-body-placeholder"), cx);
         let (cc, s4) = self.new_field(Field::Cc, "", cx);
         let (bcc, s5) = self.new_field(Field::Bcc, "", cx);
@@ -1369,6 +1386,13 @@ impl Nimbra {
             cc_pill: cx.focus_handle(),
             answer_pill: cx.focus_handle(),
             answer_anchor: Default::default(),
+            template_anchor: Default::default(),
+            template_ask: None,
+            template_insert: None,
+            templated: None,
+            template_fill: Vec::new(),
+            unfilled: None,
+            unfilled_accepted: String::new(),
             from_focus: cx.focus_handle(),
             chips: Default::default(),
             always_bcc: Vec::new(),
@@ -1585,6 +1609,7 @@ impl Nimbra {
 
     /// Creates, fills, shows or hides the message editor to match the composer.
     pub(super) fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.refill_template(cx);
         // Called before each draw of the window the composer is in.
         if let Some(composer) = &mut self.compose {
             composer.listening = window.is_a11y_active();
@@ -1668,6 +1693,12 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // A template waiting for the editor goes into those instead.
+                if let Some(html) = composer.template_insert.take() {
+                    self.template_lines(&html, cx);
+                }
+            }
+            if let Some(composer) = &self.compose {
                 // The keyboard it was given goes to the first plain line instead.
                 if self.editor_focus.is_focused(window)
                     && let Some(line) = composer.lines.first()
@@ -1770,6 +1801,8 @@ impl Nimbra {
             for (id, img) in &composer.inline_images {
                 editor.put_image(id, &img.data_uri);
             }
+            let names = crate::templates::read(|all| crate::templates::names(all.all()));
+            editor.mark_variables(Some(names.unwrap_or_default()));
             editor.load(
                 serial,
                 &html,
@@ -1819,6 +1852,12 @@ impl Nimbra {
                 })
                 .ok();
             });
+        }
+        if let Some(html) = composer.template_insert.take() {
+            editor.insert_template(&html);
+        }
+        if !composer.template_fill.is_empty() {
+            editor.fill_template(&std::mem::take(&mut composer.template_fill));
         }
         editor.set_opaque(self.editor_painted);
         editor.set_visible(true);
@@ -1943,6 +1982,18 @@ impl Nimbra {
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
+            EditorEvent::Template => {
+                if let Some(handle) = self.editor_window {
+                    let this = cx.entity().downgrade();
+                    cx.defer(move |cx| {
+                        handle
+                            .update(cx, |_, window, cx| {
+                                this.update(cx, |this, cx| this.open_template_menu(window, cx))
+                            })
+                            .ok();
+                    });
+                }
+            }
             EditorEvent::Discard => self.discard_compose(cx),
             // The menu opens in the window, which this event does not come with.
             EditorEvent::SendLater => {
@@ -2295,6 +2346,9 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                .on_action(cx.listener(|this, _: &InsertTemplate, window, cx| {
+                    this.open_template_menu(window, cx)
+                }))
                 // The Discard button's key (`keyboard_menus`).
                 .on_action(
                     cx.listener(|this, _: &super::keyboard_menus::DiscardDraft, _, cx| {
@@ -7887,6 +7941,115 @@ impl Nimbra {
                         ),
                 )
             })
+            // A template was picked over words already written: replace them, or not.
+            .when_some(composer.template_ask.clone(), |d, id| {
+                let said = t!("compose-template-replace");
+                let buttons = div()
+                    .flex()
+                    .gap(dp(8.))
+                    .pt(dp(10.))
+                    .child(
+                        button(t, ButtonKind::Secondary, &t!("compose-template-cancel"), None)
+                            .id("template-cancel")
+                            .a11y_button(t!("compose-template-cancel"))
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(composer) = &mut this.compose {
+                                    composer.template_ask = None;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        button(t, ButtonKind::Primary, &t!("compose-template-confirm"), None)
+                            .id("template-confirm")
+                            .a11y_button(t!("compose-template-confirm"))
+                            .press_soft()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.insert_template(&id, true, cx)
+                            })),
+                    );
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .child(
+                            column(div())
+                                .id("compose-template-ask")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(said.clone())
+                                .px(dp(icons))
+                                .pt(dp(12.))
+                                .child(crate::ui::warning_callout(
+                                    t,
+                                    &said,
+                                    Some(buttons.into_any_element()),
+                                )),
+                        ),
+                )
+            })
+            // Send found variables still to be filled in: fill them, or send anyway.
+            .when_some(composer.unfilled.clone(), |d, (left, at)| {
+                let said = t!("compose-template-unfilled", names = left.as_str());
+                let buttons = div()
+                    .flex()
+                    .gap(dp(8.))
+                    .pt(dp(10.))
+                    .child(
+                        button(t, ButtonKind::Secondary, &t!("compose-template-fill"), None)
+                            .id("unfilled-fill")
+                            .a11y_button(t!("compose-template-fill"))
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(composer) = &mut this.compose {
+                                    composer.unfilled = None;
+                                    composer.focus_body = true;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        button(t, ButtonKind::Primary, &t!("compose-send-anyway"), None)
+                            .id("unfilled-send")
+                            .a11y_button(t!("compose-send-anyway"))
+                            .press_soft()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(composer) = &mut this.compose
+                                    && let Some((left, _)) = composer.unfilled.take()
+                                {
+                                    composer.unfilled_accepted = left;
+                                }
+                                match at {
+                                    Some(at) => this.schedule_send(at, cx),
+                                    None => this.send_mail(cx),
+                                }
+                            })),
+                    );
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .child(
+                            column(div())
+                                .id("compose-unfilled")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(said.clone())
+                                .px(dp(icons))
+                                .pt(dp(12.))
+                                .child(crate::ui::warning_callout(
+                                    t,
+                                    &said,
+                                    Some(buttons.into_any_element()),
+                                )),
+                        ),
+                )
+            })
             // Send found an attachment mentioned and none attached: attach, or send anyway.
             .when_some(
                 composer
@@ -8029,6 +8192,43 @@ impl Nimbra {
                                     )
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            .child(
+                                self.bar_item(
+                                    icon_button(t, "file-text").id("templates"),
+                                    Bar::Footer,
+                                    1,
+                                    t,
+                                    cx,
+                                )
+                                .accessibility_id("compose-templates")
+                                    .press(t)
+                                    .role(gpui::Role::Button)
+                                    .labelled_tip(
+                                        t.dark,
+                                        t!("compose-templates"),
+                                        crate::shortcuts::label("insert-template"),
+                                    )
+                                    .relative()
+                                    .child({
+                                        let anchor = composer.template_anchor.clone();
+                                        gpui::canvas(
+                                            move |bounds, _, _| {
+                                                anchor.set((
+                                                    from_screen(bounds.origin.x),
+                                                    from_screen(
+                                                        bounds.origin.y + bounds.size.height,
+                                                    ),
+                                                ));
+                                            },
+                                            |_, _, _, _| {},
+                                        )
+                                        .absolute()
+                                        .size_full()
+                                    })
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_template_menu(window, cx)
+                                    })),
+                            )
                             .children(switches)
                             .child(
                                 div()
@@ -8059,7 +8259,7 @@ impl Nimbra {
                                 self.bar_item(
                                     icon_button(t, "trash").id("discard"),
                                     Bar::Footer,
-                                    1,
+                                    2,
                                     t,
                                     cx,
                                 )
@@ -8083,7 +8283,7 @@ impl Nimbra {
                                     later_key.as_deref().filter(|_| foot_keys),
                                 )
                                 .id("send-later")
-                                .map(|d| self.bar_item(d, Bar::Footer, 2, t, cx))
+                                .map(|d| self.bar_item(d, Bar::Footer, 3, t, cx))
                                 .accessibility_id("compose-send-later")
                                 .a11y_button(t!("compose-send-later"))
                                 .aria_description(t!("compose-send-later-tip"))
@@ -8104,7 +8304,7 @@ impl Nimbra {
                                     foot_keys.then_some("⌘↵"),
                                 )
                                 .id("send")
-                                .map(|d| self.bar_item(d, Bar::Footer, 3, t, cx))
+                                .map(|d| self.bar_item(d, Bar::Footer, 4, t, cx))
                                 .accessibility_id("compose-send")
                                 .a11y_button(t!("compose-send"))
                                 .aria_keyshortcuts(crate::shortcuts::shown("⌘↵"))
