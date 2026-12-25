@@ -25,7 +25,6 @@ sending-not-sent-error = Ikke sendt: { $error }
 sending-offline-queued = Du er offline. Beskeden sendes, når forbindelsen er tilbage.
 sending-offline-not-kept = Du er offline, og beskeden kan ikke gemmes på denne { -device }. Afslut ikke, før den er sendt.
 sending-busy-queued = Mailserveren har travlt. Beskeden sendes om lidt.
-sending-when-account-opens = “{ $subject }” sendes, næste gang du åbner kontoen.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -58,6 +57,13 @@ sending-forwarded-gone = “{ $subject }” blev ikke sendt: den videresendte be
 sending-why-in-drafts = { $why } Den ligger i Kladder.
 sending-why-kept = { $why } Den gemmes på denne { -device }.
 sending-why-lost = { $why } Den kunne ikke gemmes nogen steder, så den går tabt, hvis du afslutter.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+        [one] Beskeden sendes ikke. Den lægges i Kladder, når forbindelsen er tilbage.
+       *[other] Beskederne sendes ikke. De lægges i Kladder, når forbindelsen er tilbage.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = En besked

@@ -137,6 +137,22 @@ settings-sign-out = Cerrar sesión
 # { $email } is the account's address.
 settings-sign-out-title = ¿Cerrar sesión en { $email }?
 settings-sign-out-detail = Nimbra cierra la sesión y elimina su correo y tus notas sobre él de este { -device }. Su correo en el servidor y tus otras cuentas se quedan como están.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } mensaje aún no se ha enviado. Al cerrar la sesión se elimina.
+       *[other] { $n } mensajes aún no se han enviado. Al cerrar la sesión se eliminan.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } cambio aún no ha llegado al servidor. Al cerrar la sesión se pierde.
+       *[other] { $n } cambios aún no han llegado al servidor. Al cerrar la sesión se pierden.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } mensaje programado no se enviará. Se queda en Borradores.
+       *[other] { $n } mensajes programados no se enviarán. Se quedan en Borradores.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Desactivar cuenta

@@ -137,6 +137,22 @@ settings-sign-out = Log uit
 # { $email } is the account's address.
 settings-sign-out-title = Uitloggen bij { $email }?
 settings-sign-out-detail = Nimbra logt uit en verwijdert de e-mail van dit account en je notities daarbij van deze { -device }. De e-mail op de server en je andere accounts blijven zoals ze zijn.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } bericht is nog niet verstuurd. Bij uitloggen wordt het verwijderd.
+       *[other] { $n } berichten zijn nog niet verstuurd. Bij uitloggen worden ze verwijderd.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } wijziging heeft de server nog niet bereikt. Bij uitloggen gaat die verloren.
+       *[other] { $n } wijzigingen hebben de server nog niet bereikt. Bij uitloggen gaan ze verloren.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } gepland bericht wordt niet verstuurd. Het blijft in Concepten.
+       *[other] { $n } geplande berichten worden niet verstuurd. Ze blijven in Concepten.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Account uitzetten

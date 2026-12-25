@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Henüz yanıt yok
 app-mailbox-back-from-snooze = Ertelemeden döndü
-app-mailbox-not-checked = { $n ->
-        [one] { $n } hesap kontrol edilemedi; diğerleri gösteriliyor.
-       *[other] { $n } hesap kontrol edilemedi; diğerleri gösteriliyor.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: son güncelleme { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: yeni e-postalar denetlenemedi
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Taslak silinmedi: { $error }
 app-mailbox-account-offline = Bu hesap çevrimdışı. Değişiklik, hesap geri geldiğinde yapılır.

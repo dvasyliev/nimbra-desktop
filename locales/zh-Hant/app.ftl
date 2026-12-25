@@ -178,9 +178,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = 尚未收到回覆
 app-mailbox-back-from-snooze = 延後時間已到
-app-mailbox-not-checked = { $n ->
-       *[other] 有 { $n } 個帳號無法檢查；正在顯示其餘帳號。
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }：上次更新 { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }：無法檢查新郵件
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = 草稿未刪除：{ $error }
 app-mailbox-account-offline = 該帳號目前離線。恢復連線後就會套用變更。

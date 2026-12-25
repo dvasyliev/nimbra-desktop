@@ -509,6 +509,8 @@ pub(super) struct SettingsWindow {
     openpgp_passphrase: Entity<TextInput>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
+    /// What it still has waiting, for the dialog to say (`watch_unsent`).
+    unsent: super::unsent::Unsent,
     /// The dialog's keyboard focus, for Esc and Return.
     dialog_focus: FocusHandle,
     /// The dialog's Cancel and its confirming button, which Tab goes between while it is
@@ -890,6 +892,7 @@ impl SettingsWindow {
             assistants_loading: false,
             ai: settings_ai::AiPane::new(ai_base, ai_key),
             confirm_remove: asking,
+            unsent: Default::default(),
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -1389,9 +1392,39 @@ impl SettingsWindow {
 
     /// Remove: asks first, in a dialog.
     fn ask_remove(&mut self, id: String, email: String, cx: &mut Context<Self>) {
+        self.watch_unsent(id.clone(), cx);
         self.confirm_remove = Some((id, email));
         self.pending_focus = Some(self.dialog_focus.clone());
         cx.notify();
+    }
+
+    /// Counts what `account` has waiting, again each second while the dialog asks about it:
+    /// what goes out meanwhile is not said to be lost.
+    fn watch_unsent(&mut self, account: String, cx: &mut Context<Self>) {
+        self.unsent = self.owner.read(cx).unsent(&account).0;
+        cx.spawn(async move |this, cx| {
+            loop {
+                let count = |this: &mut Self, cx: &mut Context<Self>| {
+                    let asked = this
+                        .confirm_remove
+                        .as_ref()
+                        .is_some_and(|(id, _)| *id == account);
+                    asked.then(|| this.owner.read(cx).unsent(&account).1)
+                };
+                let Ok(Some(rest)) = this.update(cx, count) else {
+                    return;
+                };
+                let unsent = cx.background_spawn(async move { rest() }).await;
+                this.update(cx, |this, cx| {
+                    if std::mem::replace(&mut this.unsent, unsent) != unsent {
+                        cx.notify();
+                    }
+                })
+                .ok();
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+            }
+        })
+        .detach();
     }
 
     fn cancel_remove(&mut self, cx: &mut Context<Self>) {
@@ -1428,6 +1461,9 @@ impl SettingsWindow {
     /// The dialog over the window: what goes and what stays, Cancel and Remove.
     fn remove_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (_, email) = self.confirm_remove.as_ref()?;
+        let unsent = self.unsent.lines();
+        let mut detail = vec![t!("settings-sign-out-detail")];
+        detail.extend(unsent.iter().cloned());
         let danger = div()
             .id("confirm-remove")
             .a11y_button(t!("settings-sign-out"))
@@ -1478,7 +1514,7 @@ impl SettingsWindow {
                         // A question for a screen reader: what goes, Cancel or Sign out.
                         .role(Role::AlertDialog)
                         .aria_label(t!("settings-sign-out-title", email = email))
-                        .aria_description(t!("settings-sign-out-detail"))
+                        .aria_description(detail.join(" "))
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -1507,6 +1543,11 @@ impl SettingsWindow {
                             div()
                                 .text_color(t.text2)
                                 .child(t!("settings-sign-out-detail")),
+                        )
+                        .children(
+                            unsent
+                                .into_iter()
+                                .map(|line| div().text_color(t.rose).child(line)),
                         )
                         .child(
                             crate::ui::dialog_buttons(
@@ -6297,9 +6338,12 @@ impl SettingsWindow {
                 cx,
                 |n| {
                     n.settings.load_images = !n.settings.load_images;
-                    // The open conversation's follow, except in Spam and Trash.
+                    // The open conversation's follow, except where they always wait.
                     n.original_images = n.settings.load_images
-                        && !n.mails.get(n.selected).is_some_and(super::reading::in_bin);
+                        && !n
+                            .mails
+                            .get(n.selected)
+                            .is_some_and(super::reading::images_wait);
                 },
             ),
             self.toggle(

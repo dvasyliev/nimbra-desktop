@@ -137,6 +137,22 @@ settings-sign-out = Abmelden
 # { $email } is the account's address.
 settings-sign-out-title = Von { $email } abmelden?
 settings-sign-out-detail = Nimbra meldet sich ab und löscht die E-Mails des Kontos und deine Notizen dazu von diesem { -device }. Die E-Mails auf dem Server und deine anderen Konten bleiben, wie sie sind.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } Nachricht wurde noch nicht gesendet. Beim Abmelden wird sie gelöscht.
+       *[other] { $n } Nachrichten wurden noch nicht gesendet. Beim Abmelden werden sie gelöscht.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } Änderung ist noch nicht auf dem Server. Beim Abmelden geht sie verloren.
+       *[other] { $n } Änderungen sind noch nicht auf dem Server. Beim Abmelden gehen sie verloren.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } geplante Nachricht wird nicht gesendet. Sie bleibt in den Entwürfen.
+       *[other] { $n } geplante Nachrichten werden nicht gesendet. Sie bleiben in den Entwürfen.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Konto ausschalten

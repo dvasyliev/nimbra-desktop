@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = 在你的瀏覽器中打開郵件清單的頁�
 reading-unsubscribe-prepares = 為你準備一封取消訂閱的郵件以便寄出
 reading-unsubscribe-invalid = 此郵件清單的取消訂閱地址無效。
 reading-unsubscribe-busy = 請先完成或關閉你正在撰寫的內容，然後再按一次「取消訂閱」。
+reading-unsubscribe-asks = 請求 { $host } 為你取消訂閱，無需打開其頁面
+reading-unsubscribed = 已取消訂閱
+reading-unsubscribe-sent = 已請求 { $host } 為你取消訂閱。
+reading-unsubscribe-refused = { $host } 未接受請求。再按一次「取消訂閱」即可打開其頁面。
 reading-expand-all = 全部展開
 reading-collapse-all = 全部收合
 # The button on a reply's quoted history.

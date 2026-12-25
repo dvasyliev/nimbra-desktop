@@ -132,6 +132,10 @@ settings-sign-out = 登出
 # { $email } is the account's address.
 settings-sign-out-title = 要登出 { $email } 嗎？
 settings-sign-out-detail = Nimbra 會登出此帳號，並從這部{ -device }刪除其郵件和你為郵件新增的備註。伺服器上的郵件和你的其他帳號都會保持不變。
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent = 有 { $n } 封郵件尚未寄出。登出後將被刪除。
+settings-sign-out-changes = 有 { $n } 項變更尚未同步到伺服器。登出後將會遺失。
+settings-sign-out-scheduled = 有 { $n } 封排程郵件不會寄出。它們會保留在草稿中。
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = 停用帳號

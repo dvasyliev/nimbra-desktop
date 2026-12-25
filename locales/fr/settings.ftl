@@ -137,6 +137,22 @@ settings-sign-out = Se déconnecter
 # { $email } is the account's address.
 settings-sign-out-title = Se déconnecter de { $email } ?
 settings-sign-out-detail = Nimbra se déconnecte de ce compte et supprime ses messages et vos notes à leur sujet de votre { -device }. Ses messages sur le serveur, et vos autres comptes, restent tels quels.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } message n’a pas encore été envoyé. La déconnexion le supprime.
+       *[other] { $n } messages n’ont pas encore été envoyés. La déconnexion les supprime.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } modification n’est pas encore arrivée sur le serveur. Elle sera perdue à la déconnexion.
+       *[other] { $n } modifications ne sont pas encore arrivées sur le serveur. Elles seront perdues à la déconnexion.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } message programmé ne sera pas envoyé. Il reste dans Brouillons.
+       *[other] { $n } messages programmés ne seront pas envoyés. Ils restent dans Brouillons.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Désactiver le compte

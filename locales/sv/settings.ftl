@@ -137,6 +137,22 @@ settings-sign-out = Logga ut
 # { $email } is the account's address.
 settings-sign-out-title = Logga ut från { $email }?
 settings-sign-out-detail = Nimbra loggar ut från kontot och raderar dess e-post och dina anteckningar om den från din { -device }. E-posten på servern och dina andra konton påverkas inte.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } meddelande har inte skickats än. Det raderas när du loggar ut.
+       *[other] { $n } meddelanden har inte skickats än. De raderas när du loggar ut.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } ändring har inte nått servern än. Den går förlorad när du loggar ut.
+       *[other] { $n } ändringar har inte nått servern än. De går förlorade när du loggar ut.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } schemalagt meddelande skickas inte. Det ligger kvar i Utkast.
+       *[other] { $n } schemalagda meddelanden skickas inte. De ligger kvar i Utkast.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Slå av konto

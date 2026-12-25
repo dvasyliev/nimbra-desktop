@@ -137,6 +137,22 @@ settings-sign-out = Dil
 # { $email } is the account's address.
 settings-sign-out-title = Të dilet nga { $email }?
 settings-sign-out-detail = Nimbra del nga llogaria dhe fshin postën e saj dhe shënimet tuaja për të nga ky { -device }. Posta e saj në server dhe llogaritë e tjera tuajat mbeten siç janë.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } mesazh nuk është dërguar ende. Me daljen fshihet.
+       *[other] { $n } mesazhe nuk janë dërguar ende. Me daljen fshihen.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } ndryshim nuk ka arritur ende në server. Me daljen humbet.
+       *[other] { $n } ndryshime nuk kanë arritur ende në server. Me daljen humbasin.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } mesazh i planifikuar nuk do të dërgohet. Mbetet te Skicat.
+       *[other] { $n } mesazhe të planifikuara nuk do të dërgohen. Mbeten te Skicat.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Çaktivizo llogarinë

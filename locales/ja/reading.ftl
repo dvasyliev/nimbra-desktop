@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = 登録解除のためにブラウザでリス�
 reading-unsubscribe-prepares = 送信用の登録解除メールを用意します
 reading-unsubscribe-invalid = このリストの登録解除アドレスは無効です。
 reading-unsubscribe-busy = 作成中のメッセージを完了するか閉じてから、もう一度「登録解除」をクリックしてください。
+reading-unsubscribe-asks = ページを開かずに{ $host }へ登録解除を依頼します
+reading-unsubscribed = 登録解除済み
+reading-unsubscribe-sent = { $host }に登録解除を依頼しました。
+reading-unsubscribe-refused = { $host }はリクエストを受け付けませんでした。もう一度「登録解除」をクリックするとページが開きます。
 reading-expand-all = すべて展開
 reading-collapse-all = すべて折りたたむ
 # The button on a reply's quoted history.

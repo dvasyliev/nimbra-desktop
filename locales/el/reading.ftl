@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Ανοίγει τη σελίδα της λίσ�
 reading-unsubscribe-prepares = Ετοιμάζει ένα email κατάργησης εγγραφής για να το στείλετε
 reading-unsubscribe-invalid = Η διεύθυνση κατάργησης εγγραφής αυτής της λίστας δεν είναι έγκυρη.
 reading-unsubscribe-busy = Ολοκληρώστε ή κλείστε ό,τι γράφετε και κάντε ξανά κλικ στην «Κατάργηση εγγραφής».
+reading-unsubscribe-asks = Ζητά από το { $host } να καταργήσει την εγγραφή σας, χωρίς να ανοίξει η σελίδα του
+reading-unsubscribed = Η εγγραφή καταργήθηκε
+reading-unsubscribe-sent = Ζητήθηκε από το { $host } να καταργήσει την εγγραφή σας.
+reading-unsubscribe-refused = Το { $host } δεν δέχτηκε το αίτημα. Κάντε ξανά κλικ στην «Κατάργηση εγγραφής» για να ανοίξει η σελίδα του.
 reading-expand-all = Ανάπτυξη όλων
 reading-collapse-all = Σύμπτυξη όλων
 # The button on a reply's quoted history.

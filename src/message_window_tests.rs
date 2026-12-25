@@ -342,6 +342,39 @@ fn an_attached_message_that_does_not_open_says_so_over_its_window() {
     });
 }
 
+/// Signing out closes the windows of messages attached to that account's emails, whichever
+/// account was shown as they opened, and leaves another account's and a file's.
+#[test]
+fn a_message_from_a_file_outlives_the_account_shown_as_it_opened() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    let keys = [
+        crate::eml_files::key_for_path(std::path::Path::new("/tmp/Fattura.eml")),
+        crate::eml_files::key_for_attached(&ids[0], "w1", "2"),
+        crate::eml_files::key_for_attached(&ids[1], "h1", "2"),
+    ];
+    for key in &keys {
+        let mail = crate::eml_files::mail_of(POSTACERT.as_bytes(), key).expect("an email");
+        nimbra.update(cx, |n, cx| n.open_mail_window(mail, cx));
+        cx.run_until_parked();
+    }
+    let windows = nimbra.read_with(cx, |n, _| n.message_windows.clone());
+    let open = |cx: &mut gpui::VisualTestContext| {
+        [0, 1, 2].map(|at| windows[at].read_with(cx, |_, _| ()).is_ok())
+    };
+    assert_eq!(open(cx), [true, true, true]);
+    nimbra.update(cx, |n, cx| n.remove_account(ids[0].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(open(cx), [true, false, true]);
+    nimbra.update(cx, |n, cx| n.remove_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(open(cx), [true, false, false]);
+}
+
 /// The certified message inside an Italian PEC envelope (`postacert.eml`): a signed
 /// invoice (`.xml.p7m`) and two small files. As core's own PEC test has it.
 const POSTACERT: &str = "Date: Mon, 21 Dec 2026 10:15:00 +0100\n\

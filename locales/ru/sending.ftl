@@ -25,7 +25,6 @@ sending-not-sent-error = Не отправлено: { $error }
 sending-offline-queued = Нет подключения к сети. Письмо будет отправлено, когда связь вернётся.
 sending-offline-not-kept = Нет подключения к сети, и письмо нельзя сохранить на этом { -device }. Не закрывайте приложение, пока оно не отправится.
 sending-busy-queued = Почтовый сервер сейчас занят. Письмо будет отправлено чуть позже.
-sending-when-account-opens = Письмо «{ $subject }» будет отправлено, когда вы в следующий раз откроете его аккаунт.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -63,6 +62,13 @@ sending-forwarded-gone = Письмо «{ $subject }» не отправлено
 sending-why-in-drafts = { $why } Оно в черновиках.
 sending-why-kept = { $why } Оно хранится на этом { -device }.
 sending-why-lost = { $why } Его не удалось нигде сохранить, поэтому при выходе оно потеряется.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+        [one] Письмо не будет отправлено. Оно попадёт в черновики, когда связь вернётся.
+       *[other] Письма не будут отправлены. Они попадут в черновики, когда связь вернётся.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = Письмо

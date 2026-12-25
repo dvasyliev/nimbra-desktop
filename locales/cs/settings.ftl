@@ -155,6 +155,28 @@ settings-sign-out-detail = Nimbra se z něj odhlásí a smaže jeho poštu a va�
         [windows] tohoto PC
        *[linux] tohoto počítače
     }. Jeho pošta na serveru a tvé ostatní účty zůstanou, jak jsou.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } zpráva ještě nebyla odeslána. Odhlášením se smaže.
+        [few] { $n } zprávy ještě nebyly odeslány. Odhlášením se smažou.
+        [many] { $n } zprávy ještě nebylo odesláno. Odhlášením se smaže.
+       *[other] { $n } zpráv ještě nebylo odesláno. Odhlášením se smažou.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } změna se ještě nedostala na server. Odhlášením se ztratí.
+        [few] { $n } změny se ještě nedostaly na server. Odhlášením se ztratí.
+        [many] { $n } změny se ještě nedostalo na server. Odhlášením se ztratí.
+       *[other] { $n } změn se ještě nedostalo na server. Odhlášením se ztratí.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } naplánovaná zpráva se neodešle. Zůstane v konceptech.
+        [few] { $n } naplánované zprávy se neodešlou. Zůstanou v konceptech.
+        [many] { $n } naplánované zprávy se neodešle. Zůstane v konceptech.
+       *[other] { $n } naplánovaných zpráv se neodešle. Zůstanou v konceptech.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Vypnout účet

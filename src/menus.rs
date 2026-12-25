@@ -1481,6 +1481,11 @@ impl Render for NoticeToast {
     }
 }
 
+/// How tall the Undo pill is: a message's (`sending`) has a bar under the label and the button.
+fn undo_height(sending: bool) -> f32 {
+    if sending { 62. } else { 44. }
+}
+
 /// How wide the Undo pill is to show `says` whole beside its `undo` button: 300 at least.
 /// A bulk action's has `cancel` too; a message's (`sending`), Send now.
 fn undo_width(says: &str, undo: &str, cancel: Option<&str>, sending: bool, cx: &App) -> f32 {
@@ -3896,6 +3901,21 @@ impl Nimbra {
         self.menu_window.is_some() || self.menu_inline.is_some()
     }
 
+    /// Whether an open menu has the keys pressed in `window`: one drawn there (a Space's or
+    /// Home's, in the main one), or a pop-up that takes those of every window. A Space
+    /// deleted in Settings leaves its menu set, with nothing drawn (`space_menu_view`).
+    #[cfg(target_os = "linux")]
+    pub(super) fn menu_has_keys(&self, window: &Window, cx: &App) -> bool {
+        let main = matches!(window.root::<Nimbra>(), Some(Some(_)));
+        let space = self
+            .space_menu
+            .as_ref()
+            .is_some_and(|menu| self.settings.spaces.iter().any(|s| s.id == menu.id));
+        crate::popup::has_keys(cx)
+            || !self.inline_menu_in(window.window_handle()).is_empty()
+            || main && (space || self.home_menu.is_some())
+    }
+
     /// Actions is the menu open.
     pub(super) fn queue_open(&self, cx: &App) -> bool {
         let shown = match (&self.menu_window, &self.menu_inline) {
@@ -4816,6 +4836,10 @@ impl Nimbra {
         cx.defer(move |cx| {
             host.update(cx, |_, window, cx| {
                 this.update(cx, |n, cx| {
+                    // The row's menu closed meanwhile: nothing opens beside it.
+                    if !n.menu_open() {
+                        return;
+                    }
                     n.sub_at = Some((left, left + width, row_top));
                     n.sub_keys = keys;
                     n.targets_for = Some(rows);
@@ -5013,8 +5037,7 @@ impl Nimbra {
             countdown.is_some(),
             cx,
         );
-        // Room for the bar under the label and the button.
-        let size = (width, if countdown.is_some() { 62. } else { 44. });
+        let size = (width, undo_height(countdown.is_some()));
         self.close_undo(cx);
         // What it says, for the main window to say when it is a pop-up (`undo_echo`); not
         // an action's, whose progress would be said at every step.
@@ -5116,6 +5139,10 @@ impl Nimbra {
             return;
         };
         self.undo_window = Some(floating);
+        // A notice already up is in its place: shown again with the next frame, above it.
+        if over.is_none() && self.notice_window.is_some() {
+            self.notice_shown = None;
+        }
         cx.notify();
         self.undo_sending = sending.map(|(serial, _)| serial);
         self.undo_gen += 1;
@@ -5193,7 +5220,9 @@ impl Nimbra {
         // With where its button is on the keyboard, for a screen reader.
         let said = self.notice_spoken(&said);
         // Above the Undo pill when that is showing too.
-        let lift = if self.undo_window.is_some() { 54. } else { 0. } + self.update_lift();
+        let pill = self.undo_window.as_ref();
+        let pill = pill.map_or(0., |_| undo_height(self.undo_sending.is_some()) + 10.);
+        let lift = pill + self.update_lift();
         let origin = gpui::point(
             frame.origin.x + (frame.size.width - to_screen(width)) / 2. - to_screen(MENU_MARGIN),
             frame.origin.y + frame.size.height

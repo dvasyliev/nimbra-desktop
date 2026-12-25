@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use gpui::{
@@ -82,6 +83,7 @@ mod outgoing;
 
 #[path = "scheduled_view.rs"]
 mod scheduled_view;
+use outgoing::Unreached;
 use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
 
 #[path = "menus.rs"]
@@ -123,6 +125,9 @@ pub(crate) use prefetch::start as prefetch;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
 mod first_sync;
+// Accounts whose servers have stopped answering, and when that is said.
+#[path = "reached.rs"]
+mod reached;
 // Settings › Diagnostics: a report to copy or send to support.
 #[path = "diagnostics.rs"]
 mod diagnostics;
@@ -157,6 +162,10 @@ use news_sheet::NewsSheet;
 #[path = "threads.rs"]
 mod threads;
 use threads::*;
+
+// What signing out of an account would lose.
+#[path = "unsent.rs"]
+mod unsent;
 
 // The action queue: the list header's pill and Actions (`Menu::Queue`).
 #[path = "queue.rs"]
@@ -222,6 +231,9 @@ mod conversation_draft_tests;
 #[path = "draft_once_tests.rs"]
 mod draft_once_tests;
 #[cfg(test)]
+#[path = "draft_probe_tests.rs"]
+mod draft_probe_tests;
+#[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
 #[cfg(test)]
@@ -230,6 +242,12 @@ mod grouping_menu_tests;
 #[cfg(test)]
 #[path = "kept_rows_tests.rs"]
 mod kept_rows_tests;
+#[cfg(test)]
+#[path = "mail_safety_tests.rs"]
+mod mail_safety_tests;
+#[cfg(test)]
+#[path = "no_network_tests.rs"]
+mod no_network_tests;
 #[cfg(test)]
 #[path = "openpgp_keys_tests.rs"]
 mod openpgp_keys_tests;
@@ -243,11 +261,17 @@ mod priority_tests;
 #[path = "pull_tests.rs"]
 mod pull_tests;
 #[cfg(test)]
+#[path = "reached_tests.rs"]
+mod reached_tests;
+#[cfg(test)]
 #[path = "reader_keys_tests.rs"]
 mod reader_keys_tests;
 #[cfg(test)]
 #[path = "sample_spaces_tests.rs"]
 mod sample_spaces_tests;
+#[cfg(test)]
+#[path = "send_later_tests.rs"]
+mod send_later_tests;
 #[cfg(test)]
 #[path = "sender_groups_tests.rs"]
 mod sender_groups_tests;
@@ -463,6 +487,10 @@ pub enum NoticeAction {
     ChooseSent(String),
     /// Brings back a conversation's note just deleted.
     RestoreNote(ThreadKey, crate::notes::Note),
+    /// Checks for mail again (accounts whose servers did not answer).
+    CheckAgain,
+    /// Signs in again to this account, which is not the one shown.
+    SignInAgain(String),
 }
 
 impl NoticeAction {
@@ -470,7 +498,10 @@ impl NoticeAction {
     pub fn label(&self) -> SharedString {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
-            NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
+            NoticeAction::SignInToSend(_) | NoticeAction::SignInAgain(_) => {
+                t!("settings-account-sign-in-again")
+            }
+            NoticeAction::CheckAgain => t!("app-status-try-again"),
             NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
             NoticeAction::RestoreNote(..) => t!("actions-menu-undo"),
         }
@@ -1110,12 +1141,17 @@ pub struct Nimbra {
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
     check_failures: u32,
+    /// Which accounts have stopped answering (`reached`).
+    reached: reached::Reached,
     /// The accounts not shown that have changes waiting for a connection.
     away_waiting: HashSet<String>,
     /// What waits in their offline queues, as Actions lists it and the Offline pill counts
     /// it: read again from each store after every change to it (`refresh_away`). Only
     /// shown: what is sent is decided by the store itself (`catch_up_away`).
     away_queue: HashMap<String, queue::Waiting>,
+    /// Why what waits for an account could not go out, as last heard (`heard_why`): what
+    /// the pill says. None until a try has failed, as right after launch.
+    unreached: HashMap<String, Unreached>,
     /// Whether each account's saved Inbox is empty, as last saved here.
     inboxes_saved_empty: HashMap<String, bool>,
     /// Reads of the keychain on their way for the account shown.
@@ -1320,7 +1356,9 @@ pub struct Nimbra {
     /// Messages to send later, from this Mac.
     scheduled: Vec<Scheduled>,
     /// Scheduled drafts being sent right now.
-    sending_scheduled: HashSet<String>,
+    sending_scheduled: HashSet<(String, String)>,
+    /// Those the server refused, and when: told once, and tried again after `REFUSED_AGAIN`.
+    refused_scheduled: HashMap<(String, String), std::time::Instant>,
     /// The other accounts' send-later lists, as last read, by the account keeping each.
     scheduled_away: HashMap<String, Vec<Scheduled>>,
     /// The drafts of the scheduled messages, by (account, draft id), for Scheduled's rows.
@@ -1363,6 +1401,9 @@ pub struct Nimbra {
     sent_chosen: HashSet<String>,
     /// Those of `sends` that could not leave this Mac and wait for the connection.
     queue: Vec<Arc<Job>>,
+    /// This computer has no network, as the system says: what goes out waits at once, not
+    /// after a kept connection has timed out.
+    no_network: bool,
     /// Messages between Send and Gmail having them, of every account.
     sends: Vec<Arc<Job>>,
     /// The serial of a message an assistant sent (`mcp`) while Undo can still stop it, and
@@ -1418,6 +1459,9 @@ pub struct Nimbra {
     /// hide the email's web view while it shows).
     attachment_busy: HashMap<(String, String), reading::Fetch>,
     attachment_saved: HashMap<(String, String), std::time::Instant>,
+    /// The mailing lists asked to take the user off this session (`leave_list`), by their
+    /// unsubscribe link.
+    unsubscribing: HashMap<String, reading::Leaving>,
     /// Where each attachment saved this session went (by message and attachment id), so Show
     /// in Folder shows that file again rather than saving another copy.
     attachment_files: HashMap<(String, String), std::path::PathBuf>,
@@ -1529,6 +1573,9 @@ pub struct Nimbra {
     finder_index: Option<Arc<[finder::Searchable]>>,
     finder_sel: usize,
     finder_gen: u64,
+    /// Set once something else is searched for: the search of the kept mail under way stops
+    /// (`kept_hits`).
+    finder_stop: Arc<AtomicBool>,
     /// What the panel's search is still waiting for (the server's answers show the
     /// loading line).
     finder_coming: finder::Coming,
@@ -1795,6 +1842,9 @@ pub struct Nimbra {
     conversion_pending: bool,
     /// Text selected in the reader.
     reader_selection: Option<ReaderSelection>,
+    /// That selection being dragged, and whether its frames are running, which scroll the
+    /// conversation at its edges (`selection::scroll_at_edge`).
+    reader_drag: (crate::edge_scroll::TextDrag, bool),
     /// The reader's text blocks as last drawn, to find the one under the pointer while
     /// selecting.
     reader_layouts: std::rc::Rc<std::cell::RefCell<Vec<(usize, gpui::TextLayout)>>>,
@@ -1820,6 +1870,11 @@ pub struct Nimbra {
     /// The replies whose own copy took their place in their conversation, newest last: the
     /// Message-ID each showed with, and its copy's (`MailViews::take_over`).
     sent_copies: Vec<(String, String)>,
+    /// The open draft's row in Drafts, standing in for its draft (`composer::stands_in`),
+    /// moved to its new thread or replaced by the server's copy, oldest first: the key its
+    /// email showed under, and the one it shows under now (`MailViews::hand_over`, at the
+    /// reader's next frame).
+    stood_in: Vec<(String, String)>,
     undo_gen: usize,
     /// The pill in `undo_window` was offered by the command being handled and follows no
     /// action yet: an action that command begins shows in it (`toast_job`).
@@ -1923,9 +1978,9 @@ pub struct Nimbra {
     mail_views: crate::mail_views::MailViews,
     /// The hidden web view that print jobs are laid out in, always light.
     print_view: Option<HtmlView>,
-    /// The thread the original view last showed, so another starts with its own images
-    /// setting.
-    html_shown: Option<String>,
+    /// The thread the original view last showed, and whether a message of it could be changed
+    /// on the way (`reading::changeable`): another starts with its own images setting.
+    html_shown: Option<(String, bool)>,
     /// The messages whose quoted history is shown ("•••"), by key (`message_key`).
     history_shown: HashSet<String>,
     /// The messages shown light in the dark theme (a message's ⋯, "View in light mode"),
@@ -2392,8 +2447,10 @@ impl Nimbra {
             sample_fill: None,
             page_failures: 0,
             check_failures: 0,
+            reached: reached::Reached::default(),
             away_waiting: HashSet::new(),
             away_queue: HashMap::new(),
+            unreached: HashMap::new(),
             inboxes_saved_empty: HashMap::new(),
             keychain: Underway::default(),
             keychain_slow: false,
@@ -2427,6 +2484,7 @@ impl Nimbra {
             finder_index: None,
             finder_sel: 0,
             finder_gen: 0,
+            finder_stop: Arc::default(),
             finder_coming: finder::Coming::default(),
             finder_held: None,
             finder_query: String::new(),
@@ -2484,6 +2542,7 @@ impl Nimbra {
             filing_copies: HashSet::new(),
             sent_chosen: HashSet::new(),
             queue: Vec::new(),
+            no_network: false,
             sends: Vec::new(),
             assistant_held: None,
             assistant_serial: 0,
@@ -2506,6 +2565,7 @@ impl Nimbra {
             answer_on_load: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
+            unsubscribing: HashMap::new(),
             attachment_files: HashMap::new(),
             invites: HashMap::new(),
             save_to: crate::saving::load(),
@@ -2692,6 +2752,7 @@ impl Nimbra {
             composer_serial: 0,
             scheduled: Vec::new(),
             sending_scheduled: HashSet::new(),
+            refused_scheduled: HashMap::new(),
             scheduled_away: HashMap::new(),
             scheduled_drafts: HashMap::new(),
             scheduled_fetching: HashSet::new(),
@@ -2755,6 +2816,7 @@ impl Nimbra {
             account_sheet: None,
             conversion_pending: false,
             reader_selection: None,
+            reader_drag: Default::default(),
             reader_layouts: Default::default(),
             link_peek: None,
             menu_window: None,
@@ -2791,6 +2853,7 @@ impl Nimbra {
             undo_sending: None,
             on_its_way: Vec::new(),
             sent_copies: Vec::new(),
+            stood_in: Vec::new(),
             undo_gen: 0,
             undo_free: false,
             frame: None,
@@ -3013,12 +3076,15 @@ impl Nimbra {
         }
         if screen == "offline" {
             this.offline = true;
+            this.unreached
+                .insert(this.account_id.clone(), Unreached::Offline);
         }
         // NIMBRA_SCREEN=queue: the action queue as the design has it, Actions open;
-        // queue-offline, offline with what waits; queue-detail, on the move's threads
+        // queue-offline, offline with what waits; queue-slow, the same on a slow server; queue-detail, on the move's threads
         // (screenshots).
         if screen.starts_with("queue") {
-            let offline = screen == "queue-offline";
+            let slow = screen == "queue-slow";
+            let offline = slow || screen == "queue-offline";
             this.jobs = queue::Jobs::sample(offline);
             if screen == "queue-detail" {
                 this.jobs.open = this.jobs.first();
@@ -3028,6 +3094,11 @@ impl Nimbra {
             if offline {
                 this.offline = true;
                 this.outbox.changes = queue::Jobs::sample_waiting();
+                let why = match slow {
+                    true => Unreached::Slow("Gmail".into()),
+                    false => Unreached::Offline,
+                };
+                this.unreached.insert(this.account_id.clone(), why);
             } else {
                 // Moving on as a server's answers would, a few threads at a time.
                 cx.spawn(async move |this, cx| {
@@ -3155,7 +3226,7 @@ impl Nimbra {
             while let Some(event) = events.next().await {
                 let changed = this
                     .update(cx, |this, cx| {
-                        if matches!(event, crate::mail_views::Event::Pressed) {
+                        if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.clear_reader_selection(cx);
                         }
                         this.mail_views.handle(event)
@@ -3177,6 +3248,13 @@ impl Nimbra {
                 let _ = cx.update_window(menu.window, move |_, window, cx| {
                     nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
                 });
+            });
+            // An open menu's keys never reach the message being written.
+            let nimbra = cx.weak_entity();
+            crate::webview::wpe::set_menu_keys(move |window, cx| {
+                nimbra
+                    .upgrade()
+                    .is_some_and(|n| n.read(cx).menu_has_keys(window, cx))
             });
         }
         // NIMBRA_SCREEN=draft opens a sample draft in the composer (screenshots).
@@ -4525,6 +4603,7 @@ impl Nimbra {
             if self.mails.is_empty() && !matches!(self.status, Status::Ready) {
                 self.status = Status::Failed(error_text(&error).into());
             }
+            self.heard_why(&self.account_id.clone(), &error);
             self.went_offline(cx);
             cx.notify();
             return;
@@ -4551,6 +4630,19 @@ impl Nimbra {
             return;
         }
         if self.shown_signed_out(&error) {
+            // What is being written from it goes with it, written down (while its connection
+            // and store are here) for its Drafts once it signs in again: not another
+            // account's.
+            let shown = self.account_id.clone();
+            self.keep_writing_of(&shown, cx);
+            if self
+                .compose
+                .as_ref()
+                .is_some_and(|c| c.account.as_deref().unwrap_or(&shown) == shown)
+            {
+                self.compose = None;
+                self.composer_gone(cx);
+            }
             self.connection = None;
             // Closed, but kept on disk: signing in again (to the same address, which the
             // sign-in checks) opens it where it was. Only signing out or removing the
@@ -4566,7 +4658,8 @@ impl Nimbra {
             self.inboxes_saved_empty.remove(&self.account_id);
             let shown = self.account_id.clone();
             self.forget_photo(&shown);
-            self.abandon_sends(&shown);
+            // On disk still: signing in again picks them up (`Job::recover`).
+            self.let_go_sends(&shown);
             self.parked
                 .retain(|(_, c)| c.account.as_ref().is_some_and(|a| *a != shown));
             self.next_pages.clear();
@@ -6036,7 +6129,11 @@ impl Nimbra {
         self.last_frame = Some(now);
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
-        self.with_held(|this| this.sync_html_view(window));
+        self.with_held(|this| this.sync_html_view(window, cx));
+        // An email kept for a return goes with its account.
+        let (shown, settings) = (&self.account_id, &self.settings);
+        self.mail_views
+            .keep_left_of(|id| id == shown || settings.on_accounts().any(|a| a.id == id));
         if !composing_elsewhere {
             self.sync_editor(window, cx);
         }
@@ -6247,7 +6344,9 @@ impl Nimbra {
             // The node that holds keyboard focus in the main window: it needs a role to be
             // in the tree, or GPUI ignores the selected row's `aria_active_descendant`.
             .role(gpui::Role::Group)
-            // A Space's menu takes the arrows, Return and Esc before anything else does.
+            // A Space's menu takes the arrows, Return and Esc before anything else does. Also
+            // when the message editor has stopped the key: GPUI still calls the first key
+            // listener on the way to the focus, so this one stays first.
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
                     || (this.home_menu.is_some() && this.home_menu_key(&event.keystroke, cx))

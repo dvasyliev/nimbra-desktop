@@ -25,7 +25,6 @@ sending-not-sent-error = 送信されませんでした：{ $error }
 sending-offline-queued = オフラインです。接続が戻るとメッセージが送信されます。
 sending-offline-not-kept = オフラインで、メッセージをこの{ -device }に保存できません。送信されるまで終了しないでください。
 sending-busy-queued = メールサーバーが混み合っています。メッセージはまもなく送信されます。
-sending-when-account-opens = 「{ $subject }」は、次にそのアカウントを開いたときに送信されます。
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -56,6 +55,12 @@ sending-forwarded-gone = 「{ $subject }」は送信されませんでした：�
 sending-why-in-drafts = { $why }下書きにあります。
 sending-why-kept = { $why }この{ -device }に保存されています。
 sending-why-lost = { $why }どこにも保存できなかったため、終了すると失われます。
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+       *[other] メッセージは送信されません。接続が戻ると下書きに保存されます。
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = メッセージ

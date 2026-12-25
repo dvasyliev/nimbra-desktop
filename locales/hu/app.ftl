@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Még nincs válasz
 app-mailbox-back-from-snooze = Visszatért a halasztásból
-app-mailbox-not-checked = { $n ->
-        [one] { $n } fiókot nem sikerült ellenőrizni; a többi látható.
-       *[other] { $n } fiókot nem sikerült ellenőrizni; a többi látható.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: utoljára frissítve { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: nem sikerült új leveleket keresni
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = A piszkozat nem lett törölve: { $error }
 app-mailbox-account-offline = Ez a fiók offline. A módosítás akkor történik meg, amikor újra elérhető.

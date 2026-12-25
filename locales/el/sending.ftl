@@ -25,7 +25,6 @@ sending-not-sent-error = Δεν στάλθηκε: { $error }
 sending-offline-queued = Είστε εκτός σύνδεσης. Το μήνυμα θα σταλεί μόλις επανέλθει η σύνδεση.
 sending-offline-not-kept = Είστε εκτός σύνδεσης και το μήνυμα δεν μπορεί να φυλαχτεί σε αυτόν τον { -device }. Μην κλείσετε την εφαρμογή μέχρι να σταλεί.
 sending-busy-queued = Ο διακομιστής αλληλογραφίας είναι απασχολημένος. Το μήνυμα θα σταλεί σε λίγο.
-sending-when-account-opens = Το «{ $subject }» θα σταλεί την επόμενη φορά που θα ανοίξετε τον λογαριασμό του.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -58,6 +57,13 @@ sending-forwarded-gone = Το «{ $subject }» δεν στάλθηκε: το μ�
 sending-why-in-drafts = { $why } Βρίσκεται στα Πρόχειρα.
 sending-why-kept = { $why } Φυλάσσεται σε αυτόν τον { -device }.
 sending-why-lost = { $why } Δεν ήταν δυνατό να αποθηκευτεί πουθενά, οπότε θα χαθεί αν κλείσετε την εφαρμογή.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+        [one] Το μήνυμα δεν θα σταλεί. Θα μπει στα Πρόχειρα μόλις επανέλθει η σύνδεση.
+       *[other] Τα μηνύματα δεν θα σταλούν. Θα μπουν στα Πρόχειρα μόλις επανέλθει η σύνδεση.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = Ένα μήνυμα

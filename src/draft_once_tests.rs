@@ -2,7 +2,7 @@
 //! whichever row or window it is opened from again. In GPUI's test app with a server in
 //! memory, as `app_tests`.
 
-use super::app_tests::{sent, signed_in, undo_time, wait};
+use super::app_tests::{launched_with, sent, signed_in, undo_time, wait, window};
 use super::*;
 use nimbra_core::testing::Fake;
 use std::sync::atomic::Ordering::SeqCst;
@@ -243,4 +243,74 @@ fn a_draft_s_own_menu_edits_it_and_no_other_message_s_does() {
         wait(cx, Duration::from_secs(1));
         assert!(open(&nimbra, cx).is_some());
     }
+}
+
+/// Discards t1's draft and quits, offline or not, then opens the app again offline, on the
+/// mail kept here alone: whether Drafts lists it.
+fn in_drafts_after_discarding_and_quitting(offline: bool) -> bool {
+    let fake = a_draft();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    edit_in_drafts(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.discard_compose(cx));
+    cx.run_until_parked();
+    if offline {
+        fake.offline.store(true, SeqCst);
+    } else {
+        // Deleting the draft takes its message out of the server's mail.
+        fake.messages.lock().unwrap().clear();
+        fake.threads.lock().unwrap().clear();
+    }
+    nimbra.update(cx, |n, cx| n.finish_before_quit(cx));
+    assert_eq!(fake.drafts.lock().unwrap().is_empty(), !offline);
+    drop(nimbra);
+
+    fake.offline.store(true, SeqCst);
+    let mut again = gpui::TestAppContext::single();
+    let (nimbra, cx) = window(&mut again);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    wait(cx, Duration::from_secs(1));
+    nimbra.read_with(cx, |n, _| n.row_of("t1", &n.account_id).is_some())
+}
+
+#[test]
+fn a_draft_discarded_just_before_quitting_is_not_in_drafts_at_the_next_launch() {
+    assert!(!in_drafts_after_discarding_and_quitting(false));
+}
+
+#[test]
+fn a_discarded_draft_the_server_still_has_stays_in_drafts_at_the_next_launch() {
+    assert!(in_drafts_after_discarding_and_quitting(true));
+}
+
+#[test]
+fn a_draft_deleted_in_drafts_just_before_quitting_is_deleted() {
+    let fake = a_draft();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of("t1", &n.account_id).expect("in Drafts");
+        n.remove_selected(mail::Change::Trash, cx);
+        assert!(!fake.drafts.lock().unwrap().is_empty());
+        n.finish_before_quit(cx);
+    });
+    assert!(fake.drafts.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_draft_whose_delete_was_undone_is_kept_when_quitting() {
+    let fake = a_draft();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of("t1", &n.account_id).expect("in Drafts");
+        n.remove_selected(mail::Change::Trash, cx);
+        n.undo(cx);
+        n.finish_before_quit(cx);
+    });
+    assert_eq!(fake.drafts.lock().unwrap().len(), 1);
 }

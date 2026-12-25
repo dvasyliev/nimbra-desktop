@@ -103,7 +103,15 @@ impl Nimbra {
         self.notice = Some(t!("actions-emptying", name = &name));
         cx.notify();
         let working = self.writes.begin();
+        // After the changes on their way: one may be restoring what is in it.
+        let mut ahead = Vec::new();
+        for (account, _) in &clients {
+            for _ in 0..crate::turns::AT_ONCE {
+                ahead.push(self.turns.wait(account));
+            }
+        }
         cx.spawn(async move |this, cx| {
+            drop(futures::future::join_all(ahead).await);
             let write_down: Vec<_> = goings
                 .iter()
                 .map(super::mailbox::Going::write_down)
@@ -234,7 +242,7 @@ impl Nimbra {
                     Ok(deleted) => {
                         this.notice = Some(t!("actions-deleted-forever", n = deleted));
                         for (id, account) in &ids {
-                            this.forget_kept(account, id, cx);
+                            this.forget_deleted(account, id, cx);
                         }
                         this.persist(cx);
                     }
@@ -272,8 +280,20 @@ impl Nimbra {
         clicks: usize,
         cx: &mut Context<Self>,
     ) {
-        // A draft being saved does not open until its save is answered.
-        if self.mails.get(i).is_some_and(|m| self.draft_saving(m)) {
+        // A draft being saved does not open until its save is answered. A double-click
+        // brings back the composer closed on it, its last edits still on their way
+        // (`open_draft`).
+        let again = clicks >= 2
+            && !modifiers.platform
+            && !modifiers.shift
+            && !modifiers.control
+            && self.mailbox.base() == View::Drafts
+            && !self.is_demo();
+        if self
+            .mails
+            .get(i)
+            .is_some_and(|m| self.draft_saving(m) && !(again && self.closing_on(m).is_some()))
+        {
             return;
         }
         // The second click of the two that opened a group, or went back from it, lands on the
@@ -941,7 +961,7 @@ impl Nimbra {
             return;
         }
         let keeper = self.account_id.clone();
-        let due = due_to_wake(
+        let mut due = due_to_wake(
             &self.snoozed,
             &keeper,
             chrono::Utc::now().timestamp_millis(),
@@ -949,6 +969,11 @@ impl Nimbra {
             &self.wake_failures,
             std::time::Instant::now(),
         );
+        // Not before the change that put it away went out, which would do so again.
+        due.retain(|item| {
+            let waits = |(id, _): &(String, outbox::Action)| *id == item.thread_id;
+            !self.outbox.changes.iter().any(waits)
+        });
         for item in due {
             let whose = owner_of(&item, &keeper).to_string();
             // Woken in its own account (a snooze set from All inboxes may be another one's).
@@ -2081,7 +2106,10 @@ impl Nimbra {
         self.parked
             .iter()
             .rev()
-            .find(|(kind, _)| matches!(kind, Parked::Sending | Parked::Discarded))
+            .find(|(kind, c)| match kind {
+                Parked::Sending => !c.going,
+                kind => *kind == Parked::Discarded,
+            })
             .map(|(_, c)| c.serial)
     }
 

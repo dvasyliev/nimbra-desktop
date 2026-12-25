@@ -147,6 +147,28 @@ settings-sign-out = Wyloguj się
 # { $email } is the account's address.
 settings-sign-out-title = Wylogować się z { $email }?
 settings-sign-out-detail = Nimbra wyloguje się z niego i usunie jego pocztę i twoje notatki do niej zapisane na tym { -device }. Poczta na serwerze i twoje pozostałe konta pozostaną bez zmian.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } wiadomość nie została jeszcze wysłana. Wylogowanie ją usunie.
+        [few] { $n } wiadomości nie zostały jeszcze wysłane. Wylogowanie je usunie.
+        [many] { $n } wiadomości nie zostało jeszcze wysłanych. Wylogowanie je usunie.
+       *[other] { $n } wiadomości nie zostało jeszcze wysłane. Wylogowanie je usunie.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } zmiana nie dotarła jeszcze na serwer. Po wylogowaniu przepadnie.
+        [few] { $n } zmiany nie dotarły jeszcze na serwer. Po wylogowaniu przepadną.
+        [many] { $n } zmian nie dotarło jeszcze na serwer. Po wylogowaniu przepadną.
+       *[other] { $n } zmiany nie dotarło jeszcze na serwer. Po wylogowaniu przepadną.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } zaplanowana wiadomość nie zostanie wysłana. Pozostanie w wersjach roboczych.
+        [few] { $n } zaplanowane wiadomości nie zostaną wysłane. Pozostaną w wersjach roboczych.
+        [many] { $n } zaplanowanych wiadomości nie zostanie wysłanych. Pozostaną w wersjach roboczych.
+       *[other] { $n } zaplanowanej wiadomości nie zostanie wysłane. Pozostaną w wersjach roboczych.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Wyłącz konto

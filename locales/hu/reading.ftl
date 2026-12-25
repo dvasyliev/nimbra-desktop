@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = A leiratkozáshoz megnyitja a lista oldalát a 
 reading-unsubscribe-prepares = Előkészít egy leiratkozó e-mailt, amelyet Ön küld el
 reading-unsubscribe-invalid = A lista leiratkozási címe nem érvényes.
 reading-unsubscribe-busy = Fejezze be vagy zárja be, amit ír, majd kattintson újra a Leiratkozásra.
+reading-unsubscribe-asks = Leiratkozási kérést küld ide, az oldal megnyitása nélkül: { $host }
+reading-unsubscribed = Leiratkozva
+reading-unsubscribe-sent = Leiratkozási kérés elküldve ide: { $host }.
+reading-unsubscribe-refused = { $host } nem fogadta el a kérést. Az oldal megnyitásához kattintson újra a Leiratkozásra.
 reading-expand-all = Összes kibontása
 reading-collapse-all = Összes összecsukása
 # The button on a reply's quoted history.

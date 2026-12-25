@@ -108,6 +108,10 @@ reading-unsubscribe-opens-page = Hap faqen e listës në shfletues për t’u ç
 reading-unsubscribe-prepares = Përgatit një email çabonimi që ta dërgoni ju
 reading-unsubscribe-invalid = Adresa e çabonimit e kësaj liste nuk është e vlefshme.
 reading-unsubscribe-busy = Përfundoni ose mbyllni atë që po shkruani, pastaj klikoni sërish Çabonohu.
+reading-unsubscribe-asks = I kërkon { $host } t’ju çabonojë, pa hapur faqen e tij
+reading-unsubscribed = U çabonuat
+reading-unsubscribe-sent = Iu kërkua { $host } t’ju çabonojë.
+reading-unsubscribe-refused = { $host } nuk e pranoi kërkesën. Klikoni sërish Çabonohu për të hapur faqen e tij.
 reading-expand-all = Zgjeroji të gjitha
 reading-collapse-all = Palosi të gjitha
 # The button on a reply's quoted history.

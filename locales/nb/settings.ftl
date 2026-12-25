@@ -137,6 +137,22 @@ settings-sign-out = Logg av
 # { $email } is the account's address.
 settings-sign-out-title = Vil du logge av { $email }?
 settings-sign-out-detail = Nimbra logger av kontoen og sletter e-posten og notatene dine til den fra denne { -device }. E-posten på tjeneren og de andre kontoene dine forblir som de er.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } melding er ikke sendt ennå. Den slettes når du logger av.
+       *[other] { $n } meldinger er ikke sendt ennå. De slettes når du logger av.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } endring har ikke nådd tjeneren ennå. Den går tapt når du logger av.
+       *[other] { $n } endringer har ikke nådd tjeneren ennå. De går tapt når du logger av.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } planlagt melding blir ikke sendt. Den blir liggende i Utkast.
+       *[other] { $n } planlagte meldinger blir ikke sendt. De blir liggende i Utkast.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Slå av konto

@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Відкриває сторінку розси�
 reading-unsubscribe-prepares = Готує лист для відписки, який ви надішлете
 reading-unsubscribe-invalid = Адреса для відписки від цієї розсилки недійсна.
 reading-unsubscribe-busy = Завершіть або закрийте те, що пишете, а потім знову натисніть «Відписатися».
+reading-unsubscribe-asks = Просить { $host } відписати вас, не відкриваючи сторінку
+reading-unsubscribed = Вас відписано
+reading-unsubscribe-sent = Запит на відписку надіслано на { $host }.
+reading-unsubscribe-refused = { $host } не приймає запит. Знову натисніть «Відписатися», щоб відкрити сторінку.
 reading-expand-all = Розгорнути все
 reading-collapse-all = Згорнути все
 # The button on a reply's quoted history.

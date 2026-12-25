@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Ainda sem resposta
 app-mailbox-back-from-snooze = De volta do adiamento
-app-mailbox-not-checked = { $n ->
-        [one] Não foi possível verificar { $n } conta; a mostrar as restantes.
-       *[other] Não foi possível verificar { $n } contas; a mostrar as restantes.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: última atualização { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: não foi possível verificar se há novos emails
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = O rascunho não foi eliminado: { $error }
 app-mailbox-account-offline = Essa conta está sem ligação. A alteração é feita quando voltar.

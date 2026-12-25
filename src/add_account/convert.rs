@@ -585,7 +585,7 @@ impl Nimbra {
                     old: old.clone(),
                     new: id.clone(),
                 };
-                this.detach_account(&old);
+                this.detach_account(&old, cx);
                 this.start_first_sync(&id, cx);
                 this.jmap_account_kept(id, email, server, token, cx);
                 // The switch is in force: the IMAP account's sign-in and mail go, whatever

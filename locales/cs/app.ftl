@@ -205,12 +205,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Zatím bez odpovědi
 app-mailbox-back-from-snooze = Zpět z odložení
-app-mailbox-not-checked = { $n ->
-        [one] { $n } účet nešlo zkontrolovat; zobrazují se ostatní.
-        [few] { $n } účty nešlo zkontrolovat; zobrazují se ostatní.
-        [many] { $n } účtu nešlo zkontrolovat; zobrazují se ostatní.
-       *[other] { $n } účtů nešlo zkontrolovat; zobrazují se ostatní.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: naposledy aktualizováno { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: nové e-maily se nepodařilo zkontrolovat
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Koncept nebyl smazán: { $error }
 app-mailbox-account-offline = Tento účet je offline. Změna se provede, až bude zpět.

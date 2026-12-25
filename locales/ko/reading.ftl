@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = 구독을 취소하려면 브라우저에서 �
 reading-unsubscribe-prepares = 보낼 수 있도록 구독 취소 이메일을 준비합니다
 reading-unsubscribe-invalid = 이 메일링 리스트의 구독 취소 주소가 유효하지 않습니다.
 reading-unsubscribe-busy = 작성 중인 메시지를 완료하거나 닫은 다음 구독 취소를 다시 클릭하십시오.
+reading-unsubscribe-asks = 페이지를 열지 않고 { $host }에 구독 취소 요청
+reading-unsubscribed = 구독 취소됨
+reading-unsubscribe-sent = { $host }에 구독 취소를 요청했습니다.
+reading-unsubscribe-refused = { $host }에서 요청을 수락하지 않았습니다. 페이지를 열려면 구독 취소를 다시 클릭하십시오.
 reading-expand-all = 모두 펼치기
 reading-collapse-all = 모두 접기
 # The button on a reply's quoted history.

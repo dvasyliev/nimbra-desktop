@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Abonelikten çıkmak için listenin sayfasını
 reading-unsubscribe-prepares = Göndermeniz için bir abonelikten çıkma e-postası hazırlar
 reading-unsubscribe-invalid = Bu listenin abonelikten çıkma adresi geçerli değil.
 reading-unsubscribe-busy = Yazdığınızı bitirin veya kapatın, sonra Abonelikten çık’a yeniden tıklayın.
+reading-unsubscribe-asks = Sayfasını açmadan { $host } adresinden aboneliğinizi sonlandırmasını ister
+reading-unsubscribed = Abonelikten çıkıldı
+reading-unsubscribe-sent = Abonelikten çıkma isteğiniz { $host } adresine gönderildi.
+reading-unsubscribe-refused = { $host } isteği kabul etmedi. Sayfasını açmak için Abonelikten çık’a yeniden tıklayın.
 reading-expand-all = Tümünü genişlet
 reading-collapse-all = Tümünü daralt
 # The button on a reply's quoted history.

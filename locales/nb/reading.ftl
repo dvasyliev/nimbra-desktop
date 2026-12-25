@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Åpner listens side i nettleseren for å avslut
 reading-unsubscribe-prepares = Klargjør en avmeldings-e-post som du kan sende
 reading-unsubscribe-invalid = Avmeldingsadressen til denne listen er ikke gyldig.
 reading-unsubscribe-busy = Fullfør eller lukk det du skriver, og klikk så på Avslutt abonnement igjen.
+reading-unsubscribe-asks = Ber { $host } om å avslutte abonnementet ditt, uten å åpne siden
+reading-unsubscribed = Abonnement avsluttet
+reading-unsubscribe-sent = { $host } er bedt om å avslutte abonnementet ditt.
+reading-unsubscribe-refused = { $host } godtok ikke forespørselen. Klikk på Avslutt abonnement igjen for å åpne siden.
 reading-expand-all = Utvid alle
 reading-collapse-all = Skjul alle
 # The button on a reply's quoted history.

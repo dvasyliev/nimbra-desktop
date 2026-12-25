@@ -137,6 +137,10 @@ settings-sign-out = Oturumu kapat
 # { $email } is the account's address.
 settings-sign-out-title = { $email } hesabının oturumu kapatılsın mı?
 settings-sign-out-detail = Nimbra bu hesabın oturumunu kapatır ve postalarını ve onlara eklediğiniz notları bu { -device } üzerinden siler. Sunucudaki postaları ve diğer hesaplarınız olduğu gibi kalır.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent = { $n } ileti henüz gönderilmedi. Oturumu kapatınca silinir.
+settings-sign-out-changes = { $n } değişiklik henüz sunucuya ulaşmadı. Oturumu kapatınca kaybolur.
+settings-sign-out-scheduled = { $n } planlanmış ileti gönderilmeyecek. Taslaklarda kalır.
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Hesabı devre dışı bırak

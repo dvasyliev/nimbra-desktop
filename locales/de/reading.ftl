@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Öffnet die Seite der Liste in deinem Browser z
 reading-unsubscribe-prepares = Bereitet eine Abmelde-E-Mail vor, die du senden kannst
 reading-unsubscribe-invalid = Die Abmeldeadresse dieser Liste ist ungültig.
 reading-unsubscribe-busy = Beende oder schließe, was du gerade schreibst, und klicke dann erneut auf „Abbestellen“.
+reading-unsubscribe-asks = Bittet { $host }, dich abzumelden, ohne die Seite zu öffnen
+reading-unsubscribed = Abbestellt
+reading-unsubscribe-sent = { $host } wurde gebeten, dich abzumelden.
+reading-unsubscribe-refused = { $host } hat die Anfrage nicht angenommen. Klicke erneut auf „Abbestellen“, um die Seite zu öffnen.
 reading-expand-all = Alle aufklappen
 reading-collapse-all = Alle zuklappen
 # The button on a reply's quoted history.

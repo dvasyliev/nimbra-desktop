@@ -25,7 +25,6 @@ sending-not-sent-error = Não enviada: { $error }
 sending-offline-queued = Sem ligação. A mensagem será enviada quando a ligação voltar.
 sending-offline-not-kept = Sem ligação, e não é possível guardar a mensagem neste { -device }. Não saia até ela ser enviada.
 sending-busy-queued = O servidor de correio está ocupado. A mensagem será enviada dentro de momentos.
-sending-when-account-opens = “{ $subject }” será enviada da próxima vez que abrir a respetiva conta.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -58,6 +57,13 @@ sending-forwarded-gone = “{ $subject }” não foi enviada: a mensagem reencam
 sending-why-in-drafts = { $why } Está em Rascunhos.
 sending-why-kept = { $why } Está guardada neste { -device }.
 sending-why-lost = { $why } Não foi possível guardá-la em lado nenhum, por isso perde-se ao sair.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+        [one] A mensagem não será enviada. Vai para Rascunhos quando a ligação voltar.
+       *[other] As mensagens não serão enviadas. Vão para Rascunhos quando a ligação voltar.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = Uma mensagem

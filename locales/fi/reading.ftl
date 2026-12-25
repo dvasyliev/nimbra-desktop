@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Avaa listan sivun selaimessa tilauksen perumist
 reading-unsubscribe-prepares = Valmistelee tilauksen peruvan viestin, jonka voit lähettää
 reading-unsubscribe-invalid = Tämän listan perumisosoite ei ole kelvollinen.
 reading-unsubscribe-busy = Viimeistele tai sulje kirjoittamasi viesti ja valitse sitten Peru tilaus uudelleen.
+reading-unsubscribe-asks = Pyytää sivustoa { $host } perumaan tilauksesi avaamatta sivua
+reading-unsubscribed = Tilaus peruttu
+reading-unsubscribe-sent = Sivustoa { $host } pyydettiin perumaan tilauksesi.
+reading-unsubscribe-refused = { $host } ei hyväksynyt pyyntöä. Avaa sivu valitsemalla Peru tilaus uudelleen.
 reading-expand-all = Laajenna kaikki
 reading-collapse-all = Tiivistä kaikki
 # The button on a reply's quoted history.

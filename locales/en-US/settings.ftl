@@ -137,6 +137,22 @@ settings-sign-out = Sign out
 # { $email } is the account's address.
 settings-sign-out-title = Sign out of { $email }?
 settings-sign-out-detail = Nimbra signs out of it and deletes its mail and your notes on it from this { -device }. Its mail on the server, and your other accounts, stay as they are.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } message hasn’t been sent yet. Signing out deletes it.
+       *[other] { $n } messages haven’t been sent yet. Signing out deletes them.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } change hasn’t reached the server yet. Signing out drops it.
+       *[other] { $n } changes haven’t reached the server yet. Signing out drops them.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } scheduled message won’t be sent. It stays in Drafts.
+       *[other] { $n } scheduled messages won’t be sent. They stay in Drafts.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Turn off account

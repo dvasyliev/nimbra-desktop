@@ -142,6 +142,25 @@ settings-sign-out = Deconectează
 # { $email } is the account's address.
 settings-sign-out-title = Vă deconectați de la { $email }?
 settings-sign-out-detail = Nimbra se deconectează de la cont și îi șterge mesajele și notele tale despre ele de pe acest { -device }. Mesajele de pe server și celelalte conturi rămân neschimbate.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } mesaj nu a fost trimis încă. La deconectare se șterge.
+        [few] { $n } mesaje nu au fost trimise încă. La deconectare se șterg.
+       *[other] { $n } de mesaje nu au fost trimise încă. La deconectare se șterg.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } modificare nu a ajuns încă pe server. La deconectare se pierde.
+        [few] { $n } modificări nu au ajuns încă pe server. La deconectare se pierd.
+       *[other] { $n } de modificări nu au ajuns încă pe server. La deconectare se pierd.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } mesaj programat nu va fi trimis. Rămâne în Ciorne.
+        [few] { $n } mesaje programate nu vor fi trimise. Rămân în Ciorne.
+       *[other] { $n } de mesaje programate nu vor fi trimise. Rămân în Ciorne.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Dezactivați contul

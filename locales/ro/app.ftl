@@ -184,11 +184,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Încă niciun răspuns
 app-mailbox-back-from-snooze = Revenită după amânare
-app-mailbox-not-checked = { $n ->
-        [one] { $n } cont nu a putut fi verificat; se afișează restul.
-        [few] { $n } conturi nu au putut fi verificate; se afișează restul.
-       *[other] { $n } de conturi nu au putut fi verificate; se afișează restul.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: ultima actualizare { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: nu s-au putut verifica e-mailurile noi
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Ciorna nu a fost ștearsă: { $error }
 app-mailbox-account-offline = Contul este offline. Modificarea se face când revine.

@@ -762,6 +762,7 @@ fn sample_threads() -> Vec<Mail> {
                 date_ms: 0,
                 attachments: Vec::new(),
                 unsubscribe: None,
+                one_click: false,
                 message_id: String::new(),
                 references: Vec::new(),
                 authenticity: mail::Authenticity::Unknown,

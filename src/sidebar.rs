@@ -1054,12 +1054,48 @@ impl Nimbra {
             )
     }
 
-    /// "Offline", and how much is waiting to go out: the shown account's changes and
-    /// messages, and the changes of every other account.
+    /// Why something waits, of the account shown and the others with changes waiting:
+    /// offline when any of them is, else a server slow to answer. None when no try has said
+    /// yet, or the server answers but not to what waits.
+    pub(super) fn why_waiting(&self) -> Option<&Unreached> {
+        let away = self
+            .away_queue
+            .iter()
+            .filter(|(account, waiting)| **account != self.account_id && waiting.changes > 0)
+            .map(|(account, _)| account);
+        let heard: Vec<&Unreached> = self
+            .offline
+            .then_some(&self.account_id)
+            .into_iter()
+            .chain(away)
+            .filter_map(|account| self.unreached.get(account))
+            .collect();
+        heard
+            .iter()
+            .find(|why| ***why == Unreached::Offline)
+            .or(heard.first())
+            .copied()
+    }
+
+    /// Why (`why_waiting`), and how much is waiting to go out: the shown account's changes
+    /// and messages, and the changes of every other account.
     pub(super) fn offline_label(&self) -> String {
-        match self.outbox.changes.len() + self.waiting_mail().count() + self.away_changes() {
-            0 => t!("sidebar-offline").to_string(),
-            waiting => t!("sidebar-offline-waiting", n = waiting).to_string(),
+        let waiting = self.outbox.changes.len()
+            + self.mail_to_go()
+            + self.drafts_to_go()
+            + self.away_changes();
+        match (self.why_waiting(), waiting) {
+            (Some(Unreached::Slow(name)), 0) => {
+                t!("sidebar-slow", name = name.as_str()).to_string()
+            }
+            (Some(Unreached::Slow(name)), n) => format!(
+                "{} · {}",
+                t!("sidebar-slow", name = name.as_str()),
+                t!("sidebar-waiting", n = n)
+            ),
+            (_, 0) => t!("sidebar-offline").to_string(),
+            (Some(Unreached::Offline), n) => t!("sidebar-offline-waiting", n = n).to_string(),
+            (None, n) => t!("sidebar-waiting", n = n).to_string(),
         }
     }
 

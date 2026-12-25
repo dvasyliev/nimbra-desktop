@@ -1055,6 +1055,7 @@ impl Nimbra {
     /// Lets go of the panel's search: answers still on their way are no longer wanted.
     fn reset_finder_search(&mut self) {
         self.finder_gen += 1;
+        std::mem::take(&mut self.finder_stop).store(true, std::sync::atomic::Ordering::SeqCst);
         self.finder_coming = Coming::default();
         self.finder_held = None;
         self.finder_more = false;
@@ -1135,6 +1136,7 @@ impl Nimbra {
             return;
         }
         let asked = self.searched_clients();
+        let kept_count = self.kept_count(&query, &asked);
         let messages = self.messages_in(View::Search);
         let here = self.account_id.clone();
         cx.spawn(async move |this, cx| {
@@ -1237,7 +1239,10 @@ impl Nimbra {
             // Then how many results each account has in all, asked once every page is in so
             // that counting never holds the results back (an IMAP account answers from the
             // search it has just run). The row's words change once, with every count in.
-            let total = count_search(&executor, asked, &query).await;
+            let total = match kept_count {
+                Some(counting) => executor.spawn(counting).await,
+                None => count_search(&executor, asked, &query).await,
+            };
             this.update(cx, |this, cx| {
                 if this.finder_gen == generation {
                     this.finder_count = total;
@@ -2781,9 +2786,13 @@ impl Nimbra {
             // How many there are in all, for the list's header: an IMAP account answers
             // from the search just run, once it is done.
             let query = self.query.clone();
+            let kept_count = self.kept_count(&query, &asked);
             cx.spawn(async move |this, cx| {
                 let executor = cx.background_executor().clone();
-                let total = count_search(&executor, asked, &query).await;
+                let total = match kept_count {
+                    Some(counting) => executor.spawn(counting).await,
+                    None => count_search(&executor, asked, &query).await,
+                };
                 this.update(cx, |this, cx| {
                     if let Some(total) = total.filter(|_| this.query == query) {
                         this.search_total = Some((query, total));

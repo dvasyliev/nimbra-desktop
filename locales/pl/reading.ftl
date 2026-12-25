@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Otwiera stronę listy w przeglądarce, aby wypi
 reading-unsubscribe-prepares = Przygotowuje wiadomość z prośbą o wypisanie do wysłania
 reading-unsubscribe-invalid = Adres wypisania z tej listy jest nieprawidłowy.
 reading-unsubscribe-busy = Dokończ lub zamknij to, co piszesz, i ponownie kliknij Wypisz się.
+reading-unsubscribe-asks = Prosi { $host } o wypisanie cię, bez otwierania strony
+reading-unsubscribed = Wypisano
+reading-unsubscribe-sent = Wysłano do { $host } prośbę o wypisanie cię.
+reading-unsubscribe-refused = { $host } nie przyjmuje tej prośby. Kliknij ponownie Wypisz się, aby otworzyć stronę.
 reading-expand-all = Rozwiń wszystko
 reading-collapse-all = Zwiń wszystko
 # The button on a reply's quoted history.

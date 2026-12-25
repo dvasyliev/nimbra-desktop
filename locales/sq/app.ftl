@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Ende pa përgjigje
 app-mailbox-back-from-snooze = U kthye nga shtyrja
-app-mailbox-not-checked = { $n ->
-        [one] { $n } llogari nuk u kontrollua dot; po shfaqen të tjerat.
-       *[other] { $n } llogari nuk u kontrolluan dot; po shfaqen të tjerat.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: përditësuar së fundi { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: nuk u kontrollua dot për email-e të reja
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Skica nuk u fshi: { $error }
 app-mailbox-account-offline = Ajo llogari është jashtë linje. Ndryshimi bëhet kur të kthehet.

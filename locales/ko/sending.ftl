@@ -25,7 +25,6 @@ sending-not-sent-error = 보내지 못함: { $error }
 sending-offline-queued = 오프라인 상태입니다. 연결되면 메시지를 보냅니다.
 sending-offline-not-kept = 오프라인 상태이며, 이 { -device }에 메시지를 보관할 수 없습니다. 전송될 때까지 종료하지 마십시오.
 sending-busy-queued = 메일 서버가 혼잡합니다. 잠시 후 메시지를 보냅니다.
-sending-when-account-opens = “{ $subject }” 메시지는 다음에 해당 계정을 열 때 전송됩니다.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -57,6 +56,12 @@ sending-forwarded-gone = “{ $subject }” 메시지를 보내지 못했습니�
 sending-why-in-drafts = { $why } 임시 보관함에 있습니다.
 sending-why-kept = { $why } 이 { -device }에 보관되어 있습니다.
 sending-why-lost = { $why } 아무 곳에도 저장할 수 없었으므로 종료하면 사라집니다.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+       *[other] 메시지를 보내지 않습니다. 연결되면 임시 보관함에 저장됩니다.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = 메시지

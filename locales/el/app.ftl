@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Καμία απάντηση ακόμη
 app-mailbox-back-from-snooze = Επιστροφή από αναβολή
-app-mailbox-not-checked = { $n ->
-        [one] Δεν ήταν δυνατός ο έλεγχος { $n } λογαριασμού· εμφανίζονται οι υπόλοιποι.
-       *[other] Δεν ήταν δυνατός ο έλεγχος { $n } λογαριασμών· εμφανίζονται οι υπόλοιποι.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: τελευταία ενημέρωση { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: δεν ήταν δυνατός ο έλεγχος για νέα email
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Το πρόχειρο δεν διαγράφηκε: { $error }
 app-mailbox-account-offline = Αυτός ο λογαριασμός είναι εκτός σύνδεσης. Η αλλαγή θα γίνει όταν επανέλθει.

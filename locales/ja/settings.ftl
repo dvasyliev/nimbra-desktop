@@ -132,6 +132,10 @@ settings-sign-out = サインアウト
 # { $email } is the account's address.
 settings-sign-out-title = { $email }からサインアウトしますか？
 settings-sign-out-detail = Nimbraはこのアカウントからサインアウトし、そのメールとメールに付けたメモをこの{ -device }から削除します。サーバー上のメールとほかのアカウントはそのまま残ります。
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent = { $n }件のメッセージがまだ送信されていません。サインアウトすると削除されます。
+settings-sign-out-changes = { $n }件の変更がまだサーバーに反映されていません。サインアウトすると失われます。
+settings-sign-out-scheduled = 送信予定の{ $n }件のメッセージは送信されません。下書きに残ります。
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = アカウントをオフにする

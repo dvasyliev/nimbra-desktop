@@ -186,6 +186,11 @@ impl Pending {
         }
     }
 
+    /// Forgets the changes to `account`'s threads: it was signed out or turned off.
+    pub fn forget_account(&mut self, account: &str) {
+        self.entries.retain(|(_, of, _), _| of != account);
+    }
+
     /// Forgets the changes to label mailboxes, which are known by their place in one
     /// account's labels.
     pub fn forget_labels(&mut self) {

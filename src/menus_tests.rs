@@ -94,6 +94,32 @@ fn escape_closes_a_menu_and_nothing_is_done() {
     assert!(asked_of(&work, "w1").is_empty());
 }
 
+/// What the message editor goes by to leave an open menu its keys.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_menu_has_the_keys_of_its_window_while_it_is_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let other = cx.cx.add_window(|_, _| gpui::Empty);
+    let has_keys = |cx: &mut VisualTestContext| {
+        let here = cx.update(|window, cx| nimbra.read(cx).menu_has_keys(window, cx));
+        let there = other.update(cx, |_, window, cx| {
+            nimbra.read(cx).menu_has_keys(window, cx)
+        });
+        (here, there.unwrap())
+    };
+    assert_eq!(has_keys(cx), (false, false));
+    let menu = right_click(&nimbra, cx, 0);
+    assert_eq!(has_keys(cx), (true, false));
+    keys(menu, cx, "escape");
+    assert_eq!(has_keys(cx), (false, false));
+    // Home's, as a Space's: neither is a `MenuPopup`.
+    nimbra.update(cx, |n, cx| n.open_home_menu((40., 80.), cx));
+    assert_eq!(has_keys(cx), (true, false));
+    nimbra.update(cx, |n, cx| n.close_home_menu(cx));
+    assert_eq!(has_keys(cx), (false, false));
+}
+
 #[test]
 fn a_rows_menu_finds_the_mail_with_its_subject() {
     let mut app = gpui::TestAppContext::single();
@@ -252,6 +278,22 @@ fn move_to_a_label_takes_every_picked_thread_there_and_out_of_the_inbox() {
     assert_eq!(fake.labels_of("t1"), ["Label_9"]);
     // Nothing was open, so t2 is left unread.
     assert_eq!(rows(&nimbra, cx), ["t2*"]);
+}
+
+/// A row's menu closed as Move to was about to open beside it: left open alone, it would
+/// take the keys of a message being written with nothing on screen.
+#[test]
+fn a_submenu_does_not_open_once_its_menu_has_closed() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    right_click(&nimbra, cx, 2);
+    nimbra.update(cx, |n, cx| {
+        let move_to = n.row_actions.iter().position(|a| *a == RowAction::MoveTo);
+        n.row_sub(move_to.expect("the row menu offers it"), false, cx);
+        n.close_menu_window(cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.sub_menu().is_none()));
 }
 
 #[test]

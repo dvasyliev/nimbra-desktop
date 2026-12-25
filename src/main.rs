@@ -55,6 +55,8 @@ mod mail_app_windows;
 mod mail_views;
 mod mcp;
 mod memory;
+#[cfg(target_os = "windows")]
+mod network_windows;
 mod news;
 mod notes;
 mod notify;

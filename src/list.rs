@@ -1886,6 +1886,9 @@ impl Nimbra {
                             (super::queue::Pill::Offline(_), true) => {
                                 t!("sidebar-offline-detail").to_string()
                             }
+                            (super::queue::Pill::Waiting(_), true) => {
+                                t!("sidebar-waiting-detail").to_string()
+                            }
                             (_, true) => t!("queue-title").to_string(),
                             (_, false) => pill.label(),
                         };

@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Öppnar listans sida i webbläsaren för att av
 reading-unsubscribe-prepares = Förbereder ett avregistreringsmejl som du kan skicka
 reading-unsubscribe-invalid = Listans avregistreringsadress är inte giltig.
 reading-unsubscribe-busy = Avsluta eller stäng det du skriver och klicka sedan på Avsluta prenumeration igen.
+reading-unsubscribe-asks = Ber { $host } att avsluta din prenumeration, utan att öppna sidan
+reading-unsubscribed = Prenumeration avslutad
+reading-unsubscribe-sent = { $host } har ombetts att avsluta din prenumeration.
+reading-unsubscribe-refused = { $host } godtog inte begäran. Klicka på Avsluta prenumeration igen för att öppna sidan.
 reading-expand-all = Fäll ut alla
 reading-collapse-all = Fäll ihop alla
 # The button on a reply's quoted history.

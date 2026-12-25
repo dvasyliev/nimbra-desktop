@@ -193,12 +193,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Ответа пока нет
 app-mailbox-back-from-snooze = Вернулось из отложенных
-app-mailbox-not-checked = { $n ->
-        [one] Не удалось проверить { $n } аккаунт; показаны остальные.
-        [few] Не удалось проверить { $n } аккаунта; показаны остальные.
-        [many] Не удалось проверить { $n } аккаунтов; показаны остальные.
-       *[other] Не удалось проверить { $n } аккаунта; показаны остальные.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: последнее обновление { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: не удалось проверить новую почту
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Черновик не удалён: { $error }
 app-mailbox-account-offline = Этот аккаунт не в сети. Изменение будет внесено, когда он вернётся.

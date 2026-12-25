@@ -34,6 +34,7 @@ use std::time::Duration;
 
 use futures::channel::oneshot;
 use nimbra_core::mail;
+use nimbra_core::protection::Protection;
 use nimbra_core::settings::{AccountRef, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -50,6 +51,8 @@ pub struct Linked {
     /// whether replies quote), for writing drafts as the composer would.
     pub account: AccountRef,
     pub settings: Arc<Settings>,
+    /// What a new message from it starts asking for (`Nimbra::new_protection`).
+    pub protection: Protection,
     /// The drafts of this account the user has set to go out later. They go as the user
     /// left them, with nobody asked again: assistants keep their hands off them.
     pub scheduled: Vec<String>,
@@ -162,6 +165,7 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
             account: serde_json::from_value(serde_json::json!({"id": id, "email": email}))
                 .expect("an account"),
             settings: Arc::new(Settings::default()),
+            protection: Protection::default(),
             scheduled: TEST_SCHEDULED
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -421,6 +425,7 @@ async fn allowed(client: &str) -> bool {
 pub fn linked(
     settings: &Settings,
     client_for: impl Fn(&str) -> Option<Arc<mail::Client>>,
+    protection: impl Fn(&str) -> Protection,
     scheduled: impl Fn(&str) -> Vec<String>,
 ) -> Vec<Linked> {
     use nimbra_core::accounts::Kind;
@@ -441,6 +446,7 @@ pub fn linked(
                 client: client_for(&account.id)?,
                 account: account.clone(),
                 settings: shared.clone(),
+                protection: protection(&account.id),
                 scheduled: scheduled(&account.id),
             })
         })

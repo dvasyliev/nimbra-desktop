@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = 在浏览器中打开该列表的页面以退�
 reading-unsubscribe-prepares = 准备一封退订邮件供你发送
 reading-unsubscribe-invalid = 此列表的退订地址无效。
 reading-unsubscribe-busy = 请完成或关闭你正在撰写的内容，然后再次点按“退订”。
+reading-unsubscribe-asks = 请求 { $host } 为你退订，无需打开其页面
+reading-unsubscribed = 已退订
+reading-unsubscribe-sent = 已请求 { $host } 为你退订。
+reading-unsubscribe-refused = { $host } 未接受请求。再次点按“退订”可打开其页面。
 reading-expand-all = 全部展开
 reading-collapse-all = 全部折叠
 # The button on a reply's quoted history.

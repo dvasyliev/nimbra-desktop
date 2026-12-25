@@ -614,7 +614,12 @@ impl Nimbra {
                 self.tell(t!("system-quit-would-lose"));
                 cx.notify();
             }
-            Event::Woke | Event::Online => self.check_when_settled(cx),
+            Event::Woke => self.check_when_settled(cx),
+            Event::Online => {
+                self.no_network = false;
+                self.check_when_settled(cx);
+            }
+            Event::NoNetwork => self.no_network = true,
             Event::DisplayOptions => self.display_options_changed(cx),
             #[cfg(target_os = "windows")]
             Event::Wallpaper => self.notify_sidebar(cx),
@@ -633,6 +638,7 @@ impl Nimbra {
                 let linked = crate::mcp::linked(
                     &self.settings,
                     |id| self.client_for(Some(id)),
+                    |id| self.new_protection(id),
                     |id| self.leaving_later(id),
                 );
                 let _ = answer.send(linked);
@@ -961,6 +967,7 @@ impl Nimbra {
                 this.update(cx, |this, _| {
                     this.reset_watches();
                     this.wake_fills();
+                    this.start_afresh();
                 })
                 .ok();
                 crate::integration::end_pauses();

@@ -177,9 +177,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = まだ返信がありません
 app-mailbox-back-from-snooze = スヌーズから戻りました
-app-mailbox-not-checked = { $n ->
-       *[other] { $n }個のアカウントを確認できませんでした。残りを表示しています。
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }：最終更新 { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }：新着メールを確認できませんでした
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = 下書きは削除されませんでした：{ $error }
 app-mailbox-account-offline = そのアカウントはオフラインです。オンラインに戻ると変更が反映されます。

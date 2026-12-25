@@ -490,9 +490,10 @@ fn link_parts(link: &str) -> (String, String, String) {
 /// pixel in the name of someone trusted. The account's own copy (Sent, and
 /// anything in Drafts) is not mail received: its images follow Load remote images alone.
 /// Those of mail in Spam or Trash (`in_bin`) always wait. Both are `unlisted`: the list is not for
-/// them.
+/// them. Mail that could be changed on the way (`changeable`) has to have passed DMARC.
 pub(super) fn sender_trusted(images_from: &[String], header: &Header, unlisted: bool) -> bool {
     !(unlisted || header.own_copy)
+        && (!changeable(header) || header.authenticity == mail::Authenticity::Pass)
         && nimbra_core::remote_images::trusted(
             images_from,
             &header.from.address,
@@ -512,17 +513,37 @@ pub(super) fn in_bin(mail: &Mail) -> bool {
         || shown.into_iter().all(|header| header.bin.is_some())
 }
 
+/// Whether a message was decrypted with S/MIME, whose encryption does not show that it was
+/// changed on the way: an image put around the secret text would send it to whoever changed
+/// it as it loads (EFAIL). OpenPGP mail that was changed is never decrypted.
+fn changeable(header: &Header) -> bool {
+    let security = &header.security;
+    security.encryption == crate::smime::Encryption::Decrypted
+        && security.scheme == crate::smime::Scheme::Smime
+}
+
+/// Whether Load remote images leaves a conversation's images waiting to be asked for: in
+/// Spam or Trash (`in_bin`), where loading one tells a spammer that someone reads the
+/// address, and with a `changeable` message in it.
+pub(super) fn images_wait(mail: &Mail) -> bool {
+    in_bin(mail) || any_changeable(mail)
+}
+
+fn any_changeable(mail: &Mail) -> bool {
+    changeable(&mail.header) || mail.earlier.iter().any(|e| changeable(&e.header))
+}
+
 /// Whether the remote images of a message of `mail` load without being asked for: as Load
-/// remote images says, or its sender's always do (`sender_trusted`, `own`: in Drafts). Never
-/// in Spam or Trash (`in_bin`), where loading one tells a spammer that someone reads the
-/// address.
+/// remote images says (`images_wait`), or its sender's always do (`sender_trusted`, `own`:
+/// in Drafts), never in Spam or Trash.
 fn loads_unasked(
     settings: &nimbra_core::settings::Settings,
     mail: &Mail,
     header: &Header,
     own: bool,
 ) -> bool {
-    !in_bin(mail) && (settings.load_images || sender_trusted(&settings.images_from, header, own))
+    settings.load_images && !images_wait(mail)
+        || sender_trusted(&settings.images_from, header, own || in_bin(mail))
 }
 
 /// What the strip over a message with its images held back offers besides loading them
@@ -555,6 +576,8 @@ pub(super) fn always_offer(header: &Header, unlisted: bool) -> Option<Offer> {
     let verified = match header.authenticity {
         mail::Authenticity::Fail => return Some(Offer::Failed),
         mail::Authenticity::Pass => true,
+        // The list would not load them (`sender_trusted`).
+        mail::Authenticity::Unknown if changeable(header) => return None,
         mail::Authenticity::Unknown => false,
     };
     Some(Offer::Always {
@@ -1170,7 +1193,11 @@ impl Nimbra {
         }
         // A draft in it may have been written on, or sent, since: its old text is not shown.
         // The reply written here is no message of it yet (`leave_out_own_drafts`): saved, or
-        // on its way, it leaves the others as they are.
+        // on its way, it leaves the others as they are. One showing what its composer had
+        // (`composer::stands_in`) is as new as it gets.
+        if super::composer::stands_in(&held.header) {
+            return crate::data::with_messages_of(held, now);
+        }
         let messages = held.messages();
         let draft = self.mailbox.base() == View::Drafts
             || messages
@@ -1278,7 +1305,7 @@ impl Nimbra {
     }
 
     /// Creates, loads, shows or hides the web view to match the current state.
-    pub(super) fn sync_html_view(&mut self, window: &mut Window) {
+    pub(super) fn sync_html_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_folds();
         self.fold_lead.set(None);
         // A print job has a view of its own, so the email shown does not replace it, and it
@@ -1302,15 +1329,26 @@ impl Nimbra {
             .get(self.selected)
             .filter(|_| self.original_on() && !self.reader_waits())
         else {
-            self.mail_views.clear();
+            // A mail is open that has no HTML, or whose content is not here yet.
+            if self.original
+                && matches!(self.status, Status::Demo | Status::Ready)
+                && !self.reader_waits()
+                && self.selected < self.mails.len()
+            {
+                self.mail_views.rest(window, cx);
+            } else {
+                self.mail_views.clear();
+            }
             return;
         };
         let thread = self.original_thread(mail);
-        // A different thread starts with its own images setting.
+        // A different thread starts with its own images setting, and so does one that a
+        // `changeable` message came to.
         let bin = in_bin(mail);
-        if self.html_shown.as_ref() != Some(&thread) {
-            self.original_images = self.settings.load_images && !bin;
-            self.html_shown = Some(thread.clone());
+        let shown = (thread.clone(), any_changeable(mail));
+        if self.html_shown.as_ref() != Some(&shown) {
+            self.original_images = self.settings.load_images && !images_wait(mail);
+            self.html_shown = Some(shown);
         }
         // Each message's images load as the thread's setting says, or by its sender's.
         let (images_from, drafts) = (&self.settings.images_from, self.in_drafts());
@@ -1407,6 +1445,8 @@ impl Nimbra {
         let notches = self.notches(viewport);
         self.mail_views.set_notches(notches);
         self.mail_views.take_over(&self.sent_copies);
+        self.mail_views
+            .hand_over(&std::mem::take(&mut self.stood_in));
         if !self
             .mail_views
             .sync(wanted, look, &account, zoom, shown, cover, window)
@@ -1419,6 +1459,7 @@ impl Nimbra {
         }
         // An email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
+        self.mail_views.follow_press(&self.reader_scroll, window);
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
         self.reader_scrolled.note(self.reader_scroll.offset());
         if self.reader_scrolled.scrolling() {
@@ -1599,10 +1640,11 @@ impl Nimbra {
         } else if original {
             let (bin, drafts) = (in_bin(mail), self.in_drafts());
             // Asked for in the open conversation, not in one printed from its own window.
-            let shown = if self.html_shown.as_ref() == Some(&self.original_thread(mail)) {
+            let open = self.html_shown.as_ref().map(|(thread, _)| thread);
+            let shown = if open == Some(&self.original_thread(mail)) {
                 self.original_images
             } else {
-                self.settings.load_images && !bin
+                self.settings.load_images && !images_wait(mail)
             };
             shown
                 || messages
@@ -1944,6 +1986,62 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// Leaves a mailing list that takes it in one click (`Header::one_click`): Nimbra asks
+    /// it, and no page opens. What came of it is said in the window the button was in.
+    fn leave_list(
+        &mut self,
+        link: &str,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(
+            self.unsubscribing.get(link),
+            Some(Leaving::Asked | Leaving::Left)
+        ) {
+            return;
+        }
+        self.unsubscribing.insert(link.to_string(), Leaving::Asked);
+        cx.notify();
+        let link = link.to_string();
+        cx.spawn(async move |this, cx| {
+            let asked = link.clone();
+            let result = within(cx.background_executor(), move || {
+                nimbra_core::unsubscribe::leave(&asked)
+            })
+            .await;
+            this.update(cx, |this, cx| this.list_answered(link, result, host, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// What a list said to `leave_list`. After a no, the button opens its page instead;
+    /// when it could not be reached, the button asks again.
+    fn list_answered(
+        &mut self,
+        link: String,
+        result: anyhow::Result<()>,
+        host: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        let site = site_of(&link);
+        match result {
+            Ok(()) => {
+                self.say_in(host, t!("reading-unsubscribe-sent", host = site));
+                self.unsubscribing.insert(link, Leaving::Left);
+            }
+            Err(error) if error.is::<nimbra_core::unsubscribe::Refused>() => {
+                self.say_failure_in(host, t!("reading-unsubscribe-refused", host = site));
+                self.unsubscribing.insert(link, Leaving::Refused);
+            }
+            Err(error) => {
+                self.say_failure_in(host, crate::app::error_text(&error));
+                self.unsubscribing.remove(&link);
+            }
+        }
+        cx.notify();
     }
 
     /// Leaves a mailing list: an https link opens in the browser (where the list asks for
@@ -3109,7 +3207,7 @@ impl Nimbra {
             widest,
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
-            scrolling: self.reader_scrolled.moving(),
+            scrolling: self.reader_scrolled.moving() && !self.mail_views.selecting(),
             to_latest: (&self.reader_scroll, &self.reader_to_latest),
         };
         // A reply to an earlier message is written under it, in the conversation, its
@@ -3234,7 +3332,11 @@ impl Nimbra {
             .h_full()
             .bg(t.surface)
             .relative()
-            .child(self.selection_watch(self.reader_layouts.clone(), cx))
+            .child(self.selection_watch(
+                self.reader_layouts.clone(),
+                self.reader_scroll.clone(),
+                cx,
+            ))
             // While a panel slides, the email keeps one width and the extra is cut off here.
             .overflow_hidden()
             // Toolbar
@@ -6163,10 +6265,29 @@ impl Nimbra {
         // Its word whole beside the subject where the row has room for it (Spanish's is
         // twice English's), else on a line of its own under it; never narrower than
         // English's button.
+        let leaving = link
+            .as_ref()
+            .and_then(|l| self.unsubscribing.get(l))
+            .copied();
+        let one_click = mail.header.one_click && leaving != Some(Leaving::Refused);
+        let left = leaving == Some(Leaving::Left);
         let fit = link.as_ref().map(|_| {
-            unsubscribe_fit(&t!("reading-unsubscribe"), BUTTON_W, width, |s| {
-                text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
-            })
+            let fit = |label: &str| {
+                unsubscribe_fit(label, BUTTON_W, width, |s| {
+                    text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+                })
+            };
+            let ask = fit(&t!("reading-unsubscribe"));
+            if !mail.header.one_click {
+                return ask;
+            }
+            // Room for either word, so the button keeps its place once the list is left.
+            let done = fit(&t!("reading-unsubscribed"));
+            UnsubscribeFit {
+                width: ask.width.max(done.width),
+                own_line: ask.own_line || done.own_line,
+                label: if left { done.label } else { ask.label },
+            }
         });
         let own_line = fit.as_ref().is_some_and(|f| f.own_line);
         // Unsubscribe beside the subject, not on a line of its own.
@@ -6197,16 +6318,26 @@ impl Nimbra {
         let unsubscribe = link.zip(fit).map(|(link, fit)| {
             // Where it goes is the sender's choice, so the tooltip says.
             let hint = match url::Url::parse(&link).ok() {
+                Some(_) if left => t!("reading-unsubscribe-sent", host = site_of(&link)),
+                Some(_) if one_click => t!("reading-unsubscribe-asks", host = site_of(&link)),
                 Some(url) if url.scheme() == "https" => match url.host_str() {
                     Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
                     None => t!("reading-unsubscribe-opens-page"),
                 },
                 _ => t!("reading-unsubscribe-prepares"),
             };
+            let asked = leaving == Some(Leaving::Asked);
             button(t, ButtonKind::Secondary, &fit.label, None)
                 .id("unsubscribe")
                 .reader_stop(self.key_stop("unsubscribe", cx), 9., t.violet)
-                .a11y_button(t!("reading-unsubscribe"))
+                .a11y_button(if left {
+                    t!("reading-unsubscribed")
+                } else {
+                    t!("reading-unsubscribe")
+                })
+                .when(asked || left, |b| {
+                    b.aria_disabled(true).cursor_default().opacity(0.6)
+                })
                 .aria_description(hint.clone())
                 .justify_center()
                 .w(dp(fit.width))
@@ -6215,7 +6346,11 @@ impl Nimbra {
                 .tooltip(tip(t.dark, hint, ""))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let host = message_window_of(window);
-                    this.unsubscribe(&link, account.clone(), host, cx)
+                    if one_click {
+                        this.leave_list(&link, host, cx)
+                    } else {
+                        this.unsubscribe(&link, account.clone(), host, cx)
+                    }
                 }))
         });
         let (next_to, under) = if own_line {
@@ -7918,6 +8053,23 @@ pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {
         .bg(t.border_strong)
 }
 
+/// Where leaving a mailing list in one click has got to (`Nimbra::leave_list`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Leaving {
+    /// Asked, no answer yet.
+    Asked,
+    /// The list took the request.
+    Left,
+    /// The list did not: its page is left to try.
+    Refused,
+}
+
+/// The website of a link, as a hint or a notice names it.
+fn site_of(link: &str) -> SharedString {
+    let url = url::Url::parse(link).ok();
+    short(url.as_ref().and_then(|u| u.host_str()).unwrap_or(link), 48)
+}
+
 /// Where Unsubscribe goes in a subject row, and how it reads.
 #[derive(Debug, PartialEq)]
 struct UnsubscribeFit {
@@ -8307,6 +8459,65 @@ mod tests {
         let fit = unsubscribe_fit("Cancelar suscripción", 112., 120., seven_each);
         assert!(fit.own_line && fit.width == 120. && fit.label.ends_with('…'));
         assert!(seven_each(&fit.label) + 30. <= fit.width);
+    }
+
+    #[test]
+    fn unsubscribe_says_what_the_list_answered() {
+        use crate::app::a11y_tests::{A11yTree, launched_accessible, redraw};
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = launched_accessible(&mut app);
+        let link = "https://list.example/u?id=1".to_string();
+        let answer = |nimbra: &mut Nimbra, result, cx: &mut Context<Nimbra>| {
+            nimbra.list_answered(link.clone(), result, None, cx);
+            let notice = nimbra.notice.clone().unwrap_or_default().to_string();
+            (nimbra.unsubscribing.get(&link).copied(), notice)
+        };
+        // Not reached: the button asks again.
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.unsubscribing.insert(link.clone(), Leaving::Asked);
+            let (state, notice) = answer(nimbra, Err(mail::Offline.into()), cx);
+            assert_eq!(state, None);
+            assert!(nimbra.is_failure(&notice.into()));
+        });
+        // A no: the page is next.
+        nimbra.update(cx, |nimbra, cx| {
+            let refused = nimbra_core::unsubscribe::Refused;
+            let (state, notice) = answer(nimbra, Err(refused.into()), cx);
+            assert_eq!(state, Some(Leaving::Refused));
+            assert!(notice.contains("list.example"), "{notice}");
+        });
+        nimbra.update(cx, |nimbra, cx| {
+            let (state, notice) = answer(nimbra, Ok(()), cx);
+            assert_eq!(state, Some(Leaving::Left));
+            assert!(notice.contains("list.example"), "{notice}");
+            // Left once is enough: nothing is asked again.
+            nimbra.leave_list(&link, None, cx);
+            assert_eq!(nimbra.unsubscribing.get(&link), Some(&Leaving::Left));
+        });
+        // The button says each: left, then what a press would do.
+        crate::app::app_tests::open_the_top(cx);
+        let shown = |state: Option<Leaving>, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |nimbra, _| {
+                nimbra.mails[0].header.unsubscribe = Some(link.clone());
+                nimbra.mails[0].header.one_click = true;
+                nimbra.unsubscribing.clear();
+                nimbra
+                    .unsubscribing
+                    .extend(state.map(|state| (link.clone(), state)));
+            });
+            redraw(cx);
+            A11yTree::of(cx)
+        };
+        let tree = shown(Some(Leaving::Left), cx);
+        assert!(tree.expect("Button", "Unsubscribed").disabled());
+        for (state, hint) in [
+            (None, "Asks list.example to unsubscribe you"),
+            (Some(Leaving::Refused), "Opens list.example in your browser"),
+        ] {
+            let tree = shown(state, cx);
+            let button = tree.expect("Button", "Unsubscribe");
+            assert!(button.description().unwrap().starts_with(hint));
+        }
     }
 
     #[test]

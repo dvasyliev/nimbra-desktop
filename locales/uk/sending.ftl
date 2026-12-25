@@ -25,7 +25,6 @@ sending-not-sent-error = Не надіслано: { $error }
 sending-offline-queued = Ви офлайн. Лист буде надіслано, коли з’єднання відновиться.
 sending-offline-not-kept = Ви офлайн, і лист не можна зберегти на цьому { -device }. Не виходьте з програми, доки його не буде надіслано.
 sending-busy-queued = Поштовий сервер зараз зайнятий. Лист буде надіслано трохи згодом.
-sending-when-account-opens = «{ $subject }» буде надіслано, коли ви наступного разу відкриєте його обліковий запис.
 
 # Back online after waiting. { $unsure } is "yes" when the message may already have gone
 # out; { $saved } is "yes" when it was saved to Drafts.
@@ -63,6 +62,13 @@ sending-forwarded-gone = «{ $subject }» не надіслано: листа, �
 sending-why-in-drafts = { $why } Лист у «Чернетках».
 sending-why-kept = { $why } Він зберігається на цьому { -device }.
 sending-why-lost = { $why } Його не вдалося ніде зберегти, тож після виходу він буде втрачений.
+
+# Cancel on the messages waiting to be sent; { $n } is how many.
+sending-called-back =
+    { $n ->
+        [one] Лист не буде надіслано. Він потрапить у «Чернетки», коли з’єднання відновиться.
+       *[other] Листи не буде надіслано. Вони потраплять у «Чернетки», коли з’єднання відновиться.
+    }
 
 # A message found unfinished when Nimbra opens. { $what } is "A message" or the quoted subject.
 sending-a-message = Лист

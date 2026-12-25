@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Abre a página da lista no seu navegador para c
 reading-unsubscribe-prepares = Prepara um e-mail de cancelamento para você enviar
 reading-unsubscribe-invalid = O endereço de cancelamento desta lista não é válido.
 reading-unsubscribe-busy = Termine ou feche o que está escrevendo e clique em Cancelar inscrição de novo.
+reading-unsubscribe-asks = Pede a { $host } que cancele sua inscrição, sem abrir a página
+reading-unsubscribed = Inscrição cancelada
+reading-unsubscribe-sent = O cancelamento da inscrição foi pedido a { $host }.
+reading-unsubscribe-refused = { $host } não aceitou o pedido. Clique em Cancelar inscrição de novo para abrir a página.
 reading-expand-all = Expandir tudo
 reading-collapse-all = Recolher tudo
 # The button on a reply's quoted history.

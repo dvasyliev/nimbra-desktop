@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Ouvre la page de la liste dans votre navigateur
 reading-unsubscribe-prepares = Prépare un e-mail de désabonnement à envoyer
 reading-unsubscribe-invalid = L’adresse de désabonnement de cette liste n’est pas valide.
 reading-unsubscribe-busy = Terminez ou fermez ce que vous rédigez, puis cliquez à nouveau sur Se désabonner.
+reading-unsubscribe-asks = Demande à { $host } de vous désabonner, sans ouvrir sa page
+reading-unsubscribed = Désabonné
+reading-unsubscribe-sent = La demande de désabonnement a été envoyée à { $host }.
+reading-unsubscribe-refused = { $host } n’a pas accepté la demande. Cliquez à nouveau sur Se désabonner pour ouvrir sa page.
 reading-expand-all = Tout développer
 reading-collapse-all = Tout réduire
 # The button on a reply's quoted history.

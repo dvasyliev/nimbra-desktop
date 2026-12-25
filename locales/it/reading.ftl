@@ -105,6 +105,10 @@ reading-unsubscribe-opens-page = Apre la pagina della lista nel browser per annu
 reading-unsubscribe-prepares = Prepara un’email di annullamento iscrizione da inviare
 reading-unsubscribe-invalid = L’indirizzo di annullamento iscrizione di questa lista non è valido.
 reading-unsubscribe-busy = Completa o chiudi ciò che stai scrivendo, poi fai di nuovo clic su Annulla iscrizione.
+reading-unsubscribe-asks = Chiede a { $host } di annullare l’iscrizione, senza aprire la sua pagina
+reading-unsubscribed = Iscrizione annullata
+reading-unsubscribe-sent = È stato chiesto a { $host } di annullare la tua iscrizione.
+reading-unsubscribe-refused = { $host } non ha accettato la richiesta. Fai di nuovo clic su Annulla iscrizione per aprire la sua pagina.
 reading-expand-all = Espandi tutto
 reading-collapse-all = Comprimi tutto
 # The button on a reply's quoted history.

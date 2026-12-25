@@ -33,6 +33,8 @@ pub enum Event {
     QuitPutOff,
     Woke,
     Online,
+    /// The network is gone.
+    NoNetwork,
     /// Reduce Motion, Reduce Transparency, Increase Contrast or the system's text size
     /// changed (read them again: `read_display_options`).
     DisplayOptions,
@@ -346,6 +348,7 @@ mod platform {
     }
 
     const NW_PATH_STATUS_SATISFIED: i32 = 1;
+    const NW_PATH_STATUS_UNSATISFIED: i32 = 2;
     const UTF8: usize = 4;
 
     /// An autoreleased NSString. Main thread or inside an autorelease pool.
@@ -523,10 +526,11 @@ mod platform {
 
     /// Network.framework calls on its own queue with the current path at once, then on
     /// every change. Becoming usable again, or switching interfaces (Wi-Fi to Ethernet, or
-    /// turning a VPN on or off) while usable, posts `Event::Online`.
+    /// turning a VPN on or off) while usable, posts `Event::Online`; no usable path,
+    /// `Event::NoNetwork`.
     fn watch_network() {
         use std::sync::atomic::{AtomicU8, Ordering};
-        // u8::MAX: first callback (records the starting path without posting).
+        // u8::MAX: first callback (a network there from the start is not posted).
         // 0: offline. Otherwise bit 7 set plus a bit per active nw_interface_type_t (0..=4).
         const UNSET: u8 = u8::MAX;
         const ONLINE_BIT: u8 = 1 << 7;
@@ -548,6 +552,11 @@ mod platform {
             } else {
                 0
             };
+            // SAFETY: as above.
+            if !path.is_null() && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_UNSATISFIED
+            {
+                post(Event::NoNetwork);
+            }
             let prev = last.swap(state, Ordering::Relaxed);
             if prev != UNSET && (state & ONLINE_BIT != 0) && state != prev {
                 post(Event::Online);
@@ -806,7 +815,10 @@ mod platform {
         #[cfg(target_os = "linux")]
         crate::freedesktop::install();
         #[cfg(target_os = "windows")]
-        crate::display_windows::install();
+        {
+            crate::display_windows::install();
+            crate::network_windows::watch();
+        }
     }
 
     pub fn display_options() -> DisplayOptions {

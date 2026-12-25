@@ -27,6 +27,7 @@ pincetgore
 quan-ah
 reazndev
 slukedev
+tashimotor
 tsopic
 wbonis
 zwsn

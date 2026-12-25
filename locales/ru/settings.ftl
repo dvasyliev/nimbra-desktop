@@ -147,6 +147,28 @@ settings-sign-out = Выйти
 # { $email } is the account's address.
 settings-sign-out-title = Выйти из { $email }?
 settings-sign-out-detail = Nimbra выйдет из аккаунта и удалит его почту и ваши заметки к ней с этого { -device }. Почта на сервере и другие ваши аккаунты останутся как есть.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } письмо ещё не отправлено. При выходе оно будет удалено.
+        [few] { $n } письма ещё не отправлены. При выходе они будут удалены.
+        [many] { $n } писем ещё не отправлено. При выходе они будут удалены.
+       *[other] { $n } письма ещё не отправлено. При выходе они будут удалены.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } изменение ещё не дошло до сервера. При выходе оно будет потеряно.
+        [few] { $n } изменения ещё не дошли до сервера. При выходе они будут потеряны.
+        [many] { $n } изменений ещё не дошло до сервера. При выходе они будут потеряны.
+       *[other] { $n } изменения ещё не дошло до сервера. При выходе они будут потеряны.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } запланированное письмо не будет отправлено. Оно останется в черновиках.
+        [few] { $n } запланированных письма не будут отправлены. Они останутся в черновиках.
+        [many] { $n } запланированных писем не будет отправлено. Они останутся в черновиках.
+       *[other] { $n } запланированного письма не будет отправлено. Они останутся в черновиках.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Отключить аккаунт
