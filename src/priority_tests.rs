@@ -633,3 +633,16 @@ fn a_sender_removed_in_one_account_goes_from_both() {
     assert!(label_id(&fakes[0], ANA).is_none());
     assert!(label_id(&fakes[1], ANA).is_none());
 }
+
+#[test]
+fn the_priority_labels_are_no_chip_on_a_conversation() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _fake, nimbra, cx) = gmail_inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    nimbra.read_with(cx, |nimbra, _| {
+        let mail = &nimbra.mails[row(nimbra, "ana")];
+        assert!(!mail.labels.is_empty());
+        assert!(nimbra.thread_labels(mail).is_empty());
+    });
+}

@@ -121,6 +121,7 @@ mod prefetch;
 // The inbox's Priority section: the senders and conversations in it.
 #[path = "prioritizing.rs"]
 mod prioritizing;
+// Priority kept the same as Gmail's labels.
 #[path = "priority_labels.rs"]
 mod priority_labels;
 pub(crate) use prefetch::start as prefetch;

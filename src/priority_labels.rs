@@ -47,6 +47,11 @@ fn sender_of(name: &str) -> Option<String> {
     (base.eq_ignore_ascii_case(BASE) && address.contains('@')).then_some(address)
 }
 
+/// Whether it is `Priority` or a sender's label.
+pub(super) fn is_priority(name: &str) -> bool {
+    name.eq_ignore_ascii_case(BASE) || sender_of(name).is_some()
+}
+
 fn base_of(labels: &[mail::Label]) -> Option<String> {
     let base = labels.iter().find(|l| l.name.eq_ignore_ascii_case(BASE));
     base.map(|l| l.id.clone())
@@ -117,7 +122,7 @@ struct Push {
 }
 
 impl Nimbra {
-    fn syncs_priority(&self, account: &str) -> bool {
+    pub(super) fn syncs_priority(&self, account: &str) -> bool {
         self.kind_of(account) == Some(AccountKind::Gmail)
     }
 
@@ -136,7 +141,7 @@ impl Nimbra {
         if let Ok(bytes) = serde_json::to_vec(seen)
             && let Err(error) = crate::folders::write_whole(&path, &bytes)
         {
-            log::warn!("Priority's sync record was not saved: {error}");
+            eprintln!("nimbra: could not save the Priority sync record: {error}");
         }
     }
 
@@ -193,7 +198,7 @@ impl Nimbra {
                 }
                 match synced {
                     Ok(synced) => this.apply_priority_senders(&account, synced, cx),
-                    Err(error) => log::warn!("Priority's labels were not synced: {error:#}"),
+                    Err(error) => eprintln!("nimbra: could not sync Priority's labels: {error:#}"),
                 }
                 if this.priority.sync.again.remove(&account) {
                     this.sync_priority_senders(account, cx);
@@ -358,7 +363,7 @@ impl Nimbra {
                                 made.push(label);
                             }
                             Err(error) => {
-                                log::warn!("The Priority label was not made: {error:#}");
+                                eprintln!("nimbra: could not make the Priority label: {error:#}");
                             }
                         }
                     }
