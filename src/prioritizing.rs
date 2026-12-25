@@ -64,7 +64,7 @@ pub(super) struct Before {
 
 impl Nimbra {
     /// Whether the open mailbox's conversations can be marked as priority: any but one of
-    /// mail still to be sent. The section itself is in the inboxes alone.
+    /// mail still to be sent. The section itself is in the inboxes, labels and folders.
     pub(super) fn marks_priority(&self) -> bool {
         !matches!(self.mailbox.base(), View::Drafts | View::Scheduled)
     }

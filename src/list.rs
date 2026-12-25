@@ -2305,7 +2305,7 @@ impl Nimbra {
         let mail = &self.mails[i];
         if self.is_priority(mail) {
             Section::Priority
-        } else if self.look.starred_first && mail.starred {
+        } else if self.look.starred_first && mail.starred && inbox_like(self.mailbox) {
             Section::Starred
         } else {
             Section::Rest
@@ -2371,10 +2371,10 @@ impl Nimbra {
 
     /// Whether the list is in sections: an inbox (All inboxes and Split Inbox's tabs too)
     /// with threads in Priority, or starred ones with Starred first (Settings ›
-    /// Appearance). Without any, it is the plain list; so
-    /// is an open group.
+    /// Appearance), or a label or folder with threads in Priority. Without any, it is the
+    /// plain list; so is an open group.
     pub(super) fn in_sections(&self) -> bool {
-        inbox_like(self.mailbox) && self.open_entry().is_none() && {
+        grouped_list::has_sections(self.mailbox) && self.open_entry().is_none() && {
             let query = self.demo_query();
             (0..self.mails.len())
                 .any(|i| self.section_at(i) != Section::Rest && self.shows(i, &query))
