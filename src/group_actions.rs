@@ -6,9 +6,6 @@ use super::grouped_list::SenderGroup;
 use super::*;
 use nimbra_core::mail::Person;
 
-/// The most senders of one group its menu offers to prioritize.
-const MENU_SENDERS: usize = 10;
-
 impl Nimbra {
     /// The group whose row is lit.
     pub(super) fn lit_group(&self) -> Option<SenderGroup> {
@@ -19,7 +16,7 @@ impl Nimbra {
 
     /// The group whose row stands for the conversation in `row`, its newest.
     pub(super) fn group_led_by(&self, row: usize) -> Option<SenderGroup> {
-        if self.grouped.is_empty() {
+        if !self.look.group_by_sender {
             return None;
         }
         let groups = self.sender_groups_in(&self.shown_rows());
@@ -51,8 +48,8 @@ impl Nimbra {
         self.group_cursor.is_some() || self.aim(cx)
     }
 
-    /// Who wrote a group's conversations, the newest first, each with one of theirs: an
-    /// address's group has its one sender, a domain's each address of it.
+    /// Who a group's conversations are with, with one of theirs they wrote: none where the
+    /// user alone wrote in them.
     pub(super) fn group_senders(&self, group: &SenderGroup) -> Vec<(Person, usize)> {
         let mut senders: Vec<(Person, usize)> = Vec::new();
         for &row in &group.rows {
@@ -60,16 +57,9 @@ impl Nimbra {
                 continue;
             };
             let address = from.address.trim().to_lowercase();
-            let of_group = match address.split_once('@') {
-                Some((_, domain)) if !group.entry.contains('@') => domain == group.entry,
-                _ => address == group.entry,
-            };
             let listed = |(p, _): &(Person, usize)| p.address.trim().eq_ignore_ascii_case(&address);
-            if of_group && !senders.iter().any(listed) {
+            if address == group.entry && !senders.iter().any(listed) {
                 senders.push((from, row));
-            }
-            if senders.len() == MENU_SENDERS {
-                break;
             }
         }
         senders

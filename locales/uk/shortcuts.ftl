@@ -43,7 +43,6 @@ shortcuts-action-find-from = Знайти листи відправника
 shortcuts-action-find-with = Знайти все листування з відправником
 shortcuts-action-find-subject = Знайти листи з тією ж темою
 shortcuts-action-copy-sender = Копіювати адресу відправника
-shortcuts-action-group-sender = Групувати листи від відправника
 shortcuts-action-prioritize-sender = Зробити відправника пріоритетним
 shortcuts-action-mark-priority = Позначити пріоритетним
 shortcuts-action-reader-images = Показати або приховати зображення в режимі читача

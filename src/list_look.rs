@@ -86,6 +86,9 @@ pub struct ListLook {
     /// (`dedup::deduplicate`), and what is done to it is done to each copy. Off unless
     /// turned on.
     pub deduplicate_mail: bool,
+    /// The conversations with one person or service share a row (`grouped_list`). Off
+    /// unless turned on.
+    pub group_by_sender: bool,
 }
 
 fn path() -> Option<std::path::PathBuf> {

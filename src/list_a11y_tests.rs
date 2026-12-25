@@ -379,7 +379,7 @@ fn a_groups_row_is_an_option_said_as_a_group_of_conversations() {
     screen_reader_on(cx);
     nimbra.update(cx, |nimbra, cx| {
         nimbra.look.starred_first = false;
-        nimbra.grouped = vec!["t1@example.com".into()];
+        nimbra.look.group_by_sender = true;
         cx.notify();
     });
     cx.run_until_parked();

@@ -687,10 +687,6 @@ fn every_titled_row_drawn_is_in_search() {
     });
     look(&mut scx, &|s, cx| {
         s.show(Tab::Appearance, None, cx);
-        s.grouped_page = true;
-    });
-    look(&mut scx, &|s, cx| {
-        s.show(Tab::Appearance, None, cx);
         s.priority_page = true;
     });
     look(&mut scx, &|s, cx| {
@@ -725,7 +721,6 @@ fn every_titled_row_drawn_is_in_search() {
         "settings-assistants-loading",
         "settings-assistants-no-activity",
         "settings-blocked-none",
-        "settings-grouped-none",
         "settings-priority-none",
         "settings-images-from-none",
         "settings-signature-none",
@@ -3090,24 +3085,18 @@ fn a_list_stays_on_the_screen() {
     assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
 }
 
-/// The senders grouped, as `Nimbra` has them.
-fn grouped(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
-    nimbra.read_with(cx, |n, _| n.grouped.clone())
-}
-
 #[test]
-fn grouped_senders_are_found_opened_and_removed_and_the_way_back_is_appearance() {
+fn grouping_by_sender_is_found_and_switched_on_and_off() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
-    nimbra.update(cx, |n, cx| {
-        n.set_grouped(vec!["news@linear.app".into(), "stripe.com".into()], cx)
-    });
+    let grouped =
+        |cx: &mut gpui::VisualTestContext| nimbra.read_with(cx, |n, _| n.look.group_by_sender);
     let settings = open_settings(&nimbra, cx);
     let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
-    for words in ["grouped senders", "domain"] {
+    for words in ["group mail", "sender"] {
         search_for(settings, cx, words);
         settle(&mut scx, 2);
-        let found = scx.debug_bounds("settings-result-grouped-senders");
+        let found = scx.debug_bounds("settings-result-group-by-sender");
         assert!(found.is_some(), "{words:?} finds it");
         keys(settings, cx, "secondary-a backspace");
     }
@@ -3115,91 +3104,9 @@ fn grouped_senders_are_found_opened_and_removed_and_the_way_back_is_appearance()
         .update(cx, |s, _, cx| s.show(Tab::Appearance, None, cx))
         .unwrap();
     cx.run_until_parked();
-    press(settings, cx, "grouped-senders", "enter");
-    let on_page = |cx: &mut VisualTestContext| {
-        settings
-            .read_with(cx, |s, _| (s.tab == Tab::Appearance, s.grouped_page))
-            .unwrap()
-    };
-    assert_eq!(on_page(cx), (true, true));
-    press(settings, cx, ("ungroup-sender", 0usize), "enter");
-    assert_eq!(grouped(&nimbra, cx), ["stripe.com"]);
-    press(settings, cx, ("ungroup-sender", 0usize), "enter");
-    assert!(grouped(&nimbra, cx).is_empty());
-    assert_eq!(on_page(cx), (true, true), "the empty page stays");
-    settings.update(cx, |s, _, cx| s.page_back(cx)).unwrap();
-    assert_eq!(on_page(cx), (true, false));
-}
-
-#[test]
-fn removing_a_group_in_settings_ends_the_undo_offered_for_grouping_it() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
-    nimbra.update(cx, |n, cx| {
-        n.set_grouped(vec!["news@linear.app".into()], cx);
-        n.offer_undo("Grouped", cx);
-        n.undo_grouping = Some(Vec::new());
-        n.ungroup("news@linear.app", cx);
-        assert!(n.undo_grouping.is_none());
-        assert!(!n.can_undo());
-    });
-}
-
-#[test]
-fn frequent_senders_are_picked_and_grouped_together() {
-    let mut app = gpui::TestAppContext::single();
-    let server = server_with("me@work.example", "w1");
-    let senders = [("a1", "a@x.com"), ("a2", "a@x.com"), ("a3", "a@x.com")];
-    for (id, address) in senders
-        .into_iter()
-        .chain([("b1", "b@x.com"), ("b2", "b@x.com")])
-    {
-        let mut row = nimbra_core::testing::Fake::thread(
-            id,
-            &["INBOX"],
-            chrono::Utc::now().timestamp_millis(),
-        );
-        row.sender_address = address.into();
-        server.add(row);
-    }
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server]);
-    let settings = open_settings(&nimbra, cx);
-    settings
-        .update(cx, |s, _, cx| {
-            s.show(Tab::Appearance, None, cx);
-            s.open_grouped_page(cx);
-        })
-        .unwrap();
-    cx.run_until_parked();
-    press(settings, cx, ("pick-sender", 0usize), "enter");
-    press(settings, cx, "group-picked", "enter");
-    cx.run_until_parked();
-    assert_eq!(grouped(&nimbra, cx), ["a@x.com"]);
-    press(settings, cx, "pick-all-senders", "enter");
-    press(settings, cx, "group-picked", "enter");
-    assert_eq!(grouped(&nimbra, cx), ["a@x.com", "b@x.com"]);
-}
-
-#[test]
-fn a_long_list_of_grouped_senders_is_folded_until_asked_for() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
-    let entries: Vec<String> = (0..8).map(|n| format!("s{n}@x.com")).collect();
-    nimbra.update(cx, |n, cx| n.set_grouped(entries, cx));
-    let settings = open_settings(&nimbra, cx);
-    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
-    settings
-        .update(cx, |s, _, cx| {
-            s.show(Tab::Appearance, None, cx);
-            s.open_grouped_page(cx);
-        })
-        .unwrap();
-    settle(&mut scx, 2);
-    // Folded, the sixth has no Remove to press.
-    press(settings, cx, ("ungroup-sender", 5usize), "enter");
-    assert_eq!(grouped(&nimbra, cx).len(), 8);
-    press(settings, cx, "fold-grouped", "enter");
-    settle(&mut scx, 2);
-    press(settings, cx, ("ungroup-sender", 5usize), "enter");
-    assert_eq!(grouped(&nimbra, cx).len(), 7);
+    assert!(!grouped(cx), "off until asked for");
+    press(settings, cx, "group-by-sender", "enter");
+    assert!(grouped(cx));
+    press(settings, cx, "group-by-sender", "enter");
+    assert!(!grouped(cx));
 }

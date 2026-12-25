@@ -43,7 +43,6 @@ shortcuts-action-find-from = Gjej postën nga dërguesi
 shortcuts-action-find-with = Gjej gjithë postën me dërguesin
 shortcuts-action-find-subject = Gjej postën me të njëjtin subjekt
 shortcuts-action-copy-sender = Kopjo adresën e dërguesit
-shortcuts-action-group-sender = Grupo postën nga dërguesi
 shortcuts-action-prioritize-sender = Jepi përparësi dërguesit
 shortcuts-action-mark-priority = Shëno si me përparësi
 shortcuts-action-reader-images = Shfaq ose fshih imazhet në pamjen e leximit

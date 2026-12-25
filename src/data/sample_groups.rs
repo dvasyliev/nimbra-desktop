@@ -1,12 +1,8 @@
-//! The sample mail with senders grouped (`NIMBRA_SCREEN=grouped` and its like): Stripe and
-//! Linear have more conversations than in the plain sample, and Stripe's come from several
-//! addresses, so a domain's row and an address's can both be seen.
+//! The sample mail to group by sender (`NIMBRA_SCREEN=grouped` and its like): Stripe and
+//! Linear have more conversations than in the plain sample.
 
 use super::*;
 use crate::when::Age;
-
-/// Who is grouped in the sample: a whole domain and a single address.
-pub const GROUPED: [&str; 2] = ["stripe.example", "notifications@linear.example"];
 
 /// `inbox()` with the rest of the grouped senders' conversations, each at its date.
 pub fn inbox() -> Vec<Mail> {
@@ -94,7 +90,7 @@ fn stripe(
 
 fn linear(subject: &'static str, snippet: &'static str, time: &'static str) -> Mail {
     let listed = mail("Linear", "L", Tone::Sky, subject, snippet, time);
-    from(GROUPED[1], listed)
+    from("notifications@linear.example", listed)
 }
 
 /// A one-message conversation from `address`, its snippet its text.

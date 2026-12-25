@@ -1,7 +1,6 @@
 //! Menus and the other small pop-ups (the Undo pill, notices). Each is a window of its own,
 //! so it can lie over the email, which is a native view above everything GPUI draws.
 
-use super::grouping_menu::Grouping;
 use super::*;
 
 #[path = "notices.rs"]
@@ -59,8 +58,6 @@ pub(super) enum MessageAction {
     /// The inbox category its sender always goes to, where the inbox is sorted on
     /// this device (`Menu::Category`).
     Category,
-    /// Its sender's conversations in one row of the inbox (`Menu::Grouping`).
-    Group,
     /// The conversation into Priority by hand, or out of it (`prioritizing.rs`).
     MarkPriority,
     /// Its sender a priority sender, or no longer one (`prioritizing.rs`).
@@ -78,12 +75,7 @@ impl MessageAction {
             | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category
-            | Self::Group
-            | Self::Prioritize
-            | Self::Block
-            | Self::Delete
-            | Self::Restore => 3,
+            Self::Category | Self::Prioritize | Self::Block | Self::Delete | Self::Restore => 3,
         }
     }
 }
@@ -112,8 +104,6 @@ pub(super) enum RowAction {
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
     Label,
-    /// Opens "Group mail from" beside the menu, for whom the thread is with (`row_sub`).
-    Group,
     /// The thread's note, to write or change (whether it has one), in the reader
     /// (`note_card.rs`).
     Note(bool),
@@ -148,7 +138,6 @@ impl RowAction {
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
-            RowAction::Group => ("fold", t!("shortcuts-action-group-sender")),
             RowAction::Note(false) => ("sticky-note", t!("notes-add")),
             RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
@@ -174,7 +163,6 @@ impl RowAction {
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
-            RowAction::Group => "group-sender",
             RowAction::Note(_) => "note",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
@@ -203,7 +191,6 @@ impl Menu {
             Menu::MoveTo => t!("reading-move-to"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) | Menu::SenderGroup(_) => t!("actions-menu-conversation-a11y"),
-            Menu::Grouping => t!("shortcuts-action-group-sender"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Answer => t!("compose-answer-tip"),
@@ -243,8 +230,6 @@ pub(super) enum Menu {
     Row(usize),
     /// The right-click menu of a grouped sender's row, by its newest conversation's index.
     SenderGroup(usize),
-    /// "Group mail from": off, one address or its whole domain (`grouping_menu.rs`).
-    Grouping,
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
@@ -2508,18 +2493,7 @@ impl MenuPopup {
             .map(|(_, light)| light);
         div()
             .id(("menu-item", index))
-            .map(|d| {
-                if self.menu == Menu::Grouping {
-                    d.role(gpui::Role::MenuItemRadio)
-                        .aria_toggled(if tint.a > 0. {
-                            gpui::Toggled::True
-                        } else {
-                            gpui::Toggled::False
-                        })
-                } else {
-                    d.role(gpui::Role::MenuItem)
-                }
-            })
+            .role(gpui::Role::MenuItem)
             .aria_label(spoken)
             .aria_position_in_set(index + 1)
             .aria_size_of_set(self.items.len())
@@ -2861,8 +2835,6 @@ impl Nimbra {
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
             Menu::SenderGroup(newest) => Some(self.meant_for(&self.row_menu_rows(newest))),
-            // Beside a row's menu, which is still for its own.
-            Menu::Grouping if sub => self.menu_for.take(),
             Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) => {
                 Some(self.meant_for(&self.targets()))
             }
@@ -2940,7 +2912,7 @@ impl Nimbra {
         };
         let mut nowhere = false;
         let mut arrows = Vec::new();
-        let mut heading = None;
+        let heading = None;
         let mut breaks = Vec::new();
         let mut switch = None;
         let mut colors = None;
@@ -3156,13 +3128,6 @@ impl Nimbra {
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
             }
-            Menu::Grouping => {
-                let Some(grouping) = &self.grouping else {
-                    return;
-                };
-                heading = (!sub).then(|| grouping.title());
-                self.grouping_items(grouping, &t)
-            }
             Menu::Row(index) | Menu::SenderGroup(index) => {
                 let group = matches!(menu, Menu::SenderGroup(_))
                     .then(|| self.group_led_by(index))
@@ -3251,18 +3216,8 @@ impl Nimbra {
                         super::finder::related_person(&mail.row, &own).map(str::to_string)
                     })
                     .flatten()
-                    // An address's group is found by it; a domain's has no one address.
-                    .or_else(|| {
-                        let entry = &group.as_ref()?.entry;
-                        entry.contains('@').then(|| entry.clone())
-                    });
-                let grouping = match &group {
-                    Some(_) => self.grouping_of_group(index),
-                    None => (!many).then(|| self.grouping_of_row(index)).flatten(),
-                };
-                if grouping.is_some() {
-                    actions.push(RowAction::Group);
-                }
+                    // A group is found by its address.
+                    .or_else(|| group.as_ref().map(|group| group.entry.clone()));
                 if person.is_some() {
                     actions.push(RowAction::Find(super::finder::Related::From));
                 }
@@ -3347,10 +3302,6 @@ impl Nimbra {
                                     };
                                     ("zap", said)
                                 }
-                                (RowAction::Group, _) => (
-                                    action.label().0,
-                                    grouping.as_ref().map(Grouping::title).unwrap_or_default(),
-                                ),
                                 _ => action.label(),
                             },
                         };
@@ -3358,15 +3309,9 @@ impl Nimbra {
                     })
                     .collect();
                 arrows = (0..actions.len())
-                    .filter(|&i| {
-                        matches!(
-                            actions[i],
-                            RowAction::MoveTo | RowAction::Label | RowAction::Group
-                        )
-                    })
+                    .filter(|&i| matches!(actions[i], RowAction::MoveTo | RowAction::Label))
                     .collect();
                 self.row_actions = actions;
-                self.grouping = grouping;
                 items
             }
         };
@@ -3569,7 +3514,6 @@ impl Nimbra {
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
             | Menu::SenderGroup(_)
-            | Menu::Grouping
             | Menu::Labels
             | Menu::MoveTo
             | Menu::Label(_)
@@ -4257,9 +4201,6 @@ impl Nimbra {
             };
             items.push((MessageAction::Prioritize, "zap", label));
         }
-        if let Some(grouping) = self.grouping_of_message(at) {
-            items.push((MessageAction::Group, "fold", grouping.title()));
-        }
         // Someone else's: no blocking yourself.
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
             let name = short(header.from.label(), 32);
@@ -4615,17 +4556,8 @@ impl Nimbra {
                 Some(MessageAction::Category) => self.in_menu_host(cx, move |this, window, cx| {
                     this.open_category_menu(at, window, cx)
                 }),
-                Some(MessageAction::Group) => {
-                    if let Some(grouping) = self.grouping_of_message(at) {
-                        self.in_menu_host(cx, move |this, window, cx| {
-                            let under = this.under_message_menu(at, window);
-                            this.open_grouping(grouping, under, window, cx)
-                        })
-                    }
-                }
                 None => {}
             },
-            (Menu::Grouping, index) => self.grouping_chosen(index, cx),
             // Automatic, then the categories the menu showed (`menu_categories`).
             (Menu::Category(at), index) => {
                 let category = index
@@ -4690,7 +4622,7 @@ impl Nimbra {
                     return;
                 }
                 // They open a menu beside it instead (`row_sub`).
-                if let RowAction::MoveTo | RowAction::Label | RowAction::Group = action {
+                if let RowAction::MoveTo | RowAction::Label = action {
                     return;
                 }
                 if meant.threads.len() > 1 {
@@ -4811,7 +4743,6 @@ impl Nimbra {
         let menu = match self.row_actions.get(index) {
             Some(RowAction::MoveTo) => Menu::MoveTo,
             Some(RowAction::Label) => Menu::Labels,
-            Some(RowAction::Group) => Menu::Grouping,
             _ => return self.close_sub(cx),
         };
         if self.sub_menu() == Some(menu) {
@@ -4876,8 +4807,7 @@ impl Nimbra {
             | RowAction::Unprioritize
             | RowAction::Note(_)
             | RowAction::MoveTo
-            | RowAction::Label
-            | RowAction::Group => {}
+            | RowAction::Label => {}
         }
     }
 
@@ -4930,7 +4860,7 @@ impl Nimbra {
             RowAction::Find(related) => self.find_related(row, related, cx),
             RowAction::Note(_) => self.edit_note(row, cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label | RowAction::Group => {}
+            RowAction::MoveTo | RowAction::Label => {}
         }
         cx.notify();
     }
@@ -5002,7 +4932,6 @@ impl Nimbra {
         self.undo_message = None;
         self.undo_priority = None;
         self.replaced = None;
-        self.undo_grouping = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
@@ -5669,7 +5598,6 @@ impl Nimbra {
             // These menus only exist as pop-up windows.
             Menu::Row(_)
             | Menu::SenderGroup(_)
-            | Menu::Grouping
             | Menu::MoveTo
             | Menu::Label(_)
             | Menu::EveryLabel(_)

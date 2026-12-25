@@ -10,10 +10,9 @@ use nimbra_core::mail::Person;
 
 /// What a group's row says.
 pub(super) struct GroupRow {
-    /// Who its newest conversation is with; for a domain, the domain.
+    /// Who its conversations are with, as the newest names them.
     pub name: SharedString,
-    /// Whose faces it shows, each with a conversation of theirs: the newest's, and for a
-    /// domain the next other person's.
+    /// Whose face it shows, with a conversation of theirs.
     pub faces: Vec<(usize, Person)>,
     pub count: usize,
     pub subject: SharedString,
@@ -34,25 +33,11 @@ pub(super) struct GroupLook {
 
 impl Nimbra {
     pub(super) fn group_said(&self, group: &SenderGroup) -> GroupRow {
-        let whole_domain = !group.entry.contains('@');
-        let mut faces: Vec<(usize, Person)> = Vec::new();
-        for &i in &group.rows {
-            let person = self.row_person(&self.mails[i]);
-            let shown = |(_, p): &(usize, Person)| p.address.eq_ignore_ascii_case(&person.address);
-            if !faces.iter().any(shown) {
-                faces.push((i, person));
-            }
-            if faces.len() == if whole_domain { 2 } else { 1 } {
-                break;
-            }
-        }
-        let newest = &self.mails[group.rows[0]];
+        let first = group.rows[0];
+        let newest = &self.mails[first];
+        let faces = vec![(first, self.row_person(newest))];
         GroupRow {
-            name: if whole_domain {
-                group.entry.clone().into()
-            } else {
-                faces[0].1.label().to_string().into()
-            },
+            name: faces[0].1.label().to_string().into(),
             faces,
             count: group.rows.len(),
             subject: newest.shown_subject(),

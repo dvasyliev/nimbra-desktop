@@ -24,7 +24,6 @@ const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
 const APP_ICON: &str = "app_icon";
 const LIST: &str = "list";
-const GROUPED: &str = "grouped_senders";
 const PRIORITY: &str = "priority_senders";
 const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
@@ -42,7 +41,6 @@ impl Nimbra {
             sidebar: Some(self.sidebar_prefs),
             icon: Some(crate::app_icon::current().to_string()),
             list: Some(self.look),
-            grouped: Some(self.grouped.clone()),
             priority: Some(self.priority.senders.clone()),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
                 shown: crate::scrollbars::shown(),
@@ -123,9 +121,6 @@ impl Nimbra {
         }
         if let Some(look) = part.list {
             self.set_look(look, cx);
-        }
-        if let Some(entries) = part.grouped {
-            self.set_grouped(entries, cx);
         }
         if let Some(senders) = part.priority {
             self.replace_priority_senders(senders, cx);
@@ -471,8 +466,6 @@ struct AppPart {
     icon: Option<String>,
     /// Settings › Appearance: the list's layout and Inbox zero (`list_look.rs`).
     list: Option<crate::list_look::ListLook>,
-    /// The senders whose mail shares a row in the inbox (`sender_groups.rs`).
-    grouped: Option<Vec<String>>,
     /// The senders whose new mail goes to Priority (`priority_senders.rs`).
     priority: Option<crate::priority_senders::Senders>,
     scrollbars: Option<crate::scrollbars::ScrollbarPrefs>,
@@ -513,7 +506,6 @@ fn app_values(
         (SIDEBAR, json(&part.sidebar)?),
         (APP_ICON, json(&part.icon)?),
         (LIST, json(&part.list)?),
-        (GROUPED, json(&part.grouped)?),
         (PRIORITY, json(&part.priority)?),
         (SCROLLBARS, json(&part.scrollbars)?),
         (TRAY, json(&part.tray)?),
@@ -546,8 +538,6 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         sidebar: read(app, SIDEBAR),
         icon: read(app, APP_ICON),
         list: read(app, LIST),
-        grouped: read(app, GROUPED)
-            .map(|entries: Vec<String>| crate::sender_groups::normalize(&entries)),
         priority: read(app, PRIORITY),
         scrollbars: read(app, SCROLLBARS),
         tray: read(app, TRAY),
@@ -852,7 +842,6 @@ mod tests {
                 zero: crate::list_look::ZeroLook::Classic,
                 ..Default::default()
             }),
-            grouped: Some(vec!["news@linear.app".into(), "stripe.com".into()]),
             priority: Some(
                 std::collections::BTreeMap::from([("ana@example.com".into(), 7)]).into(),
             ),
@@ -924,17 +913,13 @@ mod tests {
         app.insert(SWIPES.into(), serde_json::json!("sideways"));
         app.insert(APP_ICON.into(), serde_json::json!(7));
         app.insert(LIST.into(), serde_json::json!({"zero": 3}));
-        app.insert(GROUPED.into(), serde_json::json!("stripe.com"));
         app.insert(PRIORITY.into(), serde_json::json!(["ana@example.com"]));
         app.insert(AI.into(), serde_json::json!({"provider": "elsewhere"}));
         app.remove(SIDEBAR);
         let part = app_part(&app);
         assert_eq!(part.shortcuts, Some(mark_done_on_d()));
         assert_eq!((part.swipes, part.sidebar, part.icon), (None, None, None));
-        assert_eq!(
-            (part.list, part.grouped, part.priority, part.ai),
-            (None, None, None, None)
-        );
+        assert_eq!((part.list, part.priority, part.ai), (None, None, None));
         assert_eq!(part.scrollbars, every_part().scrollbars);
         // Another app's file, or one from before these were kept: nothing.
         assert_eq!(app_part(&Default::default()), AppPart::default());

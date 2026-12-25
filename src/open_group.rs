@@ -7,7 +7,7 @@ use super::list::{LIST_LEFT, LIST_RIGHT, PRIORITY_ENTRY};
 use super::*;
 
 pub(super) struct OpenGroup {
-    /// The address or domain it is grouped under (`Nimbra::grouped`).
+    /// The address its conversations are with (`SenderGroup::entry`).
     entry: String,
     /// Opened with the keys: they go back to its row.
     by_keys: bool,
@@ -104,13 +104,13 @@ impl Nimbra {
         open.by_keys.then_some(open.entry)
     }
 
-    /// Leaves the open group once its sender is no longer grouped or nothing is left in it.
+    /// Leaves the open group once mail is no longer grouped or nothing is left in it.
     /// With one conversation left it stays.
     pub(super) fn leave_gone_group(&mut self) {
         let Some(entry) = self.open_entry() else {
             return;
         };
-        let grouped = entry == PRIORITY_ENTRY || self.grouped.iter().any(|e| e == entry);
+        let grouped = entry == PRIORITY_ENTRY || self.look.group_by_sender;
         if self.status == Status::Ready && (!grouped || self.left_in_group().is_empty()) {
             self.group_cursor = self.leave_group();
         }
@@ -202,5 +202,42 @@ impl Nimbra {
                         .whitespace_nowrap(),
                 ),
         )
+    }
+}
+
+/// What the screenshot states open beside the grouped list (`NIMBRA_SCREEN`).
+#[derive(Clone, Copy)]
+pub(super) enum OnStart {
+    /// The first group, as its own list.
+    Group,
+    /// The first group's right-click menu.
+    GroupMenu,
+}
+
+impl OnStart {
+    pub(super) fn of(screen: &str) -> Option<Self> {
+        Some(match screen {
+            "grouped-open" => Self::Group,
+            "grouped-menu" => Self::GroupMenu,
+            _ => return None,
+        })
+    }
+}
+
+impl Nimbra {
+    pub(super) fn open_on_start(
+        &mut self,
+        opens: OnStart,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let groups = self.sender_groups_in(&self.shown_rows());
+        let Some(first) = groups.first() else {
+            return;
+        };
+        match opens {
+            OnStart::Group => self.open_group(&first.entry, false, cx),
+            OnStart::GroupMenu => self.open_sender_group_menu_by_keys(first.rows[0], window, cx),
+        }
     }
 }

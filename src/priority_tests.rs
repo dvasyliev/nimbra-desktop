@@ -241,7 +241,8 @@ fn a_priority_conversation_of_a_grouped_sender_stands_alone() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = inbox(&mut app);
     nimbra.update(cx, |nimbra, cx| {
-        nimbra.set_grouped(vec!["ana@example.com".into()], cx);
+        nimbra.look.group_by_sender = true;
+        cx.notify();
     });
     settle(cx);
     nimbra.read_with(cx, |nimbra, _| {
@@ -472,7 +473,8 @@ fn a_labels_list_has_priority_and_grouped_senders_too() {
     settle(cx);
     prioritize(&nimbra, cx, "ana", true);
     nimbra.update(cx, |nimbra, cx| {
-        nimbra.set_grouped(vec!["cy@example.com".into()], cx)
+        nimbra.look.group_by_sender = true;
+        cx.notify();
     });
     let work = nimbra
         .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "Label_9"))

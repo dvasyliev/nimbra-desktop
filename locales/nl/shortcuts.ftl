@@ -43,7 +43,6 @@ shortcuts-action-find-from = Mail van de afzender zoeken
 shortcuts-action-find-with = Alle mail met de afzender zoeken
 shortcuts-action-find-subject = Mail met hetzelfde onderwerp zoeken
 shortcuts-action-copy-sender = Adres van de afzender kopiëren
-shortcuts-action-group-sender = Mail van afzender groeperen
 shortcuts-action-prioritize-sender = Geef afzender prioriteit
 shortcuts-action-mark-priority = Markeer als prioriteit
 shortcuts-action-reader-images = Toon of verberg afbeeldingen in de lezerweergave

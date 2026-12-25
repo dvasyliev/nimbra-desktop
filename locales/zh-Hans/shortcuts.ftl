@@ -43,7 +43,6 @@ shortcuts-action-find-from = 查找发件人的邮件
 shortcuts-action-find-with = 查找与发件人的所有邮件
 shortcuts-action-find-subject = 查找相同主题的邮件
 shortcuts-action-copy-sender = 拷贝发件人的地址
-shortcuts-action-group-sender = 将发件人的邮件分组
 shortcuts-action-prioritize-sender = 优先处理发件人
 shortcuts-action-mark-priority = 标记为优先
 shortcuts-action-reader-images = 在阅读器视图中显示或隐藏图片

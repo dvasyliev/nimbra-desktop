@@ -43,7 +43,6 @@ shortcuts-action-find-from = Find mail from the sender
 shortcuts-action-find-with = Find all mail with the sender
 shortcuts-action-find-subject = Find mail with the same subject
 shortcuts-action-copy-sender = Copy the sender’s address
-shortcuts-action-group-sender = Group mail from sender
 shortcuts-action-prioritize-sender = Prioritize sender
 shortcuts-action-mark-priority = Mark as priority
 shortcuts-action-reader-images = Show or hide images in reader mode

@@ -43,7 +43,6 @@ shortcuts-action-find-from = Finn e-post fra avsenderen
 shortcuts-action-find-with = Finn all e-post med avsenderen
 shortcuts-action-find-subject = Finn e-post med samme emne
 shortcuts-action-copy-sender = Kopier avsenderens adresse
-shortcuts-action-group-sender = Grupper e-post fra avsenderen
 shortcuts-action-prioritize-sender = Prioriter avsender
 shortcuts-action-mark-priority = Merk som prioritert
 shortcuts-action-reader-images = Vis eller skjul bilder i lesevisning

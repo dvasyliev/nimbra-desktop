@@ -27,13 +27,13 @@ use crate::app::{
     AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles,
     Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
     First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
-    GoScheduled, GoSent, GoSnoozed, GoStarred, GroupSender, HideApp, HideWindow, Last, MarkDone,
-    MarkPriority, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings,
-    OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
-    PrintMessage, PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
-    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkPriority,
+    MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
+    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage,
+    PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads,
+    SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -252,7 +252,6 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<CopySenderAddress>,
         ),
-        s("group-sender", Reading, &[], M, boxed::<GroupSender>),
         s(
             "reader-images",
             Reading,

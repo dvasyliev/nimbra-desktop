@@ -43,7 +43,6 @@ shortcuts-action-find-from = Znajdź pocztę od nadawcy
 shortcuts-action-find-with = Znajdź całą pocztę z nadawcą
 shortcuts-action-find-subject = Znajdź pocztę z tym samym tematem
 shortcuts-action-copy-sender = Kopiuj adres nadawcy
-shortcuts-action-group-sender = Grupuj pocztę od nadawcy
 shortcuts-action-prioritize-sender = Nadaj priorytet nadawcy
 shortcuts-action-mark-priority = Oznacz jako priorytetowe
 shortcuts-action-reader-images = Pokaż lub ukryj obrazy w widoku czytnika

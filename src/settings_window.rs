@@ -38,8 +38,6 @@ mod settings_smime;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
 #[path = "settings_diagnostics.rs"]
 mod settings_diagnostics;
-#[path = "settings_grouped.rs"]
-mod settings_grouped;
 #[path = "settings_priority.rs"]
 mod settings_priority;
 
@@ -99,7 +97,6 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
     ("settings-grouped", Tab::Appearance),
-    ("settings-grouped-row", Tab::Appearance),
     ("settings-priority", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
@@ -451,9 +448,6 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
-    /// Appearance › Grouped senders is open.
-    grouped_page: bool,
-    frequent: settings_grouped::Frequent,
     /// Appearance › Priority senders is open.
     priority_page: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
@@ -975,8 +969,6 @@ impl SettingsWindow {
             openpgp: Default::default(),
             openpgp_passphrase,
             blocked_page: false,
-            grouped_page: false,
-            frequent: Default::default(),
             priority_page: false,
             activity_page: false,
             _activation: None,
@@ -1012,8 +1004,6 @@ impl SettingsWindow {
         self.blocked = None;
         self.forget_usage();
         self.blocked_page = false;
-        self.grouped_page = false;
-        self.frequent = Default::default();
         self.priority_page = false;
         self.activity_page = false;
         if let Some(account) = account {
@@ -1032,12 +1022,6 @@ impl SettingsWindow {
     /// Accounts shows `account`'s page (`account_page`).
     pub(super) fn open_account_page(&mut self, account: Option<String>) {
         self.editing_account = account;
-    }
-
-    /// Appearance shows the grouped senders' page (`grouped_page`).
-    pub(super) fn open_grouped_page(&mut self, cx: &mut Context<Self>) {
-        self.grouped_page = true;
-        cx.notify();
     }
 
     /// The control with the stop `id` focused and scrolled into view once the page draws,
@@ -1678,7 +1662,6 @@ impl Render for SettingsWindow {
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
-            Tab::Appearance if self.grouped_page => Some((tab.label(), t!("settings-grouped"))),
             Tab::Appearance if self.priority_page => Some((tab.label(), t!("settings-priority"))),
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Assistants if self.activity_page => {
@@ -3627,15 +3610,9 @@ impl SettingsWindow {
         // From the form opened on an account's page, back to that page; from the page, back
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
-        let on_page = self.blocked_page
-            || self.grouped_page
-            || self.priority_page
-            || self.activity_page
-            || adding
-            || editing;
+        let on_page =
+            self.blocked_page || self.priority_page || self.activity_page || adding || editing;
         self.blocked_page = false;
-        self.grouped_page = false;
-        self.frequent = Default::default();
         self.priority_page = false;
         self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
@@ -4487,9 +4464,6 @@ impl SettingsWindow {
     }
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.grouped_page {
-            return self.grouped_senders(t, cx);
-        }
         if self.priority_page {
             return self.priority_senders(t, cx);
         }
@@ -4978,6 +4952,28 @@ impl SettingsWindow {
                     }))
             },
         );
+        let grouping = look.group_by_sender;
+        let group_by_sender_row = self.setting_row(
+            t,
+            setting!(
+                Appearance,
+                "group-by-sender",
+                "settings-group-by-sender",
+                "settings-group-by-sender-detail",
+                keywords = ["group", "sender", "bundle"]
+            ),
+            |id| {
+                switch(t, id, grouping)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            let mut next = n.look;
+                            next.group_by_sender = !grouping;
+                            n.set_look(next, cx);
+                        });
+                    }))
+            },
+        );
         // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
         // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
         let display = crate::display_prefs::current();
@@ -5232,7 +5228,7 @@ impl SettingsWindow {
                     .chain([
                         order_row,
                         conversations_row,
-                        self.grouped_row(t, cx),
+                        group_by_sender_row,
                         self.priority_row(t, cx),
                     ])
                     .collect(),

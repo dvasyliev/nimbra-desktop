@@ -206,8 +206,6 @@ mod group_actions;
 mod group_row;
 #[path = "grouped_list.rs"]
 mod grouped_list;
-#[path = "grouping_menu.rs"]
-mod grouping_menu;
 #[path = "open_group.rs"]
 mod open_group;
 
@@ -239,9 +237,6 @@ mod draft_probe_tests;
 #[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
-#[cfg(test)]
-#[path = "grouping_menu_tests.rs"]
-mod grouping_menu_tests;
 #[cfg(test)]
 #[path = "kept_rows_tests.rs"]
 mod kept_rows_tests;
@@ -363,8 +358,6 @@ actions!(
         FindSameSubject,
         /// Copies the address of the thread's sender (`finder::related_person`).
         CopySenderAddress,
-        /// The "Group mail from" menu for the thread's sender (`grouping_menu`).
-        GroupSender,
         MarkPriority,
         PrioritizeSender,
         Compose,
@@ -1689,8 +1682,6 @@ pub struct Nimbra {
     /// A message deleted alone from its conversation (its own ⋯), for Undo: the thread
     /// and the message's key.
     undo_message: Option<(ThreadKey, String)>,
-    /// The senders grouped before the last change to them, for Undo.
-    undo_grouping: Option<Vec<String>>,
     /// A label dropped in another (`drag_labels`): where Undo puts it back.
     undo_nested: Option<drag_labels::Nested>,
     /// What Priority had before its last action, for `Z` to put back.
@@ -1943,9 +1934,9 @@ pub struct Nimbra {
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
     more_on_start: bool,
-    /// NIMBRA_SCREEN=grouped-open, grouped-menu, grouped-row, grouped-message or
-    /// grouped-choices: what of a grouped sender opens once the window is drawn.
-    grouped_on_start: Option<grouping_menu::OnStart>,
+    /// NIMBRA_SCREEN=grouped-open or grouped-menu: what of a group opens once the window
+    /// is drawn.
+    grouped_on_start: Option<open_group::OnStart>,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
     queue_on_start: bool,
     /// NIMBRA_SCREEN=queue-toast: the move's Undo pill, not Actions (screenshots).
@@ -2138,11 +2129,7 @@ pub struct Nimbra {
     list_width: f32,
     /// No split and row density (`list_look.rs`).
     look: crate::list_look::ListLook,
-    /// The addresses and domains whose mail shares a row in the inbox (`sender_groups`).
-    grouped: Vec<String>,
-    /// Whom the "Group mail from" menu open now, or beside a row's menu, is for.
-    grouping: Option<grouping_menu::Grouping>,
-    /// The group whose row the keys are on, by its entry among `grouped`: nothing of it is
+    /// The group whose row the keys are on, by its entry (`SenderGroup::entry`): nothing of it is
     /// open, and no conversation is aimed at.
     group_cursor: Option<String>,
     /// The group whose conversations are the list now (`open_group.rs`).
@@ -2642,7 +2629,6 @@ impl Nimbra {
             wake_failures: HashMap::new(),
             undo_in_place: None,
             undo_message: None,
-            undo_grouping: None,
             undo_nested: None,
             undo_priority: None,
             dragged_label: None,
@@ -2839,7 +2825,7 @@ impl Nimbra {
             snooze_keys: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
-            grouped_on_start: grouping_menu::OnStart::of(&screen),
+            grouped_on_start: open_group::OnStart::of(&screen),
             queue_on_start: screen.starts_with("queue") && screen != "queue-toast",
             queue_toast_on_start: screen == "queue-toast",
             send_later_on_start: match screen.as_str() {
@@ -2943,14 +2929,12 @@ impl Nimbra {
             dark: std::env::var("NIMBRA_THEME").as_deref() != Ok("light"),
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
             list_width,
-            look: crate::list_look::load(),
-            // NIMBRA_SCREEN=grouped and its like: the sample's own groups.
-            grouped: if screen.contains("grouped") {
-                crate::data::sample_groups::GROUPED.map(String::from).into()
-            } else {
-                crate::sender_groups::load()
+            look: {
+                let mut look = crate::list_look::load();
+                // NIMBRA_SCREEN=grouped and its like show the sample grouped.
+                look.group_by_sender |= screen.contains("grouped");
+                look
             },
-            grouping: None,
             group_cursor: None,
             open_group: None,
             list_swapped: false,
@@ -3401,10 +3385,8 @@ impl Nimbra {
             // settings-accounts-picture: the first account shows as having a picture of the
             // user's own, in memory only, for its ×.
             let chosen = screen == "settings-accounts-picture";
-            // settings-grouped: the grouped senders' page; settings-grouped-row: the row in
-            // Appearance that opens it, scrolled into view.
-            let grouped = screen == "settings-grouped";
-            let row = (screen == "settings-grouped-row").then_some("grouped-senders");
+            // settings-grouped: Appearance scrolled to "Group mail by sender".
+            let row = (screen == "settings-grouped").then_some("group-by-sender");
             // After the main window is up.
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -3415,15 +3397,6 @@ impl Nimbra {
                         this.chosen_photos.insert(first.id.clone());
                     }
                     this.open_settings_with(Some(tab), None, false, row, cx);
-                    if grouped {
-                        // Once the window is there: it opens after this update.
-                        let me = cx.entity();
-                        cx.defer(move |cx| {
-                            if let Some(settings) = me.read(cx).settings_window {
-                                settings.update(cx, |s, _, cx| s.open_grouped_page(cx)).ok();
-                            }
-                        });
-                    }
                 })
                 .ok();
             })
@@ -6543,11 +6516,6 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &CopySenderAddress, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.copy_sender_address(this.selected, cx)
-                }
-            }))
-            .on_action(cx.listener(|this, _: &GroupSender, window, cx| {
-                if !this.palette && this.aim(cx) {
-                    this.open_grouping_here(window, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {

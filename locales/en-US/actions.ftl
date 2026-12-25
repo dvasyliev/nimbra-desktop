@@ -21,16 +21,6 @@ actions-menu-move-to-trash = Move to trash
 actions-menu-delete-forever = Delete permanently
 actions-menu-report-spam = Report spam
 actions-menu-open-in-gmail = Open in Gmail
-# $name is a sender, or the domain of several. Opens the three choices below: what of theirs shares one row in the inbox.
-actions-menu-group-from = Group mail from { $name }
-# No grouping: their conversations stand by themselves.
-actions-menu-group-off = Off
-actions-menu-group-address = Only this address
-# $domain is what follows the @, such as linear.app.
-actions-menu-group-domain = Everyone at { $domain }
-# In the Undo pill, after the choice. $name is a sender or a domain.
-actions-grouped-name = Grouped { $name }
-actions-ungrouped-name = Ungrouped { $name }
 # Find related mail (right-click a row): { $address } is the other person's address.
 actions-menu-find-from = Mail from { $address }
 actions-menu-find-with = All mail with { $address }

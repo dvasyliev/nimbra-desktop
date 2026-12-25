@@ -279,21 +279,6 @@ impl Nimbra {
         self.light_first_item(cx);
     }
 
-    /// "Group mail from" for the open conversation, from its key or the command palette: at
-    /// its row, or in a message window under the ⋯.
-    pub(super) fn open_grouping_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(grouping) = self.grouping_here() else {
-            return;
-        };
-        let at = if window.root::<MessageWindow>().flatten().is_some() {
-            self.under_message_menu(0, window)
-        } else {
-            design(menu_place(Keyed::Row(self.selected), window))
-        };
-        self.open_grouping(grouping, at, window, cx);
-        self.light_first_item(cx);
-    }
-
     /// A sidebar row's menu, from a key or a screen reader, at the row.
     pub(super) fn open_sidebar_menu_by_keys(
         &mut self,

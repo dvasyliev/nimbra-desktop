@@ -325,24 +325,8 @@ settings-newest-first = Newest message first
 settings-newest-first-detail = Conversations open with the latest message at the top.
 settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
-settings-grouped = Grouped senders
-settings-grouped-what = Their conversations share one row in the inbox.
-# "Group mail from" is the menu item actions-menu-group-from.
-settings-grouped-how = To group a sender, right-click their conversation and choose Group mail from.
-settings-grouped-none = No one is grouped
-settings-grouped-remove = Remove
-# Beside "Grouped senders" when no one is grouped (else the number).
-settings-grouped-count-none = None
-settings-grouped-more = Show { $n } more
-settings-grouped-less = Show less
-# A heading above the senders with the most conversations, not grouped yet.
-settings-grouped-frequent = Frequent senders
-settings-grouped-frequent-count = { $n ->
-    [one] { $n } conversation
-   *[other] { $n } conversations
-}
-settings-grouped-frequent-all = Select all
-settings-grouped-frequent-group = Group selected
+settings-group-by-sender = Group mail by sender
+settings-group-by-sender-detail = Conversations with one person or service share one row.
 settings-priority = Priority senders
 settings-priority-what = Their new mail goes to Priority, at the top of the inbox.
 # "Prioritize" is the menu item actions-menu-prioritize-name.

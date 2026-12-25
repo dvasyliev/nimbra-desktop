@@ -43,7 +43,6 @@ shortcuts-action-find-from = Trova la posta del mittente
 shortcuts-action-find-with = Trova tutta la posta con il mittente
 shortcuts-action-find-subject = Trova la posta con lo stesso oggetto
 shortcuts-action-copy-sender = Copia l’indirizzo del mittente
-shortcuts-action-group-sender = Raggruppa la posta del mittente
 shortcuts-action-prioritize-sender = Dai priorità al mittente
 shortcuts-action-mark-priority = Segna come prioritario
 shortcuts-action-reader-images = Mostra o nascondi le immagini nella vista lettura

@@ -78,7 +78,6 @@ mod quoted;
 mod saving;
 mod scheduled_box;
 mod scrollbars;
-mod sender_groups;
 mod session;
 mod shortcuts;
 mod side_scroll;

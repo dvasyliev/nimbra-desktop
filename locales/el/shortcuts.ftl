@@ -43,7 +43,6 @@ shortcuts-action-find-from = Εύρεση μηνυμάτων από τον απ�
 shortcuts-action-find-with = Εύρεση όλων των μηνυμάτων με τον αποστολέα
 shortcuts-action-find-subject = Εύρεση μηνυμάτων με το ίδιο θέμα
 shortcuts-action-copy-sender = Αντιγραφή διεύθυνσης αποστολέα
-shortcuts-action-group-sender = Ομαδοποίηση μηνυμάτων από τον αποστολέα
 shortcuts-action-prioritize-sender = Προτεραιότητα στον αποστολέα
 shortcuts-action-mark-priority = Σήμανση ως προτεραιότητας
 shortcuts-action-reader-images = Εμφάνιση ή απόκρυψη εικόνων στην προβολή ανάγνωσης
