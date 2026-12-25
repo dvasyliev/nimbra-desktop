@@ -101,8 +101,8 @@ impl Nimbra {
         let grouped = set_of(&self.grouped);
         for &i in rows {
             let mail = &self.mails[i];
-            // Only an inbox has sections to stand in.
-            if inbox_like(self.mailbox) && self.section_at(i) != list::Section::Rest {
+            // Only an inbox and a label have sections to stand in.
+            if has_sections(self.mailbox) && self.section_at(i) != list::Section::Rest {
                 continue;
             }
             let account = self.account_of(mail);
@@ -356,7 +356,7 @@ impl Nimbra {
             .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
             .flat_map(|g| g.rows)
             .collect();
-        if inbox_like(self.mailbox) {
+        if has_sections(self.mailbox) {
             shown.extend(rows.iter().filter(|&&i| self.is_priority(&self.mails[i])));
         }
         if open {
@@ -515,10 +515,16 @@ impl Nimbra {
     }
 }
 
-/// The mailboxes whose senders are grouped: an inbox, All Mail, Done, Trash and Spam.
+/// The mailboxes with Priority and Starred sections: an inbox, and a label or folder.
+pub(super) fn has_sections(view: View) -> bool {
+    inbox_like(view) || matches!(view.base(), View::Label(_))
+}
+
+/// The mailboxes whose senders are grouped: those with sections, All Mail, Done, Trash and
+/// Spam.
 fn groups_senders(view: View) -> bool {
     let rest = [View::AllMail, View::Done, View::Trash, View::Spam];
-    inbox_like(view) || rest.contains(&view.base())
+    has_sections(view) || rest.contains(&view.base())
 }
 
 fn set_of(entries: &[String]) -> HashSet<&str> {

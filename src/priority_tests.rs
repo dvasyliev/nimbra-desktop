@@ -439,3 +439,45 @@ fn four_priority_conversations_have_no_show_all() {
     assert_eq!(priority(&nimbra, cx).len(), 4);
     assert!(cx.debug_bounds("priority-show-all").is_none());
 }
+
+#[test]
+fn a_labels_list_has_priority_and_grouped_senders_too() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    for (n, (id, from)) in [
+        ("bob", "bob@example.com"),
+        ("ana", "ana@example.com"),
+        ("cy", "cy@example.com"),
+        ("cy-older", "cy@example.com"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut thread = mail_from(id, from, now - 60_000 * (n as i64 + 1));
+        thread.labels.push("Label_9".into());
+        thread.message_labels = vec![thread.labels.clone()];
+        fake.add(thread);
+    }
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    settle(cx);
+    prioritize(&nimbra, cx, "ana", true);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.set_grouped(vec!["cy@example.com".into()], cx)
+    });
+    let work = nimbra
+        .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "Label_9"))
+        .expect("Work in the sidebar");
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(work), cx));
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(nimbra.in_sections());
+        let groups = nimbra.sender_groups_in(&nimbra.shown_rows());
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].rows.len(), 2);
+    });
+}
