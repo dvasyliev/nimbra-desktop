@@ -112,7 +112,9 @@ Opening a thread marks it read; **Settings › Reading › Mark as read** can wa
 
 Reading or answering a conversation leaves it in Priority. One you removed comes back when a priority sender writes in it again. The section folds away with a click on its heading. A message that fails the sender check (DMARC) is not let in by the sender's address.
 
-**Settings › Appearance › Priority senders** lists the senders, each with **Remove**, which takes out what came in because of them and keeps what you marked yourself. With notifications narrowed, mail from a priority sender notifies anyway. The list is kept on this Mac and goes into a settings backup.
+**Settings › Appearance › Priority senders** lists the senders, each with **Remove**, which takes out what came in because of them and keeps what you marked yourself. With notifications narrowed, mail from a priority sender notifies anyway. The list goes into a settings backup.
+
+With a Google account, Priority follows you through Gmail labels, so another computer with Nimbra sees the same. A conversation in Priority has the label **Priority**, and each priority sender has a label of their own inside it, **Priority/** and their address. Adding or removing either in Gmail does the same in Nimbra: deleting a sender’s label removes the sender. Deleting **Priority** itself removes nothing, and Nimbra makes it again. A label changed on a conversation is picked up once that conversation is in the list. Other accounts keep Priority on this computer.
 
 ## Snooze and reminders
 
