@@ -4,7 +4,7 @@
 
 ### New
 
-- **Priority follows you with Google accounts.** Priority senders and conversations are kept as Gmail labels, **Priority** and **Priority/** with the sender’s address, so another computer with Nimbra sees the same.
+- **Priority follows you with Gmail accounts.** Priority senders and conversations are kept as Gmail labels, **Priority** and **Priority/** with the sender’s address, so another computer with Nimbra sees the same.
 
 ## [0.1.86] - 2026-12-25
 

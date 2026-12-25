@@ -1,7 +1,7 @@
 //! The Priority section at the top of the inbox: what goes in, what takes it out, and Undo
 //! (in GPUI's test app, with a server in memory, as `app_tests`).
 
-use super::app_tests::{OneApp, launched_with};
+use super::app_tests::{OneApp, as_gmail_imap, launched_with};
 use super::list::Section;
 use super::*;
 use nimbra_core::mail::Provider;
@@ -585,6 +585,23 @@ fn a_deleted_priority_label_comes_back() {
     assert!(fake.labels_of("ana").contains(&base));
 }
 
+/// The news that the conversations lost the label can come before the list of labels.
+#[test]
+fn a_priority_label_deleted_elsewhere_removes_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    let base = label_id(&fake, "Priority").expect("the Priority label");
+    delete(&fake, "Priority");
+    fake.relabel("ana", &[], &[&base]).unwrap();
+    fake.changes.lock().unwrap().threads = vec!["ana".into()];
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    let base = label_id(&fake, "Priority").expect("made again");
+    assert!(fake.labels_of("ana").contains(&base));
+}
+
 #[test]
 fn a_conversation_labeled_elsewhere_goes_in() {
     let mut app = gpui::TestAppContext::single();
@@ -599,6 +616,49 @@ fn a_conversation_labeled_elsewhere_goes_in() {
         nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
         assert_eq!(priority(&nimbra, cx), held);
     }
+}
+
+#[test]
+fn a_gmail_account_with_an_app_password_syncs_priority() {
+    let fake = Fake::new("me@gmail.com");
+    fill(&fake);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    settle(cx);
+    as_gmail_imap(&nimbra, cx);
+    ask_labels(&nimbra, cx);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(label_id(&fake, ANA).is_some());
+    let base = label_id(&fake, "Priority").expect("the Priority label");
+    assert!(fake.labels_of("ana").contains(&base));
+}
+
+/// Over IMAP a label's id comes of its name: made again, it has the same one.
+#[test]
+fn a_priority_label_made_again_with_the_same_id_keeps_the_conversations() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    // The fake numbers its labels: `Priority` gets the number it will be made again with,
+    // two on, past the sender's label.
+    let last = fake.create_label("Other").unwrap().id;
+    let last: usize = last.trim_start_matches("Label_").parse().unwrap();
+    let base = format!("Label_{}", last + 2);
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new(&base, "Priority"));
+    ask_labels(&nimbra, cx);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    delete(&fake, "Priority");
+    fake.relabel("ana", &[], &[&base]).unwrap();
+    fake.changes.lock().unwrap().threads = vec!["ana".into()];
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    ask_labels(&nimbra, cx);
+    assert_eq!(label_id(&fake, "Priority"), Some(base.clone()));
+    assert_eq!(priority(&nimbra, cx), ["ana"]);
+    assert!(fake.labels_of("ana").contains(&base));
 }
 
 #[test]

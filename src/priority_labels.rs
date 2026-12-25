@@ -19,6 +19,8 @@ pub(super) struct State {
     seen: Option<BTreeMap<String, Seen>>,
     /// The accounts whose senders were synced since the app opened.
     synced: HashSet<String>,
+    /// The accounts whose labels were listed since the last look at the rows.
+    listed: HashSet<String>,
     busy: HashSet<String>,
     /// Asked for while busy.
     again: HashSet<String>,
@@ -29,6 +31,7 @@ pub(super) struct State {
 impl State {
     pub(super) fn forget(&mut self, account: &str) {
         self.synced.remove(account);
+        self.listed.remove(account);
         self.busy.remove(account);
         self.again.remove(account);
     }
@@ -58,6 +61,9 @@ fn base_of(labels: &[mail::Label]) -> Option<String> {
 }
 
 struct Synced {
+    /// No `Priority` label was on the server: one made now is on no conversation, even
+    /// with the id the last one had (over IMAP it comes of the name).
+    gone: bool,
     base: Option<String>,
     plan: SenderPlan,
     /// The senders that have a label now.
@@ -73,6 +79,7 @@ fn sync_labels(
 ) -> anyhow::Result<Synced> {
     let labels = client.fresh_labels()?;
     let mut base = base_of(&labels);
+    let gone = base.is_none();
     let subs: BTreeMap<String, String> = labels
         .iter()
         .filter_map(|l| Some((sender_of(&l.name)?, l.id.clone())))
@@ -105,6 +112,7 @@ fn sync_labels(
         server.clear();
     }
     Ok(Synced {
+        gone,
         base,
         plan,
         server,
@@ -123,7 +131,7 @@ struct Push {
 
 impl Nimbra {
     pub(super) fn syncs_priority(&self, account: &str) -> bool {
-        self.kind_of(account) == Some(AccountKind::Gmail)
+        self.kind_of(account) == Some(AccountKind::Gmail) || self.gmail_imap(account)
     }
 
     fn seen_priority(&mut self) -> &mut BTreeMap<String, Seen> {
@@ -212,6 +220,7 @@ impl Nimbra {
 
     fn apply_priority_senders(&mut self, account: &str, synced: Synced, cx: &mut Context<Self>) {
         let Synced {
+            gone,
             base,
             plan,
             mut server,
@@ -219,6 +228,10 @@ impl Nimbra {
             deleted,
         } = synced;
         self.priority.sync.synced.insert(account.to_string());
+        self.priority.sync.listed.insert(account.to_string());
+        if gone {
+            self.forget_priority_base(account);
+        }
         self.learn_priority_base(account, base);
         let now = chrono::Utc::now().timestamp_millis();
         let mut changed = false;
@@ -241,6 +254,19 @@ impl Nimbra {
         if changed {
             self.save_priority_senders(cx);
         }
+    }
+
+    /// The `Priority` label was deleted: the listed conversations are off it too.
+    fn forget_priority_base(&mut self, account: &str) {
+        let last = self.seen_priority().get(account);
+        if let Some(last) = last.and_then(|seen| seen.base.clone()) {
+            for mail in &mut self.mails {
+                if mail.account.as_deref().is_none_or(|a| a == account) {
+                    mail.labels.retain(|l| *l != last);
+                }
+            }
+        }
+        self.learn_priority_base(account, None);
     }
 
     /// A `Priority` label other than last time's is on none of the conversations, so no
@@ -297,6 +323,10 @@ impl Nimbra {
     pub(super) fn sync_priority_rows(&mut self, cx: &mut Context<Self>) {
         let mut adopted: Vec<(ThreadKey, Option<Kept>)> = Vec::new();
         let mut pushes: HashMap<String, Vec<Push>> = HashMap::new();
+        let listed = std::mem::take(&mut self.priority.sync.listed);
+        // A label off a conversation may be `Priority` itself deleted, which removes
+        // nothing: the labels are listed first.
+        let mut unsure: HashSet<String> = HashSet::new();
         for mail in &self.mails {
             let account = self.account_of(mail);
             let sync = &self.priority.sync;
@@ -314,6 +344,11 @@ impl Nimbra {
             let has_label = base.is_some_and(|base| mail.labels.contains(base));
             let kept = self.priority.of(account, message_window::key(mail));
             let latest = mail.timestamp_ms;
+            let came_off = !has_label && kept.is_some_and(|kept| kept.labeled);
+            if came_off && !listed.contains(account) {
+                unsure.insert(account.to_string());
+                continue;
+            }
             match sync::conversation_step(kept, has_label, latest, &self.priority.senders) {
                 Step::Nothing => {}
                 Step::Adopt(record) => adopted.push((self.thread_key(mail), Some(record))),
@@ -335,7 +370,14 @@ impl Nimbra {
             cx.notify();
         }
         for (account, pushes) in pushes {
-            self.push_priority(account, pushes, cx);
+            if !unsure.contains(&account) {
+                self.push_priority(account, pushes, cx);
+            }
+        }
+        for account in unsure {
+            // Its rows wait for a sync that works.
+            self.priority.sync.synced.remove(&account);
+            self.sync_priority_senders(account, cx);
         }
     }
 
