@@ -317,7 +317,9 @@ impl Nimbra {
 
     /// The commands, mailboxes and labels `query` finds, and a search of mail for it.
     fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
-        let open = !self.targets().is_empty() && !self.in_scheduled();
+        // A lit group's row is no conversation's: what is open is not what is aimed at.
+        let open =
+            self.group_cursor.is_none() && !self.targets().is_empty() && !self.in_scheduled();
         let folders = self.targets_in_folders();
         let ai_on = crate::ai::settings::load().ready();
         let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {
@@ -369,8 +371,7 @@ impl Nimbra {
                     }
                     "mark-priority" => (t!("actions-menu-mark-priority"), PaletteRun::Command(id)),
                     "prioritize-sender" => {
-                        let (from, _) = self.sender_to_prioritize()?;
-                        let on = self.is_priority_sender(&from.address);
+                        let (from, on) = self.priority_sender_at(self.selected)?;
                         let name = short(from.label(), 32);
                         let said = if on {
                             t!("actions-menu-unprioritize-name", name = name)

@@ -336,7 +336,7 @@ fn all_mail_done_trash_and_spam_group_senders_and_no_other_mailbox_does() {
 }
 
 #[test]
-fn the_keys_stop_on_a_group_and_act_on_all_of_it() {
+fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
     let fake = inbox_of(
         "me@example.com",
         &[
@@ -354,7 +354,9 @@ fn the_keys_stop_on_a_group_and_act_on_all_of_it() {
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["ann", "[news@linear.app ×2]", "bob"]);
-    // The reader keeps what was open, and nothing is read.
+    // The reader keeps what was open, nothing is read, and a key that acts does nothing.
+    cx.simulate_keystrokes("e backspace s x u h v");
+    cx.run_until_parked();
     assert_eq!(rows(&nimbra, cx), ["ann", "n1*", "n2*", "bob"]);
     assert!(fake.asked().is_empty(), "{:?}", fake.asked());
     cx.simulate_keystrokes("j");
@@ -363,27 +365,6 @@ fn the_keys_stop_on_a_group_and_act_on_all_of_it() {
     cx.simulate_keystrokes("k k");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["[ann]", "news@linear.app ×2", "bob"]);
-}
-
-#[test]
-fn a_key_that_acts_on_a_group_takes_all_of_it_and_leaves_what_is_open() {
-    let fake = inbox_of(
-        "me@example.com",
-        &[
-            ("ann", "ann@example.com"),
-            ("n1*", "news@linear.app"),
-            ("n2*", "news@linear.app"),
-            ("bob", "bob@example.com"),
-        ],
-    );
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
-    group(&nimbra, cx, true);
-    open_the_top(cx);
-    cx.simulate_keystrokes("j e");
-    cx.run_until_parked();
-    assert_eq!(rows(&nimbra, cx), ["ann", "bob"]);
-    assert_eq!(shown(&nimbra, cx), ["[ann]", "bob"]);
 }
 
 #[test]
@@ -414,32 +395,6 @@ fn a_row_dragged_while_a_group_is_lit_goes_alone() {
     });
     cx.run_until_parked();
     assert_eq!(rows(&nimbra, cx), ["ann", "n1", "n2"]);
-}
-
-#[test]
-fn a_dragged_group_takes_all_of_it_where_it_is_dropped() {
-    let fake = inbox_of(
-        "me@example.com",
-        &[
-            ("ann", "ann@example.com"),
-            ("n1", "news@linear.app"),
-            ("n2", "news@linear.app"),
-        ],
-    );
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
-    group(&nimbra, cx, true);
-    open_the_top(cx);
-    cx.update(|window, cx| {
-        nimbra.update(cx, |n, cx| {
-            let lead = n.sender_groups_in(&n.shown_rows())[0].rows[0];
-            let group = n.group_led_by(lead).expect("its group");
-            let dragged = n.dragged_group(&group, false).expect("its card");
-            n.drop_threads(&dragged, View::Trash, None, window, cx)
-        })
-    });
-    cx.run_until_parked();
-    assert_eq!(rows(&nimbra, cx), ["ann"]);
 }
 
 #[test]
@@ -1371,54 +1326,38 @@ fn popup(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<Po
     })
 }
 
-fn items(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
-    popup(nimbra, cx).expect("a menu").2
-}
-
-/// A right-click on the first group's row.
-fn right_click_group(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
-    cx.update(|window, cx| {
-        nimbra.update(cx, |n, cx| {
-            let newest = n.sender_groups_in(&n.shown_rows())[0].rows[0];
-            n.open_sender_group_menu(newest, gpui::point(px(40.), px(80.)), window, cx)
-        })
-    });
+#[test]
+fn a_groups_row_has_no_menu() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
+    group(&nimbra, cx, true);
+    let row = cx.debug_bounds("group-row").expect("the group's row");
+    cx.simulate_mouse_down(row.center(), MouseButton::Right, gpui::Modifiers::default());
     cx.run_until_parked();
-}
-
-#[test]
-fn a_groups_row_has_a_rows_actions() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
-    group(&nimbra, cx, true);
-    right_click_group(&nimbra, cx);
-    assert_eq!(
-        items(&nimbra, cx),
-        [
-            "Mark as unread",
-            "Mark as priority",
-            "Star",
-            "✓ Mark done",
-            "Move to",
-            "Prioritize Sender n2",
-            "Mail from news@linear.app",
-            "Report spam",
-            "Move to trash",
-        ]
-    );
-}
-
-#[test]
-fn shift_f10_on_a_groups_row_opens_its_menu() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
-    group(&nimbra, cx, true);
+    assert!(popup(&nimbra, cx).is_none());
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx)[0], "[news@linear.app ×2]");
     cx.simulate_keystrokes("shift-f10");
     cx.run_until_parked();
-    let (menu, _, labels) = popup(&nimbra, cx).expect("its menu");
-    assert!(matches!(menu, Menu::SenderGroup(_)));
-    assert!(labels.iter().any(|l| l == "Move to trash"), "{labels:?}");
+    assert!(popup(&nimbra, cx).is_none());
+}
+
+#[test]
+fn the_palette_on_a_groups_row_offers_nothing_for_a_conversation() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[mixed()]);
+    group(&nimbra, cx, true);
+    cx.simulate_keystrokes("j j k");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx)[0], "[news@linear.app ×2]");
+    cx.simulate_keystrokes("cmd-k");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.palette);
+        assert!(!n.palette_rows.iter().any(|r| matches!(
+            r.run,
+            super::palette::PaletteRun::MoveMode | super::palette::PaletteRun::Labels
+        )));
+    });
 }

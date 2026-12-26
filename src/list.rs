@@ -1556,9 +1556,8 @@ impl Nimbra {
                                     ring.blend(hover)
                                 };
                                 let buttons = self.row_buttons(i, m.unread, m.starred);
-                                d.relative().child(
-                                    self.quick_strip(t, i, false, buttons, strip, listening, cx),
-                                )
+                                d.relative()
+                                    .child(self.quick_strip(t, i, buttons, strip, listening, cx))
                             }),
                     )
                     .children(under)
@@ -2175,17 +2174,15 @@ impl Nimbra {
                                     striped,
                                     lit: lit_group == Some(i),
                                 };
-                                match groups.iter().find(|g| g.rows[0] == i) {
-                                    Some(group) => {
-                                        let row = self
-                                            .group_row(t, group, look, spoken, cx)
+                                let group = groups.iter().find(|g| g.rows[0] == i);
+                                div()
+                                    .children(group.map(|group| {
+                                        self.group_row(t, group, look, spoken, cx)
                                             .when(edged && *slot == target_slot, |row| {
                                                 row.child(crate::ui::focus_edge(t, ROW_RADIUS))
-                                            });
-                                        self.swipe_row(t, i, row, window, cx)
-                                    }
-                                    None => div().into_any_element(),
-                                }
+                                            })
+                                    }))
+                                    .into_any_element()
                             }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
@@ -4249,13 +4246,11 @@ const QUICK_FADE: f32 = 24.;
 
 impl Nimbra {
     /// The quick actions of the row at `i`, over its right end on `strip`, the row's own
-    /// colour. A group's (`group`) act on every conversation it holds.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn quick_strip(
+    /// colour.
+    fn quick_strip(
         &self,
         t: &Theme,
         i: usize,
-        group: bool,
         buttons: Vec<(RowButton, &'static str, SharedString, SharedString)>,
         strip: Hsla,
         listening: bool,
@@ -4324,7 +4319,7 @@ impl Nimbra {
                                         gpui::AccessibleAction::Click,
                                         move |_, window, cx| {
                                             this.update(cx, |this, cx| {
-                                                this.press_quick(group, i, button, None, window, cx)
+                                                this.press_row_button(i, button, None, window, cx)
                                             })
                                             .ok();
                                         },
@@ -4334,8 +4329,7 @@ impl Nimbra {
                             .on_click(cx.listener(
                                 move |this, event: &gpui::ClickEvent, window, cx| {
                                     cx.stop_propagation();
-                                    this.press_quick(
-                                        group,
+                                    this.press_row_button(
                                         i,
                                         button,
                                         Some(event.position()),
@@ -4346,40 +4340,6 @@ impl Nimbra {
                             ))
                     })),
             )
-    }
-
-    /// A quick action pressed on a row, a group's (`group`) or a conversation's.
-    fn press_quick(
-        &mut self,
-        group: bool,
-        i: usize,
-        button: RowButton,
-        at: Option<gpui::Point<gpui::Pixels>>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !group {
-            return self.press_row_button(i, button, at, window, cx);
-        }
-        if !self.light_group_of(i, cx) {
-            return;
-        }
-        let action = match button {
-            RowButton::Done => RowAction::Done,
-            RowButton::Read => RowAction::MarkRead,
-            RowButton::Star => RowAction::Star,
-            RowButton::Trash => RowAction::Trash,
-            RowButton::Spam => RowAction::ReportSpam,
-            RowButton::Snooze => return self.open_snooze(at, window, cx),
-            RowButton::Remind => {
-                if let Some(choice) = Self::snooze_choices().into_iter().find(|c| c.no_reply) {
-                    self.snooze(choice, cx);
-                }
-                return;
-            }
-        };
-        // Read and Star turn all of them one way, as the keys do.
-        self.picked_action(action, cx);
     }
 
     /// Whether the list has the keyboard for a screen reader: its pane is the one the keys
@@ -4497,7 +4457,7 @@ impl Nimbra {
     /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
     /// Appearance chose them, each with its icon, tooltip and key: only those that apply
     /// to it where it is.
-    pub(super) fn row_buttons(
+    fn row_buttons(
         &self,
         i: usize,
         unread: bool,

@@ -234,8 +234,8 @@ impl Nimbra {
                 }
             }
             Pane::List => {
-                if let Some(newest) = self.lit_group_row() {
-                    self.open_sender_group_menu_by_keys(newest, window, cx);
+                // A group's row has no menu.
+                if self.group_cursor.is_some() {
                     return;
                 }
                 let index = self.selected;
@@ -255,27 +255,6 @@ impl Nimbra {
     ) {
         let at = menu_place(Keyed::Row(index), window);
         self.open_row_menu(index, at, window, cx);
-        self.light_first_item(cx);
-    }
-
-    /// The newest conversation of the group whose row the keys are on.
-    fn lit_group_row(&self) -> Option<usize> {
-        let lit = self.group_cursor.as_ref()?;
-        self.sender_groups_in(&self.shown_rows())
-            .iter()
-            .find(|group| group.entry == *lit)
-            .map(|group| group.rows[0])
-    }
-
-    /// A group's row's menu, from a key or a screen reader, at the row.
-    pub(super) fn open_sender_group_menu_by_keys(
-        &mut self,
-        newest: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let at = menu_place(Keyed::Row(newest), window);
-        self.open_sender_group_menu(newest, at, window, cx);
         self.light_first_item(cx);
     }
 

@@ -210,34 +210,25 @@ impl Nimbra {
 pub(super) enum OnStart {
     /// The first group, as its own list.
     Group,
-    /// The first group's right-click menu.
-    GroupMenu,
 }
 
 impl OnStart {
     pub(super) fn of(screen: &str) -> Option<Self> {
         Some(match screen {
             "grouped-open" => Self::Group,
-            "grouped-menu" => Self::GroupMenu,
             _ => return None,
         })
     }
 }
 
 impl Nimbra {
-    pub(super) fn open_on_start(
-        &mut self,
-        opens: OnStart,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn open_on_start(&mut self, opens: OnStart, cx: &mut Context<Self>) {
         let groups = self.sender_groups_in(&self.shown_rows());
         let Some(first) = groups.first() else {
             return;
         };
         match opens {
             OnStart::Group => self.open_group(&first.entry, false, cx),
-            OnStart::GroupMenu => self.open_sender_group_menu_by_keys(first.rows[0], window, cx),
         }
     }
 }

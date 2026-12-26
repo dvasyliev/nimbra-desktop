@@ -147,7 +147,7 @@ fn list(nimbra: &mut Nimbra, window: &mut Window, cx: &mut Context<Nimbra>) -> A
 /// Beside the list: what is picked, the open conversation, or the pane waiting for one.
 fn reader(nimbra: &mut Nimbra, _: &mut Window, cx: &mut Context<Nimbra>) -> AnyElement {
     let t = nimbra.theme();
-    let pane = if nimbra.in_empty_space() {
+    if nimbra.in_empty_space() {
         nimbra.empty_space_pane(&t, false)
     } else if nimbra.picked.len() >= 2 {
         nimbra.bulk_pane(&t, cx).into_any_element()
@@ -155,19 +155,7 @@ fn reader(nimbra: &mut Nimbra, _: &mut Window, cx: &mut Context<Nimbra>) -> AnyE
         nimbra.idle_pane(&t).into_any_element()
     } else {
         nimbra.with_held(|nimbra| nimbra.reading(&t, cx).into_any_element())
-    };
-    // A press here is for what is shown, no longer for a group lit in the list.
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .capture_any_mouse_down(cx.listener(|nimbra, _, _, cx| {
-            if nimbra.group_cursor.take().is_some() {
-                cx.notify();
-            }
-        }))
-        .child(pane)
-        .into_any_element()
+    }
 }
 
 impl Nimbra {

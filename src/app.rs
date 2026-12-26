@@ -202,8 +202,6 @@ pub use spaces::GoSpace;
 #[path = "sample_spaces.rs"]
 mod sample_spaces;
 // The inbox with senders grouped: one row for all of a sender's conversations.
-#[path = "group_actions.rs"]
-mod group_actions;
 #[path = "group_row.rs"]
 mod group_row;
 #[path = "grouped_list.rs"]
@@ -1939,7 +1937,7 @@ pub struct Nimbra {
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
     more_on_start: bool,
-    /// NIMBRA_SCREEN=grouped-open or grouped-menu: what of a group opens once the window
+    /// NIMBRA_SCREEN=grouped-open: the first group opens once the window
     /// is drawn.
     grouped_on_start: Option<open_group::OnStart>,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
@@ -5999,7 +5997,7 @@ impl Nimbra {
             // Once the list and the message are drawn: a menu opens at what it is for.
             cx.spawn_in(window, async move |this, cx| {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                this.update_in(cx, |this, window, cx| this.open_on_start(opens, window, cx))
+                this.update_in(cx, |this, _, cx| this.open_on_start(opens, cx))
                     .ok();
             })
             .detach();
@@ -6463,7 +6461,7 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
-                if !this.palette && this.aim_many(cx) {
+                if !this.palette && this.aim(cx) {
                     this.mark_done(cx)
                 }
             }))
@@ -6492,35 +6490,32 @@ impl Nimbra {
                 cx.listener(|this, _: &ToggleFullCompose, _, cx| this.toggle_compose_window(cx)),
             )
             .on_action(cx.listener(|this, _: &ToggleStar, _, cx| {
-                if this.aim_many(cx) {
+                if this.aim(cx) {
                     this.toggle_star(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {
-                if this.aim_many(cx) {
+                if this.aim(cx) {
                     this.toggle_unread(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkPriority, _, cx| {
-                if this.aim_many(cx) {
+                if this.aim(cx) {
                     this.toggle_priority(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &PrioritizeSender, _, cx| {
-                if this.aim_many(cx)
-                    && let Some((from, row)) = this.sender_to_prioritize()
-                {
-                    let on = !this.is_priority_sender(&from.address);
-                    this.set_priority_sender(&from, Some(row), on, cx);
+                if this.aim(cx) {
+                    this.toggle_priority_sender(this.selected, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &Trash, _, cx| {
-                if !this.palette && this.aim_many(cx) {
+                if !this.palette && this.aim(cx) {
                     this.trash(cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &ReportSpam, _, cx| {
-                if !this.palette && this.aim_many(cx) {
+                if !this.palette && this.aim(cx) {
                     this.report_spam(cx)
                 }
             }))
@@ -6567,17 +6562,14 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
-                if !this.palette
-                    && !this.visible().is_empty()
-                    && !this.modal_open()
-                    && this.aim_many(cx)
+                if !this.palette && !this.visible().is_empty() && !this.modal_open() && this.aim(cx)
                 {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &MoveTo, _, cx| {
-                if !this.palette && this.aim_many(cx) {
+                if !this.palette && this.aim(cx) {
                     this.open_palette(palette::PaletteMode::Move, cx);
                 }
             }))
@@ -6589,7 +6581,7 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
-                if !this.palette && this.aim_many(cx) && !this.targets_in_folders() {
+                if !this.palette && this.aim(cx) && !this.targets_in_folders() {
                     this.toggle_menu(Menu::Labels, window, cx);
                 }
             }))

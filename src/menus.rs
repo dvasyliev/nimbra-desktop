@@ -93,9 +93,6 @@ pub(super) enum RowAction {
     /// The thread's sender a priority sender, or no longer one.
     Prioritize,
     Unprioritize,
-    /// The same for one of a group's senders (`group_senders`), by their place there.
-    PrioritizeFrom(u8),
-    UnprioritizeFrom(u8),
     Done,
     MoveToInbox,
     Trash,
@@ -125,12 +122,8 @@ impl RowAction {
             RowAction::MarkPriority => ("zap", t!("actions-menu-mark-priority")),
             RowAction::RemovePriority => ("zap", t!("actions-menu-remove-priority")),
             // Said with the sender's name in the menu.
-            RowAction::Prioritize | RowAction::PrioritizeFrom(_) => {
-                ("zap", t!("shortcuts-action-prioritize-sender"))
-            }
-            RowAction::Unprioritize | RowAction::UnprioritizeFrom(_) => {
-                ("zap", t!("shortcuts-action-prioritize-sender"))
-            }
+            RowAction::Prioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
+            RowAction::Unprioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -155,10 +148,7 @@ impl RowAction {
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
             RowAction::MarkPriority | RowAction::RemovePriority => "mark-priority",
-            RowAction::Prioritize
-            | RowAction::Unprioritize
-            | RowAction::PrioritizeFrom(_)
-            | RowAction::UnprioritizeFrom(_) => "prioritize-sender",
+            RowAction::Prioritize | RowAction::Unprioritize => "prioritize-sender",
             RowAction::Trash => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
@@ -190,7 +180,7 @@ impl Menu {
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
-            Menu::Row(_) | Menu::SenderGroup(_) => t!("actions-menu-conversation-a11y"),
+            Menu::Row(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Template => t!("compose-templates"),
@@ -229,8 +219,6 @@ pub(super) enum Menu {
     EveryLabel(usize),
     /// The right-click menu of a row in the list (by index into the loaded threads).
     Row(usize),
-    /// The right-click menu of a grouped sender's row, by its newest conversation's index.
-    SenderGroup(usize),
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
@@ -2029,7 +2017,7 @@ impl MenuPopup {
     fn light(&mut self, index: usize, cx: &mut Context<Self>) {
         self.active = Some(index);
         cx.notify();
-        if matches!(self.menu, Menu::Row(_) | Menu::SenderGroup(_)) {
+        if matches!(self.menu, Menu::Row(_)) {
             let owner = self.owner.clone();
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SUB_DELAY).await;
@@ -2075,7 +2063,7 @@ impl MenuPopup {
             .owner
             .upgrade()
             .and_then(|o| o.read(cx).sub_menu().is_some().then(|| o.read(cx).sub_box))
-            .filter(|_| matches!(self.menu, Menu::Row(_) | Menu::SenderGroup(_)) && from != to)
+            .filter(|_| matches!(self.menu, Menu::Row(_)) && from != to)
         else {
             return false;
         };
@@ -2828,10 +2816,7 @@ impl Nimbra {
         if just_dismissed && beside.is_none() {
             return;
         }
-        if matches!(
-            menu,
-            Menu::More | Menu::Message(_) | Menu::Row(_) | Menu::SenderGroup(_)
-        ) {
+        if matches!(menu, Menu::More | Menu::Message(_) | Menu::Row(_)) {
             self.more_from = Some(window.window_handle());
             // A message window shows its own design or the reader on its own: it says
             // which (`MessageWindow::on_thread`), from inside its own update.
@@ -2841,7 +2826,6 @@ impl Nimbra {
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
-            Menu::SenderGroup(newest) => Some(self.meant_for(&self.row_menu_rows(newest))),
             Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) => {
                 Some(self.meant_for(&self.targets()))
             }
@@ -3151,10 +3135,7 @@ impl Nimbra {
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
             }
-            Menu::Row(index) | Menu::SenderGroup(index) => {
-                let group = matches!(menu, Menu::SenderGroup(_))
-                    .then(|| self.group_led_by(index))
-                    .flatten();
+            Menu::Row(index) => {
                 let rows = self.row_menu_rows(index);
                 let Some(mails) = rows
                     .iter()
@@ -3209,17 +3190,6 @@ impl Nimbra {
                 let sender = (!many && self.mailbox.base() != View::Drafts)
                     .then(|| self.priority_sender_at(index))
                     .flatten();
-                let senders = group
-                    .as_ref()
-                    .map(|group| self.group_senders(group))
-                    .unwrap_or_default();
-                for (n, (from, _)) in senders.iter().enumerate() {
-                    actions.push(if self.is_priority_sender(&from.address) {
-                        RowAction::UnprioritizeFrom(n as u8)
-                    } else {
-                        RowAction::PrioritizeFrom(n as u8)
-                    });
-                }
                 if let Some((_, on)) = &sender {
                     actions.push(if *on {
                         RowAction::Unprioritize
@@ -3238,13 +3208,9 @@ impl Nimbra {
                         let own = self.own_addresses(self.account_of(mail));
                         super::finder::related_person(&mail.row, &own).map(str::to_string)
                     })
-                    .flatten()
-                    // A group is found by its address.
-                    .or_else(|| group.as_ref().map(|group| group.entry.clone()));
+                    .flatten();
                 if person.is_some() {
                     actions.push(RowAction::Find(super::finder::Related::From));
-                }
-                if person.is_some() && !many {
                     actions.push(RowAction::Find(super::finder::Related::With));
                 }
                 if !many
@@ -3302,29 +3268,6 @@ impl Nimbra {
                                         name = short(from.label(), 32)
                                     ),
                                 ),
-                                (
-                                    RowAction::PrioritizeFrom(n) | RowAction::UnprioritizeFrom(n),
-                                    _,
-                                ) => {
-                                    let (from, _) = &senders[*n as usize];
-                                    // Two of one name are told apart by their addresses.
-                                    let twice = senders
-                                        .iter()
-                                        .filter(|(p, _)| p.label() == from.label())
-                                        .count()
-                                        > 1;
-                                    let name = if twice {
-                                        short(&from.address, 32)
-                                    } else {
-                                        short(from.label(), 32)
-                                    };
-                                    let said = if matches!(action, RowAction::PrioritizeFrom(_)) {
-                                        t!("actions-menu-prioritize-name", name = name)
-                                    } else {
-                                        t!("actions-menu-unprioritize-name", name = name)
-                                    };
-                                    ("zap", said)
-                                }
                                 _ => action.label(),
                             },
                         };
@@ -3553,7 +3496,6 @@ impl Nimbra {
             }
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
-            | Menu::SenderGroup(_)
             | Menu::Labels
             | Menu::MoveTo
             | Menu::Label(_)
@@ -3588,7 +3530,7 @@ impl Nimbra {
             ),
             None => (left, top),
         };
-        if matches!(menu, Menu::Row(_) | Menu::SenderGroup(_)) {
+        if matches!(menu, Menu::Row(_)) {
             self.row_box = (left, top, width);
         }
         // A menu under its button stays inside the window, however narrow.
@@ -3623,7 +3565,7 @@ impl Nimbra {
         let display_id = crate::popup::display_of(window, cx);
         let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
         // A row's menu: the keys of what its items do, for a screen reader.
-        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_) | Menu::SenderGroup(_)) {
+        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_)) {
             self.row_actions.iter().map(|a| a.key()).collect()
         } else {
             Vec::new()
@@ -4653,7 +4595,7 @@ impl Nimbra {
                 }
                 None => {}
             },
-            (Menu::Row(_) | Menu::SenderGroup(_), index) => {
+            (Menu::Row(_), index) => {
                 let Some(action) = self.row_actions.get(index).copied() else {
                     return;
                 };
@@ -4753,25 +4695,9 @@ impl Nimbra {
         self.toggle_menu(Menu::Row(index), window, cx);
     }
 
-    /// Opens the right-click menu for a grouped sender's row, by its newest conversation.
-    pub(super) fn open_sender_group_menu(
-        &mut self,
-        newest: usize,
-        at: gpui::Point<gpui::Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.menu_at = (from_screen(at.x), from_screen(at.y));
-        self.menu_dismissed = None;
-        self.light_group_of(newest, cx);
-        self.toggle_menu(Menu::SenderGroup(newest), window, cx);
-    }
-
     /// What a row's right-click menu acts on: every picked one when it is one of them.
     fn row_menu_rows(&self, index: usize) -> Vec<usize> {
-        if let Some(group) = self.lit_group().filter(|g| g.rows[0] == index) {
-            group.rows
-        } else if self.picked.len() > 1 && self.picked.contains(&index) {
+        if self.picked.len() > 1 && self.picked.contains(&index) {
             self.targets()
         } else {
             vec![index]
@@ -4825,7 +4751,7 @@ impl Nimbra {
     }
 
     /// Runs one action from a picked row's right-click menu on all of them.
-    pub(super) fn picked_action(&mut self, action: RowAction, cx: &mut Context<Self>) {
+    fn picked_action(&mut self, action: RowAction, cx: &mut Context<Self>) {
         match action {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
@@ -4833,18 +4759,10 @@ impl Nimbra {
             RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
             RowAction::MarkPriority | RowAction::RemovePriority => self.toggle_priority(cx),
-            RowAction::PrioritizeFrom(n) | RowAction::UnprioritizeFrom(n) => {
-                self.toggle_group_sender(n as usize, cx)
-            }
-            // A group's Find is by its address.
-            RowAction::Find(related) => {
-                if let Some(group) = self.lit_group() {
-                    self.find_related(group.rows[0], related, cx)
-                }
-            }
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
+            | RowAction::Find(_)
             | RowAction::Prioritize
             | RowAction::Unprioritize
             | RowAction::Note(_)
@@ -4890,8 +4808,6 @@ impl Nimbra {
             RowAction::Prioritize | RowAction::Unprioritize => {
                 self.toggle_priority_sender(row, cx);
             }
-            // A group's row's alone (`picked_action`).
-            RowAction::PrioritizeFrom(_) | RowAction::UnprioritizeFrom(_) => {}
             RowAction::OpenInGmail => self.open_in_gmail_at(row, cx),
             RowAction::CopyLink => {
                 let id = self.mails.get(row).and_then(|m| m.message_id());
@@ -5639,7 +5555,6 @@ impl Nimbra {
         Some(match menu {
             // These menus only exist as pop-up windows.
             Menu::Row(_)
-            | Menu::SenderGroup(_)
             | Menu::MoveTo
             | Menu::Label(_)
             | Menu::EveryLabel(_)

@@ -697,11 +697,6 @@ impl Nimbra {
         if let Some(rows) = &self.targets_for {
             return rows.clone();
         }
-        if self.picked.is_empty()
-            && let Some(group) = self.lit_group()
-        {
-            return group.rows;
-        }
         let visible = self.visible();
         if self.picked.is_empty() {
             visible
@@ -2789,7 +2784,7 @@ impl Nimbra {
     ) -> super::mailbox::Over {
         self.menu = None;
         let aside = self.aside();
-        if aside.is_none() && self.acts_on_many() {
+        if aside.is_none() && self.picked.len() >= 2 {
             return self.label_picked(label_id, say, cx);
         }
         let index = aside.unwrap_or(self.selected);
