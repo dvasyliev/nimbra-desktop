@@ -2147,6 +2147,7 @@ pub struct Nimbra {
     /// The kept mail may have more or fewer of them by now; and one reading at a time.
     groups_due: bool,
     reading_groups: bool,
+    frame_entries: grouped_list::FrameEntries,
     /// Where the composer opens, as last left (`composer_place.rs`).
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
@@ -2949,6 +2950,7 @@ impl Nimbra {
             group_mail_for: None,
             groups_due: false,
             reading_groups: false,
+            frame_entries: Default::default(),
             priority: prioritizing::Priority::load(&screen),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
@@ -6185,6 +6187,8 @@ impl Nimbra {
         self.tend_unlisted(cx);
         self.tend_groups(cx);
         self.tend_priority(cx);
+        // After what tends the mail: from here on it is only drawn.
+        self.keep_groups_for_frame(cx);
         // Infinite list: the next page starts loading a few screens before the end of the
         // list (or straight away when the list does not fill the pane yet), and one page is
         // kept ahead: a page that lands within that reach asks for the next one. A check

@@ -6,7 +6,9 @@
 use super::list::Slot;
 use super::*;
 use nimbra_core::mailstore::MailStore;
+use std::cell::RefCell;
 use std::collections::HashSet;
+use std::rc::Rc;
 
 /// A grouped sender's conversations in the list, two or more, in its order (newest first).
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +20,11 @@ pub(super) struct SenderGroup {
 
 /// What the groups' kept mail was read for: the account session, and whether mail is grouped.
 pub(super) type ReadFor = (u64, bool);
+
+/// Whom each row is with (`None`: it shares no row), by its place in `mails`, as far as
+/// asked while a frame is drawn, which asks many times over. Off between frames, so none of
+/// it outlives a change to the mail.
+pub(super) type FrameEntries = RefCell<Option<Vec<Option<Option<Rc<str>>>>>>;
 
 /// How many conversations of a mailbox are looked through for its groups, and at a time.
 const LOOK_THROUGH: usize = 20_000;
@@ -61,17 +68,18 @@ impl Nimbra {
 
     /// `sender_groups_in`, whether or not a group is open.
     fn groups_among(&self, rows: &[usize]) -> Vec<SenderGroup> {
+        let entries = self.entries_among(rows);
         let mut groups: Vec<SenderGroup> = Vec::new();
-        let mut at: HashMap<String, usize> = HashMap::new();
-        for (i, entry) in self.entries_among(rows) {
-            let at = *at.entry(entry).or_insert_with_key(|entry| {
+        let mut at: HashMap<&str, usize> = HashMap::new();
+        for (i, entry) in entries.iter() {
+            let at = *at.entry(entry).or_insert_with(|| {
                 groups.push(SenderGroup {
-                    entry: entry.clone(),
+                    entry: entry.to_string(),
                     rows: Vec::new(),
                 });
                 groups.len() - 1
             });
-            groups[at].rows.push(i);
+            groups[at].rows.push(*i);
         }
         groups.retain(|g| g.rows.len() >= 2);
         groups
@@ -85,35 +93,63 @@ impl Nimbra {
                 .filter(|&i| self.is_priority(&self.mails[i]))
                 .collect();
         }
-        let of_entry = self.entries_among(rows).into_iter();
-        of_entry
-            .filter(|(_, e)| e == entry)
-            .map(|(i, _)| i)
-            .collect()
+        let entries = self.entries_among(rows);
+        let of_entry = entries.iter().filter(|(_, e)| **e == *entry);
+        of_entry.map(|(i, _)| *i).collect()
+    }
+
+    /// Until what is being drawn is done, `entry_at` works each row out once.
+    pub(super) fn keep_groups_for_frame(&self, cx: &mut Context<Self>) {
+        if self.frame_entries.borrow().is_some() {
+            return;
+        }
+        *self.frame_entries.borrow_mut() = Some(vec![None; self.mails.len()]);
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            this.update(cx, |this, _| *this.frame_entries.borrow_mut() = None)
+                .ok();
+        });
     }
 
     /// Those of `rows` that can share a row, each with whom it is with.
-    fn entries_among(&self, rows: &[usize]) -> Vec<(usize, String)> {
-        let mut found = Vec::new();
+    fn entries_among(&self, rows: &[usize]) -> Vec<(usize, Rc<str>)> {
         if !self.look.group_by_sender || !groups_senders(self.mailbox) {
-            return found;
+            return Vec::new();
         }
         let mut own: HashMap<&str, Vec<String>> = HashMap::new();
-        for &i in rows {
-            let mail = &self.mails[i];
-            // Only an inbox and a label have sections to stand in.
-            if has_sections(self.mailbox) && self.section_at(i) != list::Section::Rest {
-                continue;
-            }
-            let account = self.account_of(mail);
-            let own = own
-                .entry(account)
-                .or_insert_with(|| self.own_addresses(account));
-            if let Some(entry) = entry_of(&mail.row, own) {
-                found.push((i, entry));
-            }
+        rows.iter()
+            .filter_map(|&i| Some((i, self.entry_at(i, &mut own)?)))
+            .collect()
+    }
+
+    /// Whom the conversation in row `i` is with, when it can share a row; `own`, each
+    /// account's addresses once read.
+    pub(super) fn entry_at<'a>(
+        &'a self,
+        i: usize,
+        own: &mut HashMap<&'a str, Vec<String>>,
+    ) -> Option<Rc<str>> {
+        let kept = self.frame_entries.borrow();
+        if let Some(entry) = kept.as_ref().and_then(|rows| rows.get(i)?.clone()) {
+            return entry;
         }
-        found
+        drop(kept);
+        // Only an inbox and a label have sections to stand in.
+        let entry = (!has_sections(self.mailbox) || self.section_at(i) == list::Section::Rest)
+            .then(|| {
+                let account = self.account_of(&self.mails[i]);
+                let own = own
+                    .entry(account)
+                    .or_insert_with(|| self.own_addresses(account));
+                entry_of(&self.mails[i].row, own).map(Rc::from)
+            })
+            .flatten();
+        if let Some(kept) = self.frame_entries.borrow_mut().as_mut()
+            && let Some(slot) = kept.get_mut(i)
+        {
+            *slot = Some(entry.clone());
+        }
+        entry
     }
 
     /// The conversations with a row of their own: `shown_rows` without those in a group. Only
@@ -331,7 +367,7 @@ impl Nimbra {
         };
         kept.iter().any(|mail| {
             let own = self.own_addresses(self.account_of(mail));
-            entry_of(&mail.row, &own).as_ref() == Some(&entry)
+            entry_of(&mail.row, &own).is_some_and(|with| *with == *entry)
         })
     }
 

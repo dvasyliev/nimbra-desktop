@@ -1361,3 +1361,23 @@ fn the_palette_on_a_groups_row_offers_nothing_for_a_conversation() {
         )));
     });
 }
+
+#[test]
+fn whom_a_row_is_with_is_worked_out_once_a_frame() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, true);
+    let with = |nimbra: &Nimbra| nimbra.entry_at(0, &mut HashMap::new()).unwrap();
+    let kept = nimbra.update(cx, |nimbra, cx| {
+        nimbra.keep_groups_for_frame(cx);
+        let first = with(nimbra);
+        assert!(std::rc::Rc::ptr_eq(&first, &with(nimbra)));
+        first
+    });
+    cx.run_until_parked();
+    // Nothing is kept past the frame: a change to the mail shows in the next one.
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(!std::rc::Rc::ptr_eq(&kept, &with(nimbra)));
+    });
+}
