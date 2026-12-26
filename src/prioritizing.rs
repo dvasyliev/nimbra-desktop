@@ -51,6 +51,13 @@ impl Priority {
         self.kept.get(account)?.get(key)
     }
 
+    /// Whether a conversation of `account` is in Priority, or was labeled so.
+    pub(super) fn any_held(&self, account: &str) -> bool {
+        let kept = self.kept.get(account).into_iter().flatten();
+        kept.into_iter()
+            .any(|(_, kept)| kept.labeled || kept.holds(&self.senders))
+    }
+
     /// The conversations of `account` in Priority, by their key.
     pub(super) fn held(&self, account: &str) -> HashSet<String> {
         let kept = self.kept.get(account).into_iter().flatten();

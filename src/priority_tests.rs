@@ -24,6 +24,8 @@ fn settle(cx: &mut gpui::VisualTestContext) {
 fn mail_from(id: &str, from: &str, at: i64) -> mail::Summary {
     let mut thread = Fake::thread(id, &["INBOX"], at);
     thread.sender_address = from.into();
+    // The fake's search matches the subject.
+    thread.subject = format!("{id} from:{from}");
     thread.people = vec![mail::Met {
         from: person(from),
         ..Default::default()
@@ -682,7 +684,9 @@ fn a_sender_removed_in_one_account_goes_from_both() {
     let mut app = gpui::TestAppContext::single();
     let fakes = [Fake::new("me@example.com"), Fake::new("two@example.com")];
     let now = chrono::Utc::now().timestamp_millis();
-    fakes[0].add(mail_from("ana", "ana@example.com", now - 60_000));
+    for fake in &fakes {
+        fake.add(mail_from("ana", "ana@example.com", now - 60_000));
+    }
     let (_one, nimbra, cx) = launched_with_gmail(&mut app, &fakes);
     settle(cx);
     prioritize(&nimbra, cx, "ana", true);
@@ -694,6 +698,47 @@ fn a_sender_removed_in_one_account_goes_from_both() {
     assert!(!is_sender(&nimbra, cx, "ana@example.com"));
     assert!(label_id(&fakes[0], ANA).is_none());
     assert!(label_id(&fakes[1], ANA).is_none());
+}
+
+#[test]
+fn a_sender_with_no_mail_in_an_account_gets_no_label_there() {
+    let mut app = gpui::TestAppContext::single();
+    let fakes = [Fake::new("me@example.com"), Fake::new("two@example.com")];
+    let now = chrono::Utc::now().timestamp_millis();
+    fakes[0].add(mail_from("ana", "ana@example.com", now - 60_000));
+    fakes[1].add(mail_from("bob", "bob@example.com", now - 120_000));
+    let (_one, nimbra, cx) = launched_with_gmail(&mut app, &fakes);
+    prioritize(&nimbra, cx, "ana", true);
+    settle(cx);
+    assert!(label_id(&fakes[0], ANA).is_some());
+    assert!(label_id(&fakes[1], ANA).is_none());
+    assert!(label_id(&fakes[1], "Priority").is_none());
+    assert!(is_sender(&nimbra, cx, "ana@example.com"));
+}
+
+#[test]
+fn labels_left_where_there_is_no_mail_are_removed() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    fake.create_label("Priority").unwrap();
+    fake.create_label("Priority/zoe@example.com").unwrap();
+    ask_labels(&nimbra, cx);
+    assert!(label_id(&fake, "Priority/zoe@example.com").is_none());
+    assert!(label_id(&fake, "Priority").is_none());
+    assert!(!is_sender(&nimbra, cx, "zoe@example.com"));
+}
+
+#[test]
+fn priority_stays_for_a_marked_conversation() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = gmail_inbox(&mut app);
+    mark(&nimbra, cx, "bob", true);
+    settle(cx);
+    fake.create_label("Priority/zoe@example.com").unwrap();
+    ask_labels(&nimbra, cx);
+    assert!(label_id(&fake, "Priority/zoe@example.com").is_none());
+    let base = label_id(&fake, "Priority").expect("kept");
+    assert!(fake.labels_of("bob").contains(&base));
 }
 
 #[test]

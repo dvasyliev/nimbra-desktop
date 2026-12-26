@@ -72,10 +72,19 @@ struct Synced {
     deleted: Vec<String>,
 }
 
+/// Whether the account is known to have no mail from `address`.
+fn no_mail_from(client: &mail::Client, address: &str) -> anyhow::Result<bool> {
+    let count = client.search_count(&format!("from:{address}"))?;
+    Ok(count.is_some_and(|count| count.results == 0))
+}
+
+/// Labels only the senders with mail in the account, and takes away the others' labels;
+/// `Priority` goes with the last of them unless `held` says a conversation is in it.
 fn sync_labels(
     client: &mail::Client,
     here: &BTreeSet<String>,
     seen: &BTreeSet<String>,
+    held: bool,
 ) -> anyhow::Result<Synced> {
     let labels = client.fresh_labels()?;
     let mut base = base_of(&labels);
@@ -85,8 +94,33 @@ fn sync_labels(
         .filter_map(|l| Some((sender_of(&l.name)?, l.id.clone())))
         .collect();
     let mut server: BTreeSet<String> = subs.keys().cloned().collect();
-    let plan = sync::senders_plan(here, base.is_some().then_some(&server), seen);
+    let mut absent = BTreeSet::new();
+    for address in here.union(&server) {
+        if no_mail_from(client, address)? {
+            absent.insert(address.clone());
+        }
+    }
     let (mut made, mut deleted) = (Vec::new(), Vec::new());
+    let mut delete = |id: &String| match client.delete_label(id) {
+        Err(error) if !mail::is_gone(&error) => Err(error),
+        _ => {
+            deleted.push(id.clone());
+            Ok(())
+        }
+    };
+    let mut dropped = false;
+    for address in &absent {
+        if server.remove(address) {
+            delete(&subs[address])?;
+            dropped = true;
+        }
+    }
+    let present = |all: &BTreeSet<String>| all.difference(&absent).cloned().collect();
+    let plan = sync::senders_plan(
+        &present(here),
+        base.is_some().then_some(&server),
+        &present(seen),
+    );
     if base.is_none() && !plan.create.is_empty() {
         let label = client.create_label(BASE)?;
         base = Some(label.id.clone());
@@ -101,12 +135,27 @@ fn sync_labels(
     }
     for address in &plan.delete {
         if let Some(id) = subs.get(address) {
-            match client.delete_label(id) {
-                Err(error) if !mail::is_gone(&error) => return Err(error),
-                _ => deleted.push(id.clone()),
-            }
+            delete(id)?;
         }
         server.remove(address);
+    }
+    // A user's own label inside `Priority` keeps it too.
+    let inside = format!("{}/", BASE.to_lowercase());
+    let others = (labels.iter())
+        .any(|l| l.name.to_lowercase().starts_with(&inside) && sender_of(&l.name).is_none());
+    if let Some(id) = base.clone()
+        && dropped
+        && !held
+        && !others
+        && server.is_empty()
+        && client
+            .counts(std::slice::from_ref(&id))
+            .get(&id)
+            .map(|c| c.1)
+            == Some(0)
+    {
+        delete(&id)?;
+        base = None;
     }
     if base.is_none() {
         server.clear();
@@ -190,13 +239,14 @@ impl Nimbra {
         let here: BTreeSet<String> = self.priority.senders.addresses().map(Into::into).collect();
         let seen = self.seen_priority().get(&account).cloned();
         let seen = seen.unwrap_or_default().senders;
+        let held = self.priority.any_held(&account);
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
             let synced = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    sync_labels(&*client, &here, &seen)
+                    sync_labels(&*client, &here, &seen, held)
                 })
                 .await;
             this.update(cx, |this, cx| {
