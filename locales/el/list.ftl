@@ -124,9 +124,12 @@ list-mailbox-done = Ολοκληρωμένα
 
 ## The list's sections
 
+list-section-priority = ΠΡΟΤΕΡΑΙΟΤΗΤΑ
 list-section-senders = ΝΕΟΙ ΑΠΟΣΤΟΛΕΙΣ
 list-section-starred = ΜΕ ΑΣΤΕΡΙ
 list-section-rest = ΟΛΑ ΤΑ ΥΠΟΛΟΙΠΑ
+list-priority-show-all = Εμφάνιση όλων ({ $n })
+list-priority-title = Προτεραιότητα
 
 ## Dragging threads
 

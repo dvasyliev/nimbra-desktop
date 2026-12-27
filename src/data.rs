@@ -41,7 +41,7 @@ pub struct Mail {
     /// The sample data's earlier messages: their avatar colour and time label, which real
     /// mail takes from the sender and the date.
     pub sample: Vec<(Tone, &'static str)>,
-    /// Listed for its sender's group (`sender_groups`), from the mail kept on this Mac:
+    /// Listed for its sender's group (`sender_groups`) or for Priority alone, from the mail kept on this Mac:
     /// further down than the list has loaded.
     pub beyond: bool,
     /// Duplicate copies of this message from other accounts, grouped under this primary

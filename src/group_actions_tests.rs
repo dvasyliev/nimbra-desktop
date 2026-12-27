@@ -21,7 +21,7 @@ fn menu(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
 }
 
 fn offered(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
-    let (_, items) = popup(nimbra, cx).expect("the menu");
+    let (_, _, items) = popup(nimbra, cx).expect("the menu");
     // Done's own icon is a tick.
     let items = items.iter().map(|item| item.trim_start_matches("✓ "));
     items.map(str::to_string).collect()
@@ -30,7 +30,7 @@ fn offered(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<String> {
 /// Picks `action` from the first group's menu.
 fn choose(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, action: RowAction) {
     menu(nimbra, cx);
-    let (menu, _) = popup(nimbra, cx).expect("its menu");
+    let (menu, ..) = popup(nimbra, cx).expect("its menu");
     let at = nimbra.read_with(cx, |n, _| n.row_actions.iter().position(|a| *a == action));
     let at = at.expect("the menu offers it");
     nimbra.update(cx, |n, cx| n.menu_choice(menu, at, cx));
@@ -45,7 +45,7 @@ fn move_to(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, name: &str) {
         n.row_sub(at.expect("the menu offers it"), true, cx)
     });
     cx.run_until_parked();
-    let (_, places) = popup(nimbra, cx).expect("the places beside it");
+    let (_, _, places) = popup(nimbra, cx).expect("the places beside it");
     let at = places.iter().position(|place| place == name);
     let at = at.expect("the label among them");
     nimbra.update(cx, |n, cx| n.menu_choice(Menu::MoveTo, at, cx));

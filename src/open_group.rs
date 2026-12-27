@@ -1,8 +1,9 @@
 //! A grouped sender's conversations as a list of their own, in the inbox's place: opened
 //! from their row (`group_row.rs`), with the way back above them. The mailbox stays the one
-//! open: only what its list shows changes (`shown_rows`).
+//! open: only what its list shows changes (`shown_rows`). All of Priority opens the same way
+//! (`PRIORITY_ENTRY`).
 
-use super::list::{LIST_LEFT, LIST_RIGHT};
+use super::list::{LIST_LEFT, LIST_RIGHT, PRIORITY_ENTRY};
 use super::*;
 
 pub(super) struct OpenGroup {
@@ -112,12 +113,12 @@ impl Nimbra {
     /// Leaves the open group once mail is no longer grouped, or nothing is left in it and
     /// none of its older mail is on the way. With one conversation left it stays.
     pub(super) fn leave_gone_group(&mut self) {
-        if self.open_group.is_none() {
+        let Some(entry) = self.open_entry() else {
             return;
-        }
+        };
+        let grouped = entry == PRIORITY_ENTRY || self.look.group_by_sender;
         if self.status == Status::Ready
-            && (!self.look.group_by_sender
-                || (!self.more_older() && self.left_in_group().is_empty()))
+            && (!grouped || (!self.more_older() && self.left_in_group().is_empty()))
         {
             self.group_cursor = self.leave_group();
         }
@@ -133,6 +134,9 @@ impl Nimbra {
     /// What the open group is called, as its row in the inbox is.
     pub(super) fn open_group_name(&self) -> Option<SharedString> {
         let entry = self.open_entry()?;
+        if entry == PRIORITY_ENTRY {
+            return Some(t!("list-priority-title"));
+        }
         let newest = entry
             .contains('@')
             .then(|| self.left_in_group().first().copied())

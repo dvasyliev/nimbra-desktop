@@ -34,8 +34,9 @@ pub(super) struct KeptGroups {
     own: HashMap<String, Vec<String>>,
     /// Starred conversations have rows of their own.
     starred_apart: bool,
-    /// Each of `mails`, by its place, with whom it is with (`None`: it shares no row).
-    entries: Vec<(Shared<Row>, Option<Rc<str>>)>,
+    /// Each of `mails`, by its place: whether it stands in Priority, and whom it is with
+    /// (`None`: it shares no row).
+    entries: Vec<(Shared<Row>, bool, Option<Rc<str>>)>,
     /// The groups among the rows last asked about, and whether there may be older mail.
     made: Vec<(Vec<usize>, bool, Rc<[SenderGroup]>)>,
     /// While a frame is drawn, which asks many times over: checked once.
@@ -72,14 +73,14 @@ impl Stops {
 
 impl KeptGroups {
     fn entry(&self, row: usize) -> Option<&Rc<str>> {
-        self.entries.get(row)?.1.as_ref()
+        self.entries.get(row)?.2.as_ref()
     }
 }
 
 impl Nimbra {
     /// The groups among the `visible` rows, in the list's order. A sender with a single
-    /// conversation keeps its plain row; with Starred first a starred one stands in Starred,
-    /// out of its group.
+    /// conversation keeps its plain row; one in Priority stands there, and with Starred first
+    /// a starred one in Starred, out of its group.
     ///
     /// None while one is open: the list is its conversations, each with its row.
     pub(super) fn sender_groups_in(&self, visible: &[usize]) -> Rc<[SenderGroup]> {
@@ -117,8 +118,14 @@ impl Nimbra {
         groups
     }
 
-    /// Those of `rows` grouped under `entry`, in their order.
+    /// Those of `rows` grouped under `entry` (or all in Priority), in their order.
     pub(super) fn rows_of(&self, entry: &str, rows: &[usize]) -> Vec<usize> {
+        if entry == list::PRIORITY_ENTRY {
+            let priority = rows.iter().copied();
+            return priority
+                .filter(|&i| self.is_priority(&self.mails[i]))
+                .collect();
+        }
         let Some(kept) = self.kept_groups() else {
             return Vec::new();
         };
@@ -177,11 +184,15 @@ impl Nimbra {
             kept.own.clear();
             kept.entries.clear();
         }
+        let sections = has_sections(self.mailbox);
         let mut same = kept.entries.len() == self.mails.len();
         kept.entries.truncate(self.mails.len());
         for (i, mail) in self.mails.iter().enumerate() {
+            let priority = sections && self.is_priority(mail);
             let known = kept.entries.get(i);
-            if known.is_some_and(|(row, _)| row.as_ptr() == mail.row.as_ptr()) {
+            if known
+                .is_some_and(|(row, was, _)| row.as_ptr() == mail.row.as_ptr() && *was == priority)
+            {
                 continue;
             }
             same = false;
@@ -190,10 +201,10 @@ impl Nimbra {
                 kept.own
                     .insert(account.to_string(), self.own_addresses(account));
             }
-            let entry = (!(starred_apart && mail.starred))
+            let entry = (!priority && !(starred_apart && mail.starred))
                 .then(|| entry_of(mail, &kept.own[account]).map(Rc::from))
                 .flatten();
-            let now = (mail.row.clone(), entry);
+            let now = (mail.row.clone(), priority, entry);
             match kept.entries.get_mut(i) {
                 Some(slot) => *slot = now,
                 None => kept.entries.push(now),
@@ -375,8 +386,8 @@ impl Nimbra {
         }
     }
 
-    /// Adds to a listing the groups' conversations it has not come to yet,
-    /// each at its date (`Mail::beyond`), so that a group is whole however
+    /// Adds to a listing the groups' and Priority's conversations it has not come to yet,
+    /// each at its date (`Mail::beyond`), so that a group and Priority are whole however
     /// little of the mailbox is loaded.
     pub(super) fn add_whole_groups(&self, list: &mut Vec<Mail>) {
         for mail in list.iter_mut() {
@@ -436,7 +447,7 @@ impl Nimbra {
     }
 
     /// A row there for its group alone whose group has no row yet: none of it is loaded, and
-    /// a row there would leave out all the mail between.
+    /// a row there would leave out all the mail between. One in Priority has its place.
     pub(super) fn is_beyond_the_list(&self, i: usize) -> bool {
         if !self.mails[i].beyond {
             return false;
@@ -461,6 +472,9 @@ impl Nimbra {
             .filter(|g| g.rows.iter().any(|&i| !self.mails[i].beyond))
             .flat_map(|g| g.rows.iter().copied())
             .collect();
+        if has_sections(self.mailbox) {
+            shown.extend(rows.iter().filter(|&&i| self.is_priority(&self.mails[i])));
+        }
         if open {
             if let Some(entry) = self.open_entry() {
                 shown.extend(self.rows_of(entry, rows));
@@ -472,7 +486,7 @@ impl Nimbra {
         rows.retain(|i| !self.mails[*i].beyond || shown.contains(i));
     }
 
-    /// Reads the groups' conversations from the mail kept on this Mac, when it
+    /// Reads the groups' and Priority's conversations from the mail kept on this Mac, when it
     /// may have changed since: never the network. What is not kept, or not downloaded yet, is
     /// not in.
     fn read_group_mail(&mut self, cx: &mut Context<Self>) {
@@ -502,24 +516,32 @@ impl Nimbra {
                 .into_iter()
                 .collect()
         };
-        if accounts.is_empty() || !self.look.group_by_sender {
+        let none_in_priority = accounts.iter().all(|kept| kept.priority.is_empty());
+        if accounts.is_empty() || (!self.look.group_by_sender && none_in_priority) {
             self.group_mail.insert(view, Vec::new());
             return;
         }
         self.reading_groups = true;
         let messages = self.messages_in(view);
+        let group = self.look.group_by_sender;
         let known = self.group_mail.get(&view).cloned().unwrap_or_default();
         cx.spawn(async move |this, cx| {
             let read = cx.background_executor().spawn(async move {
                 let accounts = accounts.iter();
-                let found: Vec<(String, Mail)> = accounts
-                    .flat_map(|kept| kept.grouped(view.base(), messages, &known))
+                let found: Vec<(Option<String>, Mail)> = accounts
+                    .flat_map(|kept| kept.grouped(view.base(), messages, group, &known))
                     .collect();
                 // One alone with its sender makes no group: it waits for the list to come
                 // to it.
-                let mut mails: Vec<Mail> = grouping::groups(found)
+                let (with_one, apart): (Vec<_>, Vec<_>) =
+                    found.into_iter().partition(|(entry, _)| entry.is_some());
+                let with_one = with_one
+                    .into_iter()
+                    .filter_map(|(e, mail)| Some((e?, mail)));
+                let mut mails: Vec<Mail> = grouping::groups(with_one)
                     .into_iter()
                     .flat_map(|(_, mails)| mails)
+                    .chain(apart.into_iter().map(|(_, mail)| mail))
                     .collect();
                 mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
                 mails
@@ -556,43 +578,106 @@ impl Nimbra {
             db: self.db_of(&account)?,
             store: self.store_of(&account),
             own: self.own_addresses(&account),
+            priority: self.priority.held(&account),
             account: mixed.then_some(account),
             label,
         })
     }
 }
 
+/// The mailboxes with Priority and Starred sections: an inbox, and a label or folder.
+pub(super) fn has_sections(view: View) -> bool {
+    inbox_like(view) || matches!(view.base(), View::Label(_))
+}
+
+/// How far Priority is looked for in a mailbox, and how much of it at a time, as the engine
+/// looks for the groups (`sender_rows`).
+const LOOK_THROUGH: usize = 20_000;
+const LOOK_PAGE: usize = 500;
+
 /// A mailbox as one account keeps it on this Mac.
 struct KeptMailbox {
     db: Arc<MailStore>,
     store: Option<Arc<crate::store::Store>>,
     own: Vec<String>,
+    /// Its conversations in Priority, by their row's id.
+    priority: HashSet<String>,
     /// Said on its rows where the list mixes accounts.
     account: Option<String>,
     label: Option<String>,
 }
 
 impl KeptMailbox {
-    /// Its conversations that fall in a group, down to where it is kept. While
+    /// Whether a row may be listed however far down it is: in Priority (no entry), or with
+    /// one sender while mail is grouped (their address).
+    fn wants(&self, group: bool, row: &Row) -> Option<Option<String>> {
+        if self.in_priority(row) {
+            return Some(None);
+        }
+        group.then(|| entry_of(row, &self.own)).flatten().map(Some)
+    }
+
+    /// Its conversations that fall in a group or in Priority, down to where it is kept. While
     /// the mailbox is checked against the server again, the store lists it only as far as the check is:
     /// those of `known` further down stay, as long as they are still in it, so a group's
     /// number does not drop and climb again. Blocking (disk).
-    fn grouped(&self, view: View, messages: bool, known: &[Mail]) -> Vec<(String, Mail)> {
-        let rows = grouping::sender_rows(
-            &self.db,
-            self.store.as_deref(),
-            view,
-            self.label.as_deref(),
-            &self.own,
-            messages,
-            GroupOptions::default(),
-        );
+    fn grouped(
+        &self,
+        view: View,
+        messages: bool,
+        group: bool,
+        known: &[Mail],
+    ) -> Vec<(Option<String>, Mail)> {
         // A mailbox that cannot be read leaves the groups with what is loaded.
-        let rows = rows.unwrap_or_default().into_iter();
-        let mut found: Vec<(String, Mail)> = rows
-            .map(|(entry, row)| (entry, self.kept_row(row)))
+        let rows = group
+            .then(|| {
+                grouping::sender_rows(
+                    &self.db,
+                    self.store.as_deref(),
+                    view,
+                    self.label.as_deref(),
+                    &self.own,
+                    messages,
+                    GroupOptions::default(),
+                )
+            })
+            .and_then(Result::ok)
+            .unwrap_or_default()
+            .into_iter();
+        let mut found: Vec<(Option<String>, Mail)> = rows
+            .filter(|(_, row)| !self.in_priority(row))
+            .map(|(entry, row)| (Some(entry), self.kept_row(row)))
             .collect();
-        found.extend(self.still_there(view, known, &found));
+        let priority = self.priority_rows(view, messages).into_iter();
+        found.extend(priority.map(|row| (None, self.kept_row(row))));
+        found.extend(self.still_there(view, group, known, &found));
+        found
+    }
+
+    fn in_priority(&self, row: &Row) -> bool {
+        (row.id.as_ref()).is_some_and(|id| self.priority.contains(id))
+    }
+
+    /// The mailbox's kept rows in Priority, newest first. Blocking (disk).
+    fn priority_rows(&self, view: View, messages: bool) -> Vec<Row> {
+        let mut found = Vec::new();
+        let mut cursor: Option<String> = None;
+        for _ in 0..LOOK_THROUGH / LOOK_PAGE {
+            if found.len() >= self.priority.len() {
+                break;
+            }
+            let label = self.label.as_deref();
+            let page = self
+                .db
+                .page_of(view, label, cursor.as_deref(), LOOK_PAGE, messages);
+            let Ok(page) = page else { break };
+            found.extend(page.rows.into_iter().filter(|row| self.in_priority(row)));
+            cursor = page.cursor;
+            if page.at_edge || cursor.is_none() {
+                break;
+            }
+        }
+        super::mailbox::screened(self.store.as_deref(), view, &mut found);
         found
     }
 
@@ -606,9 +691,10 @@ impl KeptMailbox {
     fn still_there(
         &self,
         view: View,
+        group: bool,
         known: &[Mail],
-        found: &[(String, Mail)],
-    ) -> Vec<(String, Mail)> {
+        found: &[(Option<String>, Mail)],
+    ) -> Vec<(Option<String>, Mail)> {
         let listed: HashSet<&str> = found.iter().filter_map(|(_, m)| m.id.as_deref()).collect();
         let mut rows: Vec<Row> = known
             .iter()
@@ -620,7 +706,7 @@ impl KeptMailbox {
             .collect();
         super::mailbox::screened(self.store.as_deref(), view, &mut rows);
         rows.into_iter()
-            .filter_map(|row| Some((entry_of(&row, &self.own)?, self.kept_row(row))))
+            .filter_map(|row| Some((self.wants(group, &row)?, self.kept_row(row))))
             .collect()
     }
 }

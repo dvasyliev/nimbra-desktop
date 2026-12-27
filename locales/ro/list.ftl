@@ -129,9 +129,12 @@ list-mailbox-done = Finalizate
 
 ## The list's sections
 
+list-section-priority = PRIORITAR
 list-section-senders = EXPEDITORI NOI
 list-section-starred = CU STEA
 list-section-rest = TOATE CELELALTE
+list-priority-show-all = Afișează tot ({ $n })
+list-priority-title = Prioritar
 
 ## Dragging threads
 

@@ -89,6 +89,10 @@ impl Narrow {
 /// The most Select all picks: more than that is loaded and acted on one by one, which
 /// takes too long to be what was meant.
 pub(super) const SELECT_ALL_MOST: usize = 2000;
+/// How many conversations Priority lists before "Show all".
+pub(super) const PRIORITY_SHOWN: usize = 4;
+/// What `open_group` opens for all of Priority: no address or domain is spelled so.
+pub(super) const PRIORITY_ENTRY: &str = ":priority";
 
 impl Nimbra {
     /// Whether nothing on screen means Inbox Zero, rather than nothing in this mailbox.
@@ -105,7 +109,7 @@ impl Nimbra {
     /// Every thread that is listed was cleared, rather than some being filtered away.
     pub(super) fn all_cleared(&self) -> bool {
         let mut rows = self.mails.iter().zip(&self.done);
-        rows.all(|(mail, done)| *done || mail.beyond)
+        rows.all(|(mail, done)| *done || (mail.beyond && !self.is_priority(mail)))
     }
 
     /// Relabels the rows' times ("9:41" becomes "Wed") and moves them from Today to Earlier
@@ -1351,11 +1355,16 @@ impl Nimbra {
                 .as_ref()
                 .map_or(0, |(_, name)| name.chars().count() + 6)
             + past.as_ref().map_or(0, |(p, _)| p.len() + 4);
-        // The time, the count, the star and the tag keep their own size whatever the mail
+        // A bolt on a conversation in Priority, wherever it can be marked.
+        let priority = self.marks_priority() && self.is_priority(m);
+        // The time, the count, the star, the bolt and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.
-        let extras =
-            13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
+        let extras = 13
+            + tag_chars
+            + if m.thread.is_some() { 3 } else { 0 }
+            + if m.starred { 3 } else { 0 }
+            + if priority { 3 } else { 0 };
         // On one line it is in the sender's column, whose names give way to it.
         let draft_chars = draft.as_ref().map_or(0, |word| word.chars().count() + 6);
         let extras = extras + if text.one_line { 0 } else { draft_chars };
@@ -1762,6 +1771,14 @@ impl Nimbra {
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
                             .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
+                            .when(priority, |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .debug_selector(|| "priority-mark".into())
+                                        .child(icon("zap", 13., t.violet)),
+                                )
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -2555,6 +2572,7 @@ impl Nimbra {
                             Slot::Note(..) => div().into_any_element(),
                             Slot::Waiting(n) => waiting_row(t, n),
                             Slot::Offline => offline_row(t),
+                            Slot::ShowAll(total) => self.show_all_row(t, total, cx),
                         };
                         let gap = match slot {
                             Slot::Note(..) => 0.,
@@ -2632,11 +2650,30 @@ impl Nimbra {
                                 .w(dp(ACCOUNT_STRIPE))
                                 .bg(color)
                         });
+                        // Priority stands on a ground of its own, under its rows' highlights.
+                        // So does all of it, opened as a list of its own.
+                        let priority = if self.open_entry() == Some(PRIORITY_ENTRY) {
+                            Some((first + n == 0, first + n + 1 == slots.len()))
+                        } else {
+                            section.and_then(|s| priority_ground(slots, first + n, s))
+                        };
+                        let priority = priority.map(|(starts, ends)| {
+                            let alpha = if t.dark { 0.09 } else { 0.06 };
+                            let round = dp(ROW_RADIUS);
+                            div()
+                                .debug_selector(|| "priority-ground".into())
+                                .absolute()
+                                .inset_0()
+                                .bg(t.violet.opacity(alpha))
+                                .when(starts, |d| d.rounded_tl(round).rounded_tr(round))
+                                .when(ends, |d| d.rounded_bl(round).rounded_br(round))
+                        });
                         let el = div()
                             .relative()
                             .flex_none()
                             .pt(dp(gap))
                             .children(ground)
+                            .children(priority)
                             .child(el)
                             .children(line)
                             .children(stripe)
@@ -2670,29 +2707,103 @@ impl Nimbra {
             .child(crate::scrollbars::bar(t, &self.list_scroll))
     }
 
-    /// Whether the list is in sections: an inbox (All inboxes and Split Inbox's tabs too)
-    /// with new senders over it (`new_senders.rs`), or with starred threads listed and
-    /// Starred first (Settings › Appearance). Without any, it is the plain list;
-    /// so is an open group.
-    pub(super) fn in_sections(&self) -> bool {
-        self.shows_new_senders() || self.has_starred_section()
-    }
-
-    /// The section row `i` is listed in.
+    /// The section a row is in while the list is in sections (`in_sections`). A starred
+    /// thread in Priority is there alone.
     pub(super) fn section_at(&self, i: usize) -> Section {
-        if self.look.starred_first && self.mails[i].starred && inbox_like(self.mailbox) {
+        let mail = &self.mails[i];
+        if self.is_priority(mail) {
+            Section::Priority
+        } else if self.look.starred_first && mail.starred && inbox_like(self.mailbox) {
             Section::Starred
         } else {
             Section::Rest
         }
     }
 
-    fn has_starred_section(&self) -> bool {
-        if !self.look.starred_first || !inbox_like(self.mailbox) || self.open_entry().is_some() {
+    /// How many conversations Priority has to list, those past its limit too.
+    fn priority_listed(&self) -> usize {
+        let query = self.demo_query();
+        (0..self.mails.len())
+            .filter(|&i| self.counts_in_priority(i, &query))
+            .count()
+    }
+
+    fn counts_in_priority(&self, i: usize, query: &str) -> bool {
+        self.section_at(i) == Section::Priority
+            && self.shows(i, query)
+            && !self.is_beyond_the_list(i)
+    }
+
+    /// Leaves out of `rows` (in the list's order) Priority's past its limit: they are
+    /// behind \"Show all\". The open thread stays among them, as under a folded section.
+    pub(super) fn limit_priority(&self, rows: &mut Vec<usize>) {
+        let mut listed = 0;
+        rows.retain(|&i| {
+            if self.section_at(i) != Section::Priority {
+                return true;
+            }
+            listed += 1;
+            listed <= PRIORITY_SHOWN || i == self.selected
+        });
+    }
+
+    /// Whether `limit_priority` leaves this row out.
+    pub(super) fn past_priority_limit(&self, i: usize) -> bool {
+        if i == self.selected || self.section_at(i) != Section::Priority {
             return false;
         }
         let query = self.demo_query();
-        (0..self.mails.len()).any(|i| self.mails[i].starred && self.shows(i, &query))
+        let above = (0..i).filter(|&j| self.counts_in_priority(j, &query));
+        above.count() >= PRIORITY_SHOWN
+    }
+
+    /// The row under Priority's, "Show all (9)": it opens them as a list of their own,
+    /// as a group opens (`open_group.rs`).
+    fn show_all_row(&self, t: &Theme, total: usize, cx: &mut Context<Self>) -> AnyElement {
+        let label = t!("list-priority-show-all", n = total);
+        let show = button(t, ButtonKind::Ghost, &label, None)
+            .id("priority-show-all")
+            .debug_selector(|| "priority-show-all".into())
+            .a11y_button(label.clone())
+            .press_soft()
+            .on_click(cx.listener(|this, _, _, cx| this.open_group(PRIORITY_ENTRY, false, cx)));
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .h(dp(SHOW_ALL_H))
+            .child(show)
+            .into_any_element()
+    }
+
+    /// Whether the list is in sections: an inbox (All inboxes and Split Inbox's tabs too)
+    /// with new senders over it (`new_senders.rs`), threads in Priority, or starred ones with Starred first (Settings ›
+    /// Appearance), or a label or folder with threads in Priority. Without any, it is the
+    /// plain list; so is an open group.
+    pub(super) fn in_sections(&self) -> bool {
+        grouped_list::has_sections(self.mailbox) && self.open_entry().is_none() && {
+            let query = self.demo_query();
+            self.shows_new_senders()
+                || (0..self.mails.len())
+                    .any(|i| self.section_at(i) != Section::Rest && self.shows(i, &query))
+        }
+    }
+
+    /// The sections with a thread listed, a folded one's too. Everything else is always
+    /// one: what is still to come goes there.
+    fn sections(&self) -> Vec<Section> {
+        let query = self.demo_query();
+        let has = |section| {
+            if section == Section::Senders {
+                return self.shows_new_senders();
+            }
+            (0..self.mails.len()).any(|i| self.section_at(i) == section && self.shows(i, &query))
+        };
+        let mut sections = vec![Section::Senders, Section::Priority, Section::Starred];
+        sections.retain(|&section| has(section));
+        sections.push(Section::Rest);
+        sections
     }
 
     pub(super) fn folded(&self, section: Section) -> bool {
@@ -2809,17 +2920,20 @@ impl Nimbra {
 
     /// The list's entries with each of `rows` a row of its own.
     fn row_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        // All of Priority: as its section has them, no groups over them.
+        if self.open_entry() == Some(PRIORITY_ENTRY) {
+            return visible.iter().map(|&i| Slot::Row(i)).collect();
+        }
         if self.in_sections() {
-            let senders = self
-                .shows_new_senders()
-                .then(|| super::new_senders::height(self.new_sender_count()));
+            let senders = super::new_senders::height(self.new_sender_count());
             return sectioned(
                 visible
                     .iter()
                     .map(|&i| (Slot::Row(i), self.section_at(i), self.mails[i].age)),
+                &self.sections(),
                 senders,
-                self.has_starred_section(),
                 |section| self.folded_away(section),
+                self.priority_listed(),
                 self.more_to_list(),
             );
         }
@@ -4109,6 +4223,7 @@ pub(super) const SLOT_GAP: f32 = 2.;
 pub(super) const GROUND_ROOM: f32 = 8.;
 /// How far below a pinned heading the rows fade out.
 pub(super) const PINNED_FADE: f32 = 24.;
+const SHOW_ALL_H: f32 = 36.;
 /// How far past the visible rows they are built, so a fast scroll never shows a gap.
 const OVERDRAW: f32 = 400.;
 
@@ -4128,6 +4243,8 @@ pub(super) enum Slot {
     Waiting(usize),
     /// Under an open group: its older mail could not be asked for offline.
     Offline,
+    /// Priority's "Show all" row, with how many conversations it has.
+    ShowAll(usize),
 }
 
 impl Slot {
@@ -4139,6 +4256,7 @@ impl Slot {
             Slot::Senders(height) | Slot::Note(_, height) => height,
             Slot::Waiting(_) => WAITING_H,
             Slot::Offline => OFFLINE_H,
+            Slot::ShowAll(_) => SHOW_ALL_H,
         }
     }
 
@@ -4169,39 +4287,55 @@ pub(super) fn slots(rows: impl Iterator<Item = (Slot, Age)>, more: bool) -> Vec<
     slots
 }
 
-/// An inbox's sections, each under its heading: the new senders (`senders`, their height)
-/// while someone waits, the starred rows, newest first, with Starred first (`starred`),
-/// then the rest in their groups (`slots`). Nothing under a folded one's heading.
+/// An inbox's sections (those of `shown`), each under its heading: the new senders
+/// (`senders`, their height), Priority's and the starred rows, newest first, then the rest
+/// in their groups (`slots`). Nothing under a folded one's heading. Priority with more than
+/// `PRIORITY_SHOWN` of its `priority` conversations ends in "Show all".
 pub(super) fn sectioned(
     rows: impl Iterator<Item = (Slot, Section, Age)>,
-    senders: Option<f32>,
-    starred: bool,
+    shown: &[Section],
+    senders: f32,
     folded: impl Fn(Section) -> bool,
+    priority: usize,
     more: bool,
 ) -> Vec<Slot> {
-    let (first, rest): (Vec<_>, Vec<_>) =
-        rows.partition(|&(_, section, _)| section == Section::Starred);
+    let rows: Vec<_> = rows.collect();
     let mut out = Vec::new();
-    if let Some(height) = senders {
-        out.push(Slot::Section(Section::Senders));
-        if !folded(Section::Senders) {
-            out.push(Slot::Senders(height));
+    for &section in shown {
+        out.push(Slot::Section(section));
+        if folded(section) {
+            continue;
         }
-    }
-    if starred {
-        out.push(Slot::Section(Section::Starred));
-        if !folded(Section::Starred) {
-            out.extend(first.iter().map(|&(row, _, _)| row));
+        if section == Section::Senders {
+            out.push(Slot::Senders(senders));
+            continue;
         }
-    }
-    out.push(Slot::Section(Section::Rest));
-    if !folded(Section::Rest) {
-        out.extend(slots(
-            rest.into_iter().map(|(row, _, age)| (row, age)),
-            more,
-        ));
+        let inside = rows.iter().filter(|(_, of, _)| *of == section);
+        if section == Section::Rest {
+            out.extend(slots(inside.map(|&(row, _, age)| (row, age)), more));
+        } else {
+            let most = match section {
+                Section::Priority => PRIORITY_SHOWN,
+                _ => usize::MAX,
+            };
+            out.extend(inside.take(most).map(|&(row, _, _)| row));
+            if section == Section::Priority && priority > PRIORITY_SHOWN {
+                out.push(Slot::ShowAll(priority));
+            }
+        }
     }
     out
+}
+
+/// Whether entry `k`, in `section`, is on Priority's tinted ground, and whether the ground
+/// starts and ends with it: from its heading down to its last row.
+pub(super) fn priority_ground(slots: &[Slot], k: usize, section: Section) -> Option<(bool, bool)> {
+    (section == Section::Priority).then(|| {
+        (
+            matches!(slots[k], Slot::Section(_)),
+            !matches!(slots.get(k + 1), Some(Slot::Row(_) | Slot::ShowAll(_))),
+        )
+    })
 }
 
 /// The new senders' ground, over the list's own.
@@ -4222,11 +4356,12 @@ fn senders_ground(slots: &[Slot], k: usize) -> Option<(bool, bool)> {
     }
 }
 
-/// The inbox's sections, in their order: the new senders, its starred threads with Starred
-/// first, and everything else.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The inbox's sections, in their order: the new senders, Priority, its starred threads with
+/// Starred first, and everything else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Section {
     Senders,
+    Priority,
     Starred,
     Rest,
 }
@@ -4236,6 +4371,7 @@ impl Section {
     pub(super) fn fold_key(self) -> &'static str {
         match self {
             Section::Senders => "list:senders",
+            Section::Priority => "list:priority",
             Section::Starred => "list:starred",
             Section::Rest => "list:rest",
         }
@@ -4244,6 +4380,7 @@ impl Section {
     fn title(self) -> SharedString {
         match self {
             Section::Senders => t!("list-section-senders"),
+            Section::Priority => t!("list-section-priority"),
             Section::Starred => t!("list-section-starred"),
             Section::Rest => t!("list-section-rest"),
         }
@@ -4902,6 +5039,9 @@ impl Nimbra {
         if m.starred {
             parts.push(t!("list-row-starred-a11y").to_string());
         }
+        if self.is_priority(m) {
+            parts.push(t!("list-section-priority").to_string());
+        }
         let (sender, more) = self.row_names(m);
         let sender = match more
             .as_deref()
@@ -5326,9 +5466,10 @@ mod tests {
             (Slot::Row(2), Section::Rest, Age::LastWeek),
             (Slot::Row(3), Section::Starred, Age::Year(2025)),
         ];
+        let shown = [Section::Starred, Section::Rest];
         // Starred rows without groups, newest first; the rest in theirs, then what is coming.
         assert_eq!(
-            sectioned(rows.into_iter(), None, true, |_| false, true),
+            sectioned(rows.into_iter(), &shown, 0., |_| false, 0, true),
             vec![
                 Slot::Section(Section::Starred),
                 Slot::Row(1),
@@ -5344,7 +5485,14 @@ mod tests {
         );
         // Folded, a section keeps its heading only.
         assert_eq!(
-            sectioned(rows.into_iter(), None, true, |s| s == Section::Rest, true),
+            sectioned(
+                rows.into_iter(),
+                &shown,
+                0.,
+                |s| s == Section::Rest,
+                0,
+                true
+            ),
             vec![
                 Slot::Section(Section::Starred),
                 Slot::Row(1),
@@ -5355,9 +5503,10 @@ mod tests {
         assert_eq!(
             sectioned(
                 rows.into_iter(),
-                None,
-                true,
+                &shown,
+                0.,
                 |s| s == Section::Starred,
+                0,
                 false
             )[..2],
             [
@@ -5373,7 +5522,8 @@ mod tests {
             (Slot::Row(0), Section::Rest, Age::Today),
             (Slot::Row(1), Section::Starred, Age::Today),
         ];
-        let open = sectioned(rows.into_iter(), Some(52.), true, |_| false, false);
+        let shown = [Section::Senders, Section::Starred, Section::Rest];
+        let open = sectioned(rows.into_iter(), &shown, 52., |_| false, 0, false);
         assert_eq!(
             open[..4],
             [
@@ -5388,9 +5538,10 @@ mod tests {
         // Without Starred first, and folded: its heading, on no ground, then the rest.
         let folded = sectioned(
             rows[..1].iter().copied(),
-            Some(52.),
-            false,
+            &[Section::Senders, Section::Rest],
+            52.,
             |s| s == Section::Senders,
+            0,
             false,
         );
         assert_eq!(
@@ -5412,15 +5563,13 @@ mod tests {
                 } else {
                     Section::Rest
                 };
-                (
-                    Slot::Row(i),
-                    section,
-                    if i < 15 { Age::Today } else { Age::LastWeek },
-                )
+                let age = if i < 15 { Age::Today } else { Age::LastWeek };
+                (Slot::Row(i), section, age)
             }),
-            None,
-            true,
+            &[Section::Starred, Section::Rest],
+            0.,
             |_| false,
+            0,
             false,
         );
         let step = |slot: Slot| slot.height(ROW_H) + SLOT_GAP;
@@ -5432,6 +5581,34 @@ mod tests {
         assert_eq!(
             pinned_header(&s, past, ROW_H).map(|(age, top, _)| (age, top)),
             Some((Age::Today, 0.))
+        );
+    }
+
+    #[test]
+    fn priority_is_first_and_a_section_without_rows_has_no_heading() {
+        let rows = [
+            (Slot::Row(0), Section::Rest, Age::Today),
+            (Slot::Row(1), Section::Priority, Age::LastWeek),
+            (Slot::Row(2), Section::Priority, Age::Today),
+        ];
+        // In the list's order, no groups over them.
+        assert_eq!(
+            sectioned(
+                rows.into_iter(),
+                &[Section::Priority, Section::Rest],
+                0.,
+                |_| false,
+                0,
+                false,
+            ),
+            vec![
+                Slot::Section(Section::Priority),
+                Slot::Row(1),
+                Slot::Row(2),
+                Slot::Section(Section::Rest),
+                Slot::Header(Age::Today),
+                Slot::Row(0),
+            ]
         );
     }
 

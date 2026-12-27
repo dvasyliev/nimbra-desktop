@@ -134,9 +134,12 @@ list-mailbox-done = Terminé
 
 ## The list's sections
 
+list-section-priority = PRIORITAIRES
 list-section-senders = NOUVEAUX EXPÉDITEURS
 list-section-starred = SUIVIS
 list-section-rest = TOUT LE RESTE
+list-priority-show-all = Tout afficher ({ $n })
+list-priority-title = Prioritaires
 
 ## Dragging threads
 

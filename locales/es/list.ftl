@@ -124,9 +124,12 @@ list-mailbox-done = Hechos
 
 ## The list's sections
 
+list-section-priority = PRIORIDAD
 list-section-senders = REMITENTES NUEVOS
 list-section-starred = DESTACADOS
 list-section-rest = TODO LO DEMÁS
+list-priority-show-all = Mostrar todo ({ $n })
+list-priority-title = Prioridad
 
 ## Dragging threads
 

@@ -134,9 +134,12 @@ list-mailbox-done = Gotowe
 
 ## The list's sections
 
+list-section-priority = PRIORYTETOWE
 list-section-senders = NOWI NADAWCY
 list-section-starred = OZNACZONE GWIAZDKĄ
 list-section-rest = CAŁA RESZTA
+list-priority-show-all = Pokaż wszystkie ({ $n })
+list-priority-title = Priorytetowe
 
 ## Dragging threads
 

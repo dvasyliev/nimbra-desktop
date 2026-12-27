@@ -124,9 +124,12 @@ list-mailbox-done = Færdig
 
 ## The list's sections
 
+list-section-priority = PRIORITET
 list-section-senders = NYE AFSENDERE
 list-section-starred = STJERNEMARKERET
 list-section-rest = ALT ANDET
+list-priority-show-all = Vis alle ({ $n })
+list-priority-title = Prioritet
 
 ## Dragging threads
 

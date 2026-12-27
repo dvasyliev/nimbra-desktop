@@ -533,6 +533,7 @@ impl Nimbra {
         self.history_groups.push(targets.len());
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         if self.acts_on_group() {
             self.group_removed(&targets, cx);
         } else {
@@ -678,6 +679,7 @@ impl Nimbra {
                 self.undo_in_place = Some(in_place);
                 self.put_quick_behind();
                 self.undo_nested = None;
+                self.undo_priority = None;
                 self.offer_undo(said, cx);
                 cx.notify();
                 return;
@@ -2511,6 +2513,7 @@ impl Nimbra {
         self.history_groups.push(1);
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         if let Some(key) = self.undo_key(index) {
             self.removed_by.insert(key, change);
         }
@@ -2562,6 +2565,7 @@ impl Nimbra {
             || self.undo_in_place.is_some()
             || self.undo_quick.is_some()
             || self.undo_nested.is_some()
+            || self.undo_priority.is_some()
             || self.undo_message.is_some()
             || self.undo_discard.is_some()
             || !self.undo_away.is_empty()
@@ -2625,6 +2629,11 @@ impl Nimbra {
         // A label dropped in another goes back where it was.
         if let Some(nested) = self.undo_nested.take() {
             self.undo_nest(nested, cx);
+            return;
+        }
+        // Priority as it was before its last action.
+        if let Some(before) = self.undo_priority.take() {
+            self.undo_prioritizing(before, cx);
             return;
         }
         // A message deleted alone: back in its conversation.
