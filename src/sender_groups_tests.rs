@@ -1332,9 +1332,9 @@ fn a_group_counts_an_email_in_two_accounts_once_when_duplicates_are_combined() {
     assert_eq!(shown(&nimbra, cx), ["ana@example.com ×2"]);
 }
 
-pub(super) type Popup = (Menu, Vec<String>);
+pub(super) type Popup = (Menu, Option<String>, Vec<String>);
 
-/// The menu open, the one beside a row's menu before that, and its items, the
+/// The menu open, the one beside a row's menu before that: its heading, and its items, the
 /// ticked one with a ✓.
 pub(super) fn popup(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<Popup> {
     cx.update(|_, cx| {
@@ -1350,7 +1350,8 @@ pub(super) fn popup(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -
             let ticked = *icon == "done" && tint.a > 0.;
             format!("{}{label}", if ticked { "✓ " } else { "" })
         });
-        Some((popup.menu, items.collect()))
+        let heading = popup.heading.as_ref().map(|h| h.to_string());
+        Some((popup.menu, heading, items.collect()))
     })
 }
 

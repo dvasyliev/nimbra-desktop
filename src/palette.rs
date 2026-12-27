@@ -84,6 +84,8 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
     ("mark-unread", "mail", true),
+    ("mark-priority", "zap", true),
+    ("prioritize-sender", "zap", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),
     ("toggle-original", "eye", true),
@@ -401,6 +403,10 @@ impl Nimbra {
                         "mark-done" | "snooze" | "mark-unread" | "report-spam" | "unread-only"
                     ))
             })
+            .filter(|(id, _, _)| *id != "mark-priority" || self.marks_priority())
+            .filter(|(id, _, _)| {
+                *id != "prioritize-sender" || self.priority_sender_at(self.selected).is_some()
+            })
             // Only with someone or a subject to go by.
             .filter(|(id, _, _)| {
                 let related = match *id {
@@ -434,6 +440,20 @@ impl Nimbra {
                         (t!("palette-hide-images"), PaletteRun::Command(id))
                     }
                     "reader-images" => (t!("palette-show-images"), PaletteRun::Command(id)),
+                    "mark-priority" if self.marking_removes() => {
+                        (t!("actions-menu-remove-priority"), PaletteRun::Command(id))
+                    }
+                    "mark-priority" => (t!("actions-menu-mark-priority"), PaletteRun::Command(id)),
+                    "prioritize-sender" => {
+                        let (from, on) = self.priority_sender_at(self.selected)?;
+                        let name = short(from.label(), 32);
+                        let said = if on {
+                            t!("actions-menu-unprioritize-name", name = name)
+                        } else {
+                            t!("actions-menu-prioritize-name", name = name)
+                        };
+                        (said, PaletteRun::Command(id))
+                    }
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = crate::shortcuts::label(id);

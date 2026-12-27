@@ -124,9 +124,12 @@ list-mailbox-done = Valmiit
 
 ## The list's sections
 
+list-section-priority = TÄRKEÄT
 list-section-senders = UUDET LÄHETTÄJÄT
 list-section-starred = TÄHDELLISET
 list-section-rest = KAIKKI MUU
+list-priority-show-all = Näytä kaikki ({ $n })
+list-priority-title = Tärkeät
 
 ## Dragging threads
 

@@ -69,6 +69,10 @@ pub(super) enum MessageAction {
     /// The inbox category its sender always goes to, where the inbox is sorted on
     /// this device (`Menu::Category`).
     Category,
+    /// The conversation into Priority by hand, or out of it (`prioritizing.rs`).
+    MarkPriority,
+    /// Its sender a priority sender, or no longer one (`prioritizing.rs`).
+    Prioritize,
 }
 
 impl MessageAction {
@@ -77,12 +81,16 @@ impl MessageAction {
     fn group(self) -> u8 {
         match self {
             Self::Answer(_) => 0,
-            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 1,
+            Self::EditDraft
+            | Self::MarkUnreadFromHere
+            | Self::MarkPriority
+            | Self::ForwardAsAttachment => 1,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 2,
             Self::Print | Self::SaveAll | Self::CopyLink | Self::ViewSource => 3,
             Self::Person
             | Self::Category
             | Self::Filter
+            | Self::Prioritize
             | Self::Block
             | Self::Delete
             | Self::DiscardDraft
@@ -98,6 +106,12 @@ pub(super) enum RowAction {
     MarkUnread,
     Star,
     Unstar,
+    /// Into Priority by hand, or out of it (`prioritizing.rs`).
+    MarkPriority,
+    RemovePriority,
+    /// The thread's sender a priority sender, or no longer one.
+    Prioritize,
+    Unprioritize,
     Done,
     MoveToInbox,
     Trash,
@@ -130,6 +144,11 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => ("star", t!("actions-menu-star")),
             RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
+            RowAction::MarkPriority => ("zap", t!("actions-menu-mark-priority")),
+            RowAction::RemovePriority => ("zap", t!("actions-menu-remove-priority")),
+            // Said with the sender's name in the menu.
+            RowAction::Prioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
+            RowAction::Unprioritize => ("zap", t!("shortcuts-action-prioritize-sender")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -166,6 +185,8 @@ impl RowAction {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
+            RowAction::MarkPriority | RowAction::RemovePriority => "mark-priority",
+            RowAction::Prioritize | RowAction::Unprioritize => "prioritize-sender",
             RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
@@ -441,6 +462,8 @@ pub(super) fn remove_popup<V: 'static>(handle: gpui::WindowHandle<V>, cx: &mut A
 /// What a menu row has beside its label: the card's border (1) and padding (6) and the row's
 /// padding (10) on each side, and the icon (16) with its gap (10).
 pub(super) const MENU_ROW_CHROME: f32 = 2. * (1. + 6. + 10.) + 16. + 10.;
+/// The arrow of a row that opens a submenu (14), with its gap (10).
+const MENU_ARROW: f32 = 14. + 10.;
 
 /// Pop-up windows draw their card's shadow themselves, in a see-through margin, only where
 /// the window server leaves a see-through window alone (macOS, Windows). A Linux compositor
@@ -892,6 +915,8 @@ pub(super) struct MenuPopup {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
+    /// A line of text over the items, saying what they are for.
+    pub(super) heading: Option<SharedString>,
     /// The composer's From: the accounts and their aliases, drawn in place of `items`.
     pub(super) from: Vec<FromRow>,
     /// False for a menu that only carries a message (no labels yet).
@@ -2657,7 +2682,16 @@ impl Render for MenuPopup {
             .bg(t.raised)
             .border_1()
             .border_color(t.border_strong)
-            .shadow(popup_shadows(&t));
+            .shadow(popup_shadows(&t))
+            .children(self.heading.clone().map(|heading| {
+                div()
+                    .flex_none()
+                    .px(dp(10.))
+                    .py(dp(7.))
+                    .truncate()
+                    .text_color(t.text3)
+                    .child(heading)
+            }));
         let card = match &self.picker {
             Some(picker) => self.draw_picker(picker, card, &t, cx),
             None => card.children((0..self.items.len()).flat_map(|index| {
@@ -3243,6 +3277,7 @@ impl Nimbra {
         };
         let mut nowhere = false;
         let mut arrows = Vec::new();
+        let heading = None;
         let mut breaks = Vec::new();
         // Words at the right of each item (Files' counts).
         let mut trail: Vec<SharedString> = Vec::new();
@@ -3536,6 +3571,13 @@ impl Nimbra {
                         RowAction::MarkUnread
                     });
                 }
+                if self.marks_priority() {
+                    actions.push(if self.all_priority(&rows) {
+                        RowAction::RemovePriority
+                    } else {
+                        RowAction::MarkPriority
+                    });
+                }
                 actions.push(if mails.iter().all(|m| m.starred) {
                     RowAction::Unstar
                 } else {
@@ -3562,6 +3604,16 @@ impl Nimbra {
                 }
                 if !many && self.can_color_mail(index) {
                     actions.push(RowAction::Color);
+                }
+                let sender = (!many && self.mailbox.base() != View::Drafts)
+                    .then(|| self.priority_sender_at(index))
+                    .flatten();
+                if let Some((_, on)) = &sender {
+                    actions.push(if *on {
+                        RowAction::Unprioritize
+                    } else {
+                        RowAction::Prioritize
+                    });
                 }
                 if !many {
                     let noted = self.note_of(&self.mails[index]).is_some();
@@ -3621,7 +3673,23 @@ impl Nimbra {
                                     address = super::finder::shown_address(address)
                                 ),
                             ),
-                            _ => action.label(),
+                            _ => match (action, &sender) {
+                                (RowAction::Prioritize, Some((from, _))) => (
+                                    "zap",
+                                    t!(
+                                        "actions-menu-prioritize-name",
+                                        name = short(from.label(), 32)
+                                    ),
+                                ),
+                                (RowAction::Unprioritize, Some((from, _))) => (
+                                    "zap",
+                                    t!(
+                                        "actions-menu-unprioritize-name",
+                                        name = short(from.label(), 32)
+                                    ),
+                                ),
+                                _ => action.label(),
+                            },
                         };
                         (name, label, t.text2)
                     })
@@ -3784,20 +3852,26 @@ impl Nimbra {
         } else {
             // Any other grows to fit its longest item too (Send later's times, a long
             // signature's name), rather than cutting it off.
-            let longest = items
-                .iter()
-                .enumerate()
-                .map(|(i, (_, label, _))| {
-                    text_width(label, 13., crate::theme::SANS, cx)
-                        + trail.get(i).map_or(0., |n| {
-                            if n.is_empty() {
-                                0.
-                            } else {
-                                12. + text_width(n, 12., crate::theme::MONO, cx)
-                            }
-                        })
-                })
-                .fold(0., f32::max);
+            let longest =
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(row, (_, label, _))| {
+                        let arrow = if arrows.contains(&row) {
+                            MENU_ARROW
+                        } else {
+                            0.
+                        };
+                        let trail = trail
+                            .get(row)
+                            .filter(|n| !n.is_empty())
+                            .map_or(0., |n| 12. + text_width(n, 12., crate::theme::MONO, cx));
+                        text_width(label, 13., crate::theme::SANS, cx) + arrow + trail
+                    })
+                    .chain(heading.iter().map(|heading: &SharedString| {
+                        text_width(heading, 13., crate::theme::SANS, cx)
+                    }))
+                    .fold(0., f32::max);
             let tick = if ticks.is_empty() { 0. } else { TICK_ROOM };
             let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME + tick).ceil());
             // A label's whole name can be long: the picker cuts it off.
@@ -3828,7 +3902,10 @@ impl Nimbra {
             } else {
                 0.
             };
-            items.len() as f32 * MENU_ROW + breaks.len() as f32 * MENU_LINE + colors + 14.
+            (items.len() + usize::from(heading.is_some())) as f32 * MENU_ROW
+                + breaks.len() as f32 * MENU_LINE
+                + colors
+                + 14.
         };
         let anchored = self
             .menu_anchors
@@ -4094,6 +4171,7 @@ impl Nimbra {
                     owner,
                     menu,
                     items,
+                    heading,
                     from: from_rows,
                     enabled,
                     dark,
@@ -4616,6 +4694,14 @@ impl Nimbra {
                 "mail-dot",
                 t!("actions-menu-mark-unread-from-here"),
             ));
+            if self.marks_priority() {
+                let label = if self.is_priority(mail) {
+                    t!("actions-menu-remove-priority")
+                } else {
+                    t!("actions-menu-mark-priority")
+                };
+                items.push((MessageAction::MarkPriority, "zap", label));
+            }
             items.push((
                 MessageAction::ForwardAsAttachment,
                 "forward",
@@ -4689,8 +4775,18 @@ impl Nimbra {
                 t!("actions-menu-always-show-in"),
             ));
         }
-        // Someone else's: no blocking yourself.
         let address = header.from.address.trim().to_lowercase();
+        // Someone else's: no prioritizing yourself.
+        if !draft && mail::is_address(&address) && !self.shown_owns(&address) {
+            let name = short(header.from.label(), 32);
+            let label = if self.is_priority_sender(&address) {
+                t!("actions-menu-unprioritize-name", name = name)
+            } else {
+                t!("actions-menu-prioritize-name", name = name)
+            };
+            items.push((MessageAction::Prioritize, "zap", label));
+        }
+        // Someone else's: no blocking yourself.
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
             let name = short(header.from.label(), 32);
             let blocked = self.sender_blocked(self.selected)
@@ -4821,18 +4917,23 @@ impl Nimbra {
         (choices, picked)
     }
 
-    /// Opens the categories for the sender of the message at `at`, under its ⋯.
-    fn open_category_menu(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Under a message's ⋯, for the menu one of its items opens in its place.
+    pub(super) fn under_message_menu(&self, at: usize, window: &Window) -> (f32, f32) {
         let width = from_screen(crate::csd::content_size(window).width);
         let anchored = self
             .menu_anchors
             .borrow()
             .get(&(window.window_handle().window_id(), Menu::Message(at)))
             .copied();
-        self.menu_at = match anchored {
+        match anchored {
             Some((_, bottom, right)) => ((right - MENU_WIDTH).max(8.), bottom + 4.),
             None => ((width - MENU_WIDTH - 24.).max(8.), 56.),
-        };
+        }
+    }
+
+    /// Opens the categories for the sender of the message at `at`, under its ⋯.
+    fn open_category_menu(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_at = self.under_message_menu(at, window);
         self.toggle_menu(Menu::Category(at), window, cx);
     }
 
@@ -5094,6 +5195,16 @@ impl Nimbra {
                     self.toggle_block_from(from, cx)
                 }
                 Some(MessageAction::ToggleLight) => self.toggle_light(at, cx),
+                Some(MessageAction::MarkPriority) => {
+                    let on = !self.all_priority(&[self.selected]);
+                    self.mark_priority(&[self.selected], on, cx);
+                }
+                Some(MessageAction::Prioritize) => {
+                    if let Some(from) = self.message_header_at(at).map(|h| h.from) {
+                        let on = !self.is_priority_sender(&from.address);
+                        self.set_priority_sender(&from, Some(self.selected), on, cx);
+                    }
+                }
                 Some(MessageAction::TextSize) => self.in_menu_host(cx, move |this, window, cx| {
                     this.toggle_text_size(at, window, cx)
                 }),
@@ -5372,12 +5483,15 @@ impl Nimbra {
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
+            RowAction::MarkPriority | RowAction::RemovePriority => self.toggle_priority(cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
             | RowAction::Color
-            | RowAction::Note(_)
             | RowAction::Find(_)
+            | RowAction::Prioritize
+            | RowAction::Unprioritize
+            | RowAction::Note(_)
             | RowAction::MoveTo
             | RowAction::Label
             | RowAction::Quick => {}
@@ -5414,6 +5528,13 @@ impl Nimbra {
                 if open && self.done[row] {
                     self.open_selected(cx);
                 }
+            }
+            RowAction::MarkPriority | RowAction::RemovePriority => {
+                let on = action == RowAction::MarkPriority;
+                self.mark_priority(&[row], on, cx);
+            }
+            RowAction::Prioritize | RowAction::Unprioritize => {
+                self.toggle_priority_sender(row, cx);
             }
             RowAction::OpenInGmail => self.open_in_gmail_at(row, cx),
             RowAction::CopyLink => {
@@ -5496,6 +5617,7 @@ impl Nimbra {
         // A new pill is for what it says: a message deleted before it is not undone, nor one
         // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.undo_priority = None;
         self.undo_discard = None;
         self.replaced = None;
         let countdown = sending.map(|(_, countdown)| countdown);

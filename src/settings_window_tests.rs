@@ -698,6 +698,10 @@ fn every_titled_row_drawn_is_in_search() {
         s.open_color_rules(cx);
     });
     look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.priority_page = true;
+    });
+    look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
         s.activity_page = true;
     });
@@ -733,6 +737,7 @@ fn every_titled_row_drawn_is_in_search() {
         "settings-assistants-loading",
         "settings-assistants-no-activity",
         "settings-blocked-none",
+        "settings-priority-none",
         "settings-filters-none",
         "settings-images-from-none",
         "settings-signature-none",

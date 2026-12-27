@@ -124,9 +124,12 @@ list-mailbox-done = Kész
 
 ## The list's sections
 
+list-section-priority = KIEMELT
 list-section-senders = ÚJ FELADÓK
 list-section-starred = CSILLAGOZOTT
 list-section-rest = MINDEN MÁS
+list-priority-show-all = Összes megjelenítése ({ $n })
+list-priority-title = Kiemelt
 
 ## Dragging threads
 

@@ -75,7 +75,9 @@ impl Nimbra {
 
     /// The group may have mail further down than the mailbox is loaded.
     pub(super) fn may_have_older(&self, entry: &str) -> bool {
-        self.next_pages.contains_key(&self.mailbox) && !self.whole_groups.contains(entry)
+        entry != list::PRIORITY_ENTRY
+            && self.next_pages.contains_key(&self.mailbox)
+            && !self.whole_groups.contains(entry)
     }
 
     /// Some of the open group is still to be looked for, now or once the list is scrolled.

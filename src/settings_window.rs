@@ -42,6 +42,8 @@ mod settings_theme_json;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
 #[path = "settings_diagnostics.rs"]
 mod settings_diagnostics;
+#[path = "settings_priority.rs"]
+mod settings_priority;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -110,6 +112,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
     ("settings-grouped", Tab::Appearance),
+    ("settings-priority", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -494,6 +497,8 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Appearance › Priority senders is open.
+    priority_page: bool,
     /// The quick action being made or changed, on a page under Shortcuts.
     quick: Option<quick_page::Draft>,
     /// The quick action asked about before it is deleted.
@@ -1066,6 +1071,7 @@ impl SettingsWindow {
             openpgp: Default::default(),
             openpgp_passphrase,
             blocked_page: false,
+            priority_page: false,
             quick: None,
             quick_delete: None,
             filters,
@@ -1108,6 +1114,7 @@ impl SettingsWindow {
         self.blocked = None;
         self.forget_usage();
         self.blocked_page = false;
+        self.priority_page = false;
         self.quick = None;
         self.quick_delete = None;
         self.filters.leave();
@@ -1862,6 +1869,7 @@ impl Render for SettingsWindow {
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
+            Tab::Appearance if self.priority_page => Some((tab.label(), t!("settings-priority"))),
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Appearance if self.on_color_rules() => {
                 Some((tab.label(), t!("settings-color-rules")))
@@ -3857,12 +3865,14 @@ impl SettingsWindow {
         let color_rules = self.close_color_rules(cx);
         let on_page = self.blocked_page
             || color_rules
+            || self.priority_page
             || self.activity_page
             || adding
             || editing
             || quick
             || self.filters.leave();
         self.blocked_page = false;
+        self.priority_page = false;
         self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
@@ -4719,6 +4729,9 @@ impl SettingsWindow {
     }
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.priority_page {
+            return self.priority_senders(t, cx);
+        }
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
@@ -5483,7 +5496,12 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row, group_by_sender_row])
+                    .chain([
+                        order_row,
+                        conversations_row,
+                        group_by_sender_row,
+                        self.priority_row(t, cx),
+                    ])
                     .collect(),
             ),
             group(

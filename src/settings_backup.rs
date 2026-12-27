@@ -30,6 +30,7 @@ const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
 const APP_ICON: &str = "app_icon";
 const LIST: &str = "list";
+const PRIORITY: &str = "priority_senders";
 const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
 const SAVING: &str = "saving";
@@ -101,6 +102,7 @@ impl Nimbra {
             sidebar: Some(self.sidebar_prefs),
             icon: Some(crate::app_icon::current().to_string()),
             list: Some(self.look),
+            priority: Some(self.priority.senders.clone()),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
                 shown: crate::scrollbars::shown(),
             }),
@@ -188,6 +190,9 @@ impl Nimbra {
         }
         if let Some(look) = part.list {
             self.set_look(look, cx);
+        }
+        if let Some(senders) = part.priority {
+            self.replace_priority_senders(senders, cx);
         }
         if let Some(prefs) = part.scrollbars {
             crate::scrollbars::set_shown(prefs.shown);
@@ -509,6 +514,8 @@ struct AppPart {
     icon: Option<String>,
     /// Settings › Appearance: the list's layout and Inbox zero (`list_look.rs`).
     list: Option<crate::list_look::ListLook>,
+    /// The senders whose new mail goes to Priority (`priority_senders.rs`).
+    priority: Option<crate::priority_senders::Senders>,
     scrollbars: Option<crate::scrollbars::ScrollbarPrefs>,
     tray: Option<crate::tray::TrayPrefs>,
     /// Where attachments are saved (`SaveTo::here` once read).
@@ -550,6 +557,7 @@ fn app_values(
         (SIDEBAR, json(&part.sidebar)?),
         (APP_ICON, json(&part.icon)?),
         (LIST, json(&part.list)?),
+        (PRIORITY, json(&part.priority)?),
         (SCROLLBARS, json(&part.scrollbars)?),
         (TRAY, json(&part.tray)?),
         (SAVING, json(&part.saving)?),
@@ -586,6 +594,7 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         sidebar: read(app, SIDEBAR),
         icon: read(app, APP_ICON),
         list: read(app, LIST),
+        priority: read(app, PRIORITY),
         scrollbars: read(app, SCROLLBARS),
         tray: read(app, TRAY),
         saving: read(app, SAVING),
@@ -1043,6 +1052,9 @@ mod tests {
                 zero: crate::list_look::ZeroLook::Classic,
                 ..Default::default()
             }),
+            priority: Some(
+                std::collections::BTreeMap::from([("ana@example.com".into(), 7)]).into(),
+            ),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
             tray: Some(crate::tray::TrayPrefs {
                 keep_in_tray: false,
@@ -1190,12 +1202,13 @@ mod tests {
         app.insert(APP_ICON.into(), serde_json::json!(7));
         app.insert(QUICK_ACTIONS.into(), serde_json::json!("none"));
         app.insert(LIST.into(), serde_json::json!({"zero": 3}));
+        app.insert(PRIORITY.into(), serde_json::json!(["ana@example.com"]));
         app.insert(AI.into(), serde_json::json!({"provider": "elsewhere"}));
         app.remove(SIDEBAR);
         let part = app_part(&app);
         assert_eq!(part.shortcuts, Some(mark_done_on_d()));
         assert_eq!((part.swipes, part.sidebar, part.icon), (None, None, None));
-        assert_eq!((part.list, part.ai), (None, None));
+        assert_eq!((part.list, part.priority, part.ai), (None, None, None));
         assert_eq!(part.quick_actions, None);
         assert_eq!(part.scrollbars, every_part().scrollbars);
         // Another app's file, or one from before these were kept: nothing.

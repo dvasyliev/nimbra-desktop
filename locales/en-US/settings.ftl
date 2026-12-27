@@ -347,6 +347,14 @@ settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
 settings-group-by-sender = Group mail by sender
 settings-group-by-sender-detail = Conversations with one person or service share one row.
+settings-priority = Priority senders
+settings-priority-what = Their new mail goes to Priority, at the top of the inbox.
+# "Prioritize" is the menu item actions-menu-prioritize-name.
+settings-priority-how = To add a sender, open their email and choose Prioritize in its ⋯ menu.
+settings-priority-none = No priority senders
+settings-priority-remove = Remove
+# Beside "Priority senders" when there are none (else the number).
+settings-priority-count-none = None
 settings-deduplicate-mail = Combine duplicate emails
 settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures

@@ -124,9 +124,12 @@ list-mailbox-done = Bitenler
 
 ## The list's sections
 
+list-section-priority = ÖNCELİKLİ
 list-section-senders = YENİ GÖNDERENLER
 list-section-starred = YILDIZLI
 list-section-rest = DİĞER HER ŞEY
+list-priority-show-all = Tümünü göster ({ $n })
+list-priority-title = Öncelikli
 
 ## Dragging threads
 

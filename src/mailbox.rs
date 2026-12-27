@@ -426,6 +426,7 @@ impl Nimbra {
         self.open_when_listed = None;
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         self.undo_away.clear();
         self.picked.clear();
         self.reader_idle = true;
@@ -539,6 +540,7 @@ impl Nimbra {
         self.forget_undo();
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_priority = None;
         self.selected = 0;
         if found {
             self.loaded();
@@ -2468,16 +2470,19 @@ impl Nimbra {
                 if fresh.is_empty() && filed.is_empty() {
                     continue;
                 }
-                let (pictures, dedup) = this
-                    .update(cx, |this, _| {
-                        (
-                            this.settings
-                                .notifies_account(&account)
-                                .then(|| this.notification_pictures()),
-                            this.combines_alerts(),
-                        )
-                    })
-                    .unwrap_or((None, false));
+                let Ok((pictures, priority, dedup)) = this.update(cx, |this, _| {
+                    let pictures = this
+                        .settings
+                        .notifies_account(&account)
+                        .then(|| this.notification_pictures());
+                    (
+                        pictures,
+                        this.priority.senders.clone(),
+                        this.combines_alerts(),
+                    )
+                }) else {
+                    return;
+                };
                 // Blocked senders' mail is moved away first, and never notifies.
                 let Ok((rows, alerts)) = within(cx.background_executor(), move || {
                     // Sender and subject for the first few; the rest are summed up.
@@ -2489,6 +2494,7 @@ impl Nimbra {
                         notify_filed,
                         only,
                         &muted,
+                        &priority,
                         dedup,
                     );
                     let rows = arrivals(&*client, &news, &fresh);
@@ -2671,6 +2677,7 @@ impl Nimbra {
                     this.screens_filed(),
                     this.notifies_filed(),
                     this.notifies_only(&id),
+                    this.priority.senders.clone(),
                     this.combines_alerts(),
                 )
             })
@@ -2687,6 +2694,7 @@ impl Nimbra {
             screen_filed,
             notify_filed,
             (only, muted),
+            priority,
             dedup,
         ))) = setup
         else {
@@ -2747,6 +2755,7 @@ impl Nimbra {
                 notify_filed,
                 only,
                 &muted,
+                &priority,
                 dedup,
             );
             let rows = arrivals(&*client, &news, &fresh);
@@ -6318,9 +6327,11 @@ fn news_to_combine(
     threads: Vec<String>,
     only: nimbra_core::settings::CategoryStyle,
     muted: &Muted,
+    priority: &crate::priority_senders::Senders,
 ) -> nimbra_core::notifying::NewMail {
     use nimbra_core::notifying::{NewMail, told};
-    if only == nimbra_core::settings::CategoryStyle::Off && muted.is_empty() {
+    use nimbra_core::settings::CategoryStyle;
+    if only == CategoryStyle::Off && muted.is_empty() {
         let (fresh, named) =
             crate::dedup::fresh_summaries(client, store, threads, crate::dedup::MAX_INSPECT);
         let more = fresh.len().saturating_sub(named.len());
@@ -6336,7 +6347,14 @@ fn news_to_combine(
     let mut named: Vec<mail::Summary> = rows
         .into_iter()
         .flatten()
-        .filter(|row| told(only, &muted.labels, &row.labels) && !muted.holds(row))
+        .filter(|row| {
+            // A muted label or folder silences a priority sender's mail too.
+            let labels = &row.labels;
+            (told(only, &muted.labels, labels)
+                || told(CategoryStyle::Off, &muted.labels, labels)
+                    && priority.let_in(&row.sender_address, row.authenticity))
+                && !muted.holds(row)
+        })
         .collect();
     let more = named.len().saturating_sub(crate::dedup::MAX_INSPECT);
     named.truncate(crate::dedup::MAX_INSPECT);
@@ -6347,8 +6365,9 @@ fn news_to_combine(
 /// `notify_filed` the mail filed in the account's own folders (`filed`,
 /// `Changes::new_unread_elsewhere`). Blocked senders' are put away wherever they came, so
 /// filed mail is screened even when it does not notify (the badge may count it). `only`:
-/// the inbox's important mail alone is told (`notifying::new_important_mail`); `muted`:
-/// mail with one of these labels is not. Blocking (network).
+/// the inbox's important mail alone is told (`notifying::new_important_mail`), and a
+/// `priority` sender's however it is sorted; `muted`: mail with one of these labels is not.
+/// Blocking (network).
 #[allow(clippy::too_many_arguments)]
 fn news_of(
     client: &mail::Client,
@@ -6358,19 +6377,28 @@ fn news_of(
     notify_filed: bool,
     only: nimbra_core::settings::CategoryStyle,
     muted: &Muted,
+    priority: &crate::priority_senders::Senders,
     deduplicate: bool,
 ) -> nimbra_core::notifying::NewMail {
     let filed: Vec<String> = filed.into_iter().filter(|t| !inbox.contains(t)).collect();
     if notify_filed {
         let all: Vec<String> = inbox.iter().cloned().chain(filed).collect();
-        return news_told(client, store, all, only, muted, deduplicate);
+        return news_told(client, store, all, only, muted, priority, deduplicate);
     }
     if let Some(store) = store
         && !filed.is_empty()
     {
         crate::blocking::screen(client, store, filed);
     }
-    news_told(client, store, inbox.to_vec(), only, muted, deduplicate)
+    news_told(
+        client,
+        store,
+        inbox.to_vec(),
+        only,
+        muted,
+        priority,
+        deduplicate,
+    )
 }
 
 /// `threads` as `news_of` tells of them.
@@ -6380,14 +6408,16 @@ fn news_told(
     threads: Vec<String>,
     only: nimbra_core::settings::CategoryStyle,
     muted: &Muted,
+    priority: &crate::priority_senders::Senders,
     deduplicate: bool,
 ) -> nimbra_core::notifying::NewMail {
     use nimbra_core::notifying::{NAMED, new_important_mail};
-    // The engine knows labels, not folders.
-    if !deduplicate && muted.folders.is_empty() {
+    // The engine knows labels, not folders or priority senders.
+    let sorted = only != nimbra_core::settings::CategoryStyle::Off;
+    if !deduplicate && muted.folders.is_empty() && !(sorted && !priority.is_empty()) {
         return new_important_mail(client, store, threads, only, &muted.labels);
     }
-    let mut news = news_to_combine(client, store, threads, only, muted);
+    let mut news = news_to_combine(client, store, threads, only, muted, priority);
     if !deduplicate {
         news.more += news.named.len().saturating_sub(NAMED);
         news.named.truncate(NAMED);
@@ -7057,6 +7087,7 @@ mod filed_mail_tests {
                 true,
                 Off,
                 &muted,
+                &Default::default(),
                 combine,
             );
             let named: Vec<&str> = news.named.iter().map(|row| row.id.as_str()).collect();
@@ -7095,7 +7126,17 @@ mod filed_mail_tests {
         inbox.extend((0..5).map(|i| format!("more{i}")));
         for combine in [true, false] {
             let filed = vec!["filed".to_string()];
-            let news = news_of(&*client, None, &inbox, filed, true, Off, &muted, combine);
+            let news = news_of(
+                &*client,
+                None,
+                &inbox,
+                filed,
+                true,
+                Off,
+                &muted,
+                &Default::default(),
+                combine,
+            );
             let named: Vec<&str> = news.named.iter().map(|row| row.id.as_str()).collect();
             assert_eq!(named[0], "reply", "{combine}");
             assert!(!named.contains(&"filed"), "{combine}");
@@ -7120,6 +7161,7 @@ mod filed_mail_tests {
             vec!["a".into(), "filed".into()],
             true,
             Off,
+            &Default::default(),
             &Default::default(),
             false,
         );
@@ -7221,6 +7263,7 @@ mod filed_mail_tests {
             false,
             Off,
             &Default::default(),
+            &Default::default(),
             false,
         );
         assert_eq!(ids(&news.fresh), ["in"]);
@@ -7233,6 +7276,7 @@ mod filed_mail_tests {
             true,
             Off,
             &Default::default(),
+            &Default::default(),
             false,
         );
         assert_eq!(ids(&news.fresh), ["in", "filed"]);
@@ -7240,6 +7284,63 @@ mod filed_mail_tests {
         let listed: Vec<String> = rows.iter().filter_map(|m| m.id.clone()).collect();
         assert_eq!(ids(&listed), ["in"]);
         assert!(!rows[0].loaded, "arrival only needs the summary");
+    }
+
+    #[test]
+    fn a_priority_senders_mail_notifies_however_it_is_sorted() {
+        let fake = Fake::new("me@example.com");
+        for id in ["ana", "shop"] {
+            let labels = ["INBOX", "CATEGORY_PROMOTIONS", "UNREAD"];
+            fake.add(Fake::thread(id, &labels, 1));
+        }
+        let client: Arc<mail::Client> = fake;
+        let inbox = ["ana", "shop"].map(String::from);
+        let mut priority = crate::priority_senders::Senders::default();
+        priority.add("ana@example.com", 0);
+        let only = nimbra_core::settings::CategoryStyle::Categories;
+        let named = |priority, muted: &Muted, combine| {
+            let news = news_of(
+                &*client,
+                None,
+                &inbox,
+                Vec::new(),
+                false,
+                only,
+                muted,
+                priority,
+                combine,
+            );
+            let named: Vec<String> = news.named.into_iter().map(|row| row.id).collect();
+            (named, news.more)
+        };
+        let none = crate::priority_senders::Senders::default();
+        let shown = Muted::default();
+        let label = Muted {
+            labels: ["CATEGORY_PROMOTIONS".to_string()].into(),
+            ..Muted::default()
+        };
+        let folder = Muted {
+            folders: ["CATEGORY_PROMOTIONS".to_string()].into(),
+            ..Muted::default()
+        };
+        // With duplicate emails combined too, which finds the new mail another way.
+        for combine in [false, true] {
+            assert_eq!(
+                named(&none, &shown, combine),
+                (vec![], 0),
+                "combine: {combine}"
+            );
+            let told = (vec!["ana".to_string()], 0);
+            assert_eq!(
+                named(&priority, &shown, combine),
+                told,
+                "combine: {combine}"
+            );
+            // Muted, it is silent from a priority sender too.
+            for muted in [&label, &folder] {
+                assert_eq!(named(&priority, muted, combine), (vec![], 0), "{muted:?}");
+            }
+        }
     }
 
     #[test]
@@ -7258,6 +7359,7 @@ mod filed_mail_tests {
                 vec!["filed".into()],
                 notify_filed,
                 Off,
+                &Default::default(),
                 &Default::default(),
                 false,
             );
@@ -7356,6 +7458,7 @@ mod filed_mail_tests {
                 false,
                 ImportantOther,
                 &Default::default(),
+                &Default::default(),
                 combine,
             );
             assert_eq!(ids(&news.fresh), ["in", "ad"]);
@@ -7386,6 +7489,7 @@ mod filed_mail_tests {
             Vec::new(),
             false,
             Off,
+            &Default::default(),
             &Default::default(),
             true,
         );

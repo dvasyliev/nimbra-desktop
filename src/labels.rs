@@ -41,7 +41,7 @@ pub(super) enum MoveTarget {
 
 impl Nimbra {
     /// Changes the label list, keeping the open label mailbox pointing at the same label.
-    fn change_labels(
+    pub(super) fn change_labels(
         &mut self,
         change: impl FnOnce(&mut Vec<mail::Label>),
         cx: &mut Context<Self>,
@@ -164,6 +164,7 @@ impl Nimbra {
                     return;
                 }
                 this.labels_listed = true;
+                this.sync_all_priority(cx);
                 // Kept in an order from before (`label_order`): put in order.
                 if same_labels(&this.labels, &listed)
                     && this.labels.is_sorted_by_key(|l| label_order(&l.name))
@@ -752,15 +753,21 @@ impl Nimbra {
 
     /// The labels on a thread, of its own account: label ids are each account's own, and
     /// the same id in another account would be another label. Not a shared mailbox's
-    /// folders: those are where it is, as a mailbox is.
+    /// folders: those are where it is, as a mailbox is. Nor Priority's: its section and
+    /// bolt say that.
     pub(super) fn labels_on<'a>(
         &'a self,
         mail: &'a Mail,
     ) -> impl Iterator<Item = (usize, &'a mail::Label)> {
-        self.labels_of(self.account_of(mail))
+        let account = self.account_of(mail);
+        let priority = self.syncs_priority(account);
+        self.labels_of(account)
             .iter()
             .enumerate()
             .filter(move |(_, label)| label.shared.is_none() && mail.labels.contains(&label.id))
+            .filter(move |(_, label)| {
+                !(priority && super::priority_labels::is_priority(&label.name))
+            })
     }
 
     /// The one account the open or picked threads are from (the one shown when there are
