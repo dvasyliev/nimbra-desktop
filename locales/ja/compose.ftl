@@ -207,7 +207,6 @@ compose-templates-none = 保存済みのテンプレートはありません
 compose-templates-save = テンプレートとして保存…
 compose-templates-manage = テンプレートを管理…
 compose-templates-save-title = テンプレートとして保存
-compose-templates-save-detail = 件名と本文を保存します。宛先、添付ファイル、署名、引用文は含まれません。
 compose-templates-name = テンプレート名
 # The name a template gets when none is typed.
 compose-templates-untitled = 無題

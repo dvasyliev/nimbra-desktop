@@ -845,12 +845,16 @@ pub(super) fn account_row(
         .rounded(dp(7.))
         .cursor_pointer()
         .press(t)
-        .child(account_face(
-            &account.initials,
-            &account.email,
-            account.photo.as_ref(),
-            24.,
-        ))
+        .child(if account.id.is_empty() {
+            every_accounts_face(t)
+        } else {
+            account_face(
+                &account.initials,
+                &account.email,
+                account.photo.as_ref(),
+                24.,
+            )
+        })
         .child(
             div()
                 .flex_1()

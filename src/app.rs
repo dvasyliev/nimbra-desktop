@@ -456,6 +456,7 @@ actions!(
         SaveDraft,
         ToggleFullCompose,
         AttachFiles,
+        InsertTemplate,
         /// Shows the message's Cc and Bcc fields, with the keyboard in Cc, or hides them.
         ToggleCcBcc,
         /// The search panel's Trash and Spam switch (`finder.rs`).
@@ -2651,6 +2652,9 @@ impl Nimbra {
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
             sample_signatures(&mut settings);
         }
+        if !screen.is_empty() && settings.accounts.is_empty() && settings.templates.is_empty() {
+            templates::sample_templates(&mut settings);
+        }
         // NIMBRA_SPACES=1: the sample's accounts in Spaces, for screenshots of the switcher.
         let sample_spaces = sample && std::env::var_os("NIMBRA_SPACES").is_some();
         if sample_spaces {
@@ -3470,6 +3474,12 @@ impl Nimbra {
             }
         }
         this.show_sample_subscriptions(&screen, cx);
+        // NIMBRA_SCREEN=compose-templates: a new message with a sample template in it.
+        if screen == "compose-templates"
+            && let Some(id) = this.settings.templates.first().map(|t| t.id.clone())
+        {
+            this.new_from_template(&id, cx);
+        }
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
         // reply-ai: with writing help writing it.
         if screen == "reply" || screen == "reply-ai" {
@@ -3832,7 +3842,13 @@ impl Nimbra {
             // user's own, in memory only, for its ×.
             let chosen = screen == "settings-accounts-picture";
             // settings-grouped: Appearance scrolled to "Group mail by sender".
-            let row = (screen == "settings-grouped").then_some("group-by-sender");
+            // settings-templates: Composing scrolled to its templates.
+            let row = match screen.as_str() {
+                "settings-grouped" => Some("group-by-sender"),
+                "settings-templates" => Some("templates"),
+                _ => None,
+            };
+            let template = screen == "settings-template";
             // After the main window is up.
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -3843,6 +3859,19 @@ impl Nimbra {
                         this.chosen_photos.insert(first.id.clone());
                     }
                     this.open_settings_with(Some(tab), None, false, row, cx);
+                    // settings-template: the first sample template's page. Once the window
+                    // is there: it opens after this update.
+                    if template && let Some(first) = this.settings.templates.first() {
+                        let id = first.id.clone();
+                        let me = cx.entity();
+                        cx.defer(move |cx| {
+                            if let Some(settings) = me.read(cx).settings_window {
+                                settings
+                                    .update(cx, |s, _, cx| s.edit_template(&id, cx))
+                                    .ok();
+                            }
+                        });
+                    }
                 })
                 .ok();
             })
@@ -3937,7 +3966,11 @@ impl Nimbra {
             this.notice = Some(t!("app-portable-unguarded"));
         }
         this.watch_news(cx);
-        cx.background_spawn(async { crate::notes::load() }).detach();
+        cx.background_spawn(async {
+            crate::notes::load();
+            crate::template_fields::load();
+        })
+        .detach();
         cx.background_spawn(async { crate::color_rules_kept::load() })
             .detach();
         // Already signed in on a previous run: go straight to the inbox. The keychain is
@@ -4952,6 +4985,7 @@ impl Nimbra {
         // ⌃1 to ⌃9 bound only while there are Spaces.
         spaces::sync_space_keys(self.spaces_shown(), cx);
         crate::data::note_picked_tones(&self.settings);
+        crate::template_fields::note_names(&self.settings.templates);
         // Written on the settings thread, newest last; quitting waits for it.
         if crate::settings::save(&self.settings).is_err() {
             eprintln!("nimbra: could not save settings");

@@ -252,6 +252,29 @@ pub async fn on_screen() -> Result<OnScreen, String> {
     }
 }
 
+/// The user's templates, from the app (`Settings::templates`).
+#[cfg(not(test))]
+pub async fn templates() -> Result<Vec<nimbra_core::settings::Template>, String> {
+    let (answer, answered) = oneshot::channel();
+    integration::post(Event::McpTemplates(answer));
+    match tokio::time::timeout(ACCOUNTS_WAIT, answered).await {
+        Ok(Ok(templates)) => Ok(templates),
+        _ => Err("Nimbra is busy: try again in a moment".into()),
+    }
+}
+
+/// Tests' templates.
+#[cfg(test)]
+pub static TEST_TEMPLATES: Mutex<Vec<nimbra_core::settings::Template>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub async fn templates() -> Result<Vec<nimbra_core::settings::Template>, String> {
+    Ok(TEST_TEMPLATES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone())
+}
+
 /// Tests' screen.
 #[cfg(test)]
 pub static TEST_ON_SCREEN: Mutex<Option<OnScreen>> = Mutex::new(None);

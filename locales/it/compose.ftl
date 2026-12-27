@@ -210,7 +210,6 @@ compose-templates-none = Nessun modello salvato
 compose-templates-save = Salva come modello…
 compose-templates-manage = Gestisci modelli…
 compose-templates-save-title = Salva come modello
-compose-templates-save-detail = Salva l’oggetto e il messaggio. Destinatari, allegati, la tua firma e il testo citato non sono inclusi.
 compose-templates-name = Nome del modello
 # The name a template gets when none is typed.
 compose-templates-untitled = Senza titolo

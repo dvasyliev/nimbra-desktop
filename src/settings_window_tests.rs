@@ -3545,3 +3545,169 @@ fn a_new_filters_account_is_picked_in_the_field_composing_has() {
         })
         .expect("the Settings window is open");
 }
+
+/// Settings on the page of one new template.
+fn open_template(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) {
+    keys(settings, cx, "secondary-5");
+    press(settings, cx, "new-template", "space");
+}
+
+fn kept(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+) -> nimbra_core::settings::Template {
+    settings
+        .read_with(cx, |s, cx| s.shown_template(cx))
+        .unwrap()
+        .expect("a template is open")
+}
+
+#[test]
+fn a_template_is_kept_as_it_is_written() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-5");
+    settings
+        .update(cx, |s, _, cx| {
+            s.stops.scroll.set_offset(gpui::point(px(0.), px(-60.)));
+            cx.notify();
+        })
+        .unwrap();
+    cx.run_until_parked();
+    press(settings, cx, "new-template", "space");
+    let down = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.stops.scroll.offset().y)
+            .unwrap()
+    };
+    assert_eq!(down(cx), px(0.), "from its top");
+    let id = kept(settings, cx).id;
+    settings
+        .update(cx, |s, _, cx| {
+            for (input, text) in [
+                (&s.templates.name, "Intro"),
+                (&s.templates.to, "ana@example.com"),
+                (&s.templates.subject, "Hello"),
+            ] {
+                input.update(cx, |input, cx| {
+                    input.set(text.to_string(), usize::MAX, cx);
+                    cx.emit(crate::input::InputEvent::Changed);
+                });
+            }
+            s.templates.loaded = Some(id.clone());
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let session = settings.read_with(cx, |s, _| s.templates.session).unwrap();
+    let said = crate::editor::EditorEvent::Content {
+        session,
+        html: "<p>Hi {first_name}</p>".into(),
+        text: "Hi {first_name}".into(),
+        edited: true,
+    };
+    template_editor_says(settings, said, cx);
+    let shown = kept(settings, cx);
+    assert_eq!(
+        (shown.id, shown.name, shown.subject, shown.html),
+        (
+            id.clone(),
+            "Intro".into(),
+            "Hello".into(),
+            "<p>Hi {first_name}</p>".into()
+        )
+    );
+    assert_eq!(crate::template_fields::fields(&id).to, ["ana@example.com"]);
+    // Back, and it is listed.
+    settings
+        .update(cx, |s, _, cx| assert!(s.page_back(cx)))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(down(cx), px(-60.), "where the list was");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.templates.len(), 1));
+}
+
+#[test]
+fn a_templates_from_is_picked_from_the_list_of_accounts() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    press(settings, cx, "template-from", "space");
+    let list = settings
+        .read_with(cx, |s, _| s.sig_picker)
+        .unwrap()
+        .expect("the list of accounts opens");
+    let id = kept(settings, cx).id;
+    // ↓ from "As written" to the account.
+    cx.cx.simulate_keystrokes(list.into(), "down enter");
+    cx.run_until_parked();
+    assert_eq!(
+        crate::template_fields::fields(&id).from.as_deref(),
+        Some("me@work.example")
+    );
+}
+
+#[test]
+fn a_templates_variables_are_offered_in_one_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    press(settings, cx, "template-variables", "space");
+    let open = settings
+        .read_with(cx, |s, _| s.sig_picker.is_some())
+        .unwrap();
+    assert!(open);
+}
+
+fn template_editor_says(
+    settings: WindowHandle<SettingsWindow>,
+    event: crate::editor::EditorEvent,
+    cx: &mut VisualTestContext,
+) {
+    settings
+        .update(cx, |s, _, cx| s.template_editor_event(event, cx))
+        .unwrap();
+    cx.run_until_parked();
+}
+
+#[test]
+fn tab_and_shift_tab_leave_a_templates_text() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    for event in [
+        crate::editor::EditorEvent::Down,
+        crate::editor::EditorEvent::Up,
+    ] {
+        settings
+            .update(cx, |s, window, cx| {
+                window.focus(&s.templates.focus.clone(), cx)
+            })
+            .unwrap();
+        cx.run_until_parked();
+        template_editor_says(settings, event, cx);
+        let still = settings
+            .update(cx, |s, window, _| s.templates.focus.is_focused(window))
+            .unwrap();
+        assert!(!still);
+    }
+}
+
+#[test]
+fn a_wheel_turn_over_a_templates_text_scrolls_the_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    open_template(settings, cx);
+    let top = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.stops.scroll.offset().y)
+            .unwrap()
+    };
+    let before = top(cx);
+    template_editor_says(settings, crate::editor::EditorEvent::Overscroll(40.), cx);
+    assert!(top(cx) < before);
+}

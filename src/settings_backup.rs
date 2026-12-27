@@ -37,6 +37,7 @@ const SAVING: &str = "saving";
 const AI: &str = "ai";
 const NOTES: &str = "notes";
 const COLOR_RULES: &str = "color_rules";
+const TEMPLATE_FIELDS: &str = "template_fields";
 const DISPLAY: &str = "display";
 
 /// The stores the accounts' filters are kept in (`Nimbra::filter_stores`).
@@ -111,6 +112,9 @@ impl Nimbra {
             ai: Some(crate::ai::settings::load().for_backup()),
             notes: crate::notes::read(|notes| notes.for_backup(note_accounts(&self.settings))),
             color_rules: crate::color_rules_kept::read(Clone::clone),
+            template_fields: Some(crate::template_fields::for_backup(note_accounts(
+                &self.settings,
+            ))),
             display: Some(DisplayPart {
                 prefs: crate::display_prefs::current(),
                 interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
@@ -211,6 +215,14 @@ impl Nimbra {
         }
         if let Some(rules) = part.color_rules {
             crate::color_rules_kept::restore(rules);
+        }
+        if let Some(fields) = part.template_fields {
+            crate::template_fields::restore(
+                &fields,
+                &backup.templates,
+                &self.settings.templates,
+                note_accounts(&self.settings),
+            );
         }
         if let Some(display) = part.display {
             // The engine keeps interface sizes to its own steps (175% at most): the app's
@@ -527,6 +539,9 @@ struct AppPart {
     notes: Option<crate::notes::Notes>,
     /// Colour rules, written whole; importing replaces those here (`color_rules_kept::restore`).
     color_rules: Option<crate::color_rules::ColorRules>,
+    /// The templates' From, recipients and accounts, by their ids in the file
+    /// (`template_fields::restore`).
+    template_fields: Option<crate::template_fields::AllFields>,
     /// Settings › Appearance: the system's text size followed, the contrast, and the
     /// interface size as picked (`display_prefs.rs`).
     display: Option<DisplayPart>,
@@ -564,6 +579,7 @@ fn app_values(
         (AI, json(&part.ai)?),
         (NOTES, json(&part.notes)?),
         (COLOR_RULES, json(&part.color_rules)?),
+        (TEMPLATE_FIELDS, json(&part.template_fields)?),
         (DISPLAY, json(&part.display)?),
     ];
     Ok(parts
@@ -601,6 +617,7 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         ai: read(app, AI),
         notes: read(app, NOTES),
         color_rules: read(app, COLOR_RULES),
+        template_fields: read(app, TEMPLATE_FIELDS),
         display: read(app, DISPLAY),
     }
 }
@@ -1056,6 +1073,17 @@ mod tests {
                 std::collections::BTreeMap::from([("ana@example.com".into(), 7)]).into(),
             ),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
+            template_fields: Some(
+                [(
+                    "1".to_string(),
+                    crate::template_fields::Fields {
+                        account: Some("ana@example.com".into()),
+                        to: vec!["leo@example.com".into()],
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
             tray: Some(crate::tray::TrayPrefs {
                 keep_in_tray: false,
                 unread_count: true,

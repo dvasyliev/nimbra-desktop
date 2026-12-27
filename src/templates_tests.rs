@@ -231,10 +231,11 @@ fn put_into_a_new_message_it_fills_the_subject_and_is_sent() {
     cx.simulate_keystrokes("secondary-enter");
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo + Duration::from_secs(2));
+    // Mira is the recipient the template was saved with.
     assert_eq!(
         sent(&fake),
         vec![(
-            "sam@example.com".into(),
+            "mira@example.com, sam@example.com".into(),
             "Lunch".into(),
             "See you at noon".into()
         )]
@@ -276,4 +277,117 @@ fn with_none_saved_the_menu_says_so_and_the_pick_does_nothing() {
     cx.run_until_parked();
     assert_eq!(body(&nimbra, cx), "");
     assert!(!asking(&nimbra, cx));
+}
+
+/// A template with its fields, kept in the settings.
+fn keep(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    name: &str,
+    subject: &str,
+    html: &str,
+    fields: crate::template_fields::Fields,
+) -> String {
+    let id = nimbra.update(cx, |n, _| {
+        n.settings.save_template(name, name, subject, html).unwrap()
+    });
+    crate::template_fields::set(&id, fields);
+    id
+}
+
+#[test]
+fn its_recipients_are_added_and_its_variables_filled() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    let id = keep(
+        &nimbra,
+        cx,
+        "Intro",
+        "For {email}",
+        "<p>Hi {first_name|there}, about {project}.{cursor}</p>",
+        crate::template_fields::Fields {
+            to: vec!["ana@example.com".into()],
+            cc: vec!["leo@example.com".into()],
+            ..Default::default()
+        },
+    );
+    nimbra.update(cx, |n, cx| n.new_from_template(&id, cx));
+    cx.run_until_parked();
+    assert_eq!(subject(&nimbra, cx), "For ana@example.com");
+    assert_eq!(body(&nimbra, cx), "Hi there, about {project}.");
+    // Put in again, nobody is there twice.
+    nimbra.update(cx, |n, cx| n.insert_template(&id, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        let c = n.compose.as_ref().unwrap();
+        assert_eq!(c.chips[0], ["ana@example.com"]);
+        assert_eq!(c.chips[1], ["leo@example.com"]);
+        assert!(c.show_cc);
+    });
+}
+
+#[test]
+fn send_asks_about_variables_left_and_sends_anyway() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let id = keep(
+        &nimbra,
+        cx,
+        "Intro",
+        "Hello",
+        "<p>About {project}</p>",
+        crate::template_fields::Fields {
+            to: vec!["ana@example.com".into()],
+            ..Default::default()
+        },
+    );
+    nimbra.update(cx, |n, cx| n.new_from_template(&id, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.send_mail(cx));
+    cx.run_until_parked();
+    let asked = nimbra.read_with(cx, |n, _| {
+        n.compose.as_ref().and_then(|c| c.unfilled.clone())
+    });
+    assert_eq!(asked, Some(("{project}".into(), None)));
+    crate::app::a11y_tests::screen_reader_on(cx);
+    crate::app::a11y_tests::A11yTree::of(cx).expect("Button", &t!("compose-template-fill"));
+}
+
+#[test]
+fn one_of_another_account_is_not_offered() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    for (name, account) in [
+        ("Everywhere", None),
+        ("Elsewhere", Some("other".to_string())),
+    ] {
+        let fields = crate::template_fields::Fields {
+            account,
+            ..Default::default()
+        };
+        keep(&nimbra, cx, name, "", "<p>Hi</p>", fields);
+    }
+    write_new(cx, "mira@example.com", "", "");
+    let offered = nimbra.update(cx, |n, cx| {
+        let t = n.theme();
+        n.template_items(&t, cx);
+        n.template_choices.len()
+    });
+    // The one offered, then Save as template and Manage templates.
+    assert_eq!(offered, 3);
+}
+
+#[test]
+fn saved_from_a_message_it_keeps_the_recipients_and_from() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    save_lunch(&nimbra, cx);
+    let id = nimbra.read_with(cx, |n, _| n.settings.templates[0].id.clone());
+    let fields = crate::template_fields::fields(&id);
+    assert_eq!(fields.to, ["mira@example.com"]);
+    assert_eq!(fields.from.as_deref(), Some("me@example.com"));
 }

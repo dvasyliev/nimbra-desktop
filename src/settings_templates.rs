@@ -1,5 +1,5 @@
 //! Settings › Composing › Templates: the composer's saved messages (`templates.rs`), by
-//! name, to rename or delete. One is made, or changed, from
+//! name, to edit (`settings_template_page.rs`), rename or delete. One is made here, or from
 //! the composer (Save as template, under the same name to replace it).
 
 use super::*;
@@ -112,6 +112,7 @@ impl SettingsWindow {
             .press(t)
             .labelled_tip(t.dark, t!("settings-templates-delete"), "")
             .on_click(cx.listener(move |this, _, _, cx| this.delete_template(&id, cx)));
+        let edit = self.edit_template_button(t, i, &template.id, cx);
         row_with(
             t,
             label,
@@ -121,6 +122,7 @@ impl SettingsWindow {
                 .flex_none()
                 .items_center()
                 .gap(dp(4.))
+                .child(edit)
                 .when(renaming.is_none(), |d| d.child(rename))
                 .child(delete),
         )

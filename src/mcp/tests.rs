@@ -10,9 +10,9 @@ use rmcp::ServiceExt;
 use rmcp::model::{CallToolRequestParams, CallToolResult};
 use serde_json::{Value, json};
 
-use super::TEST_ACCOUNTS;
 use super::access::{self, Access, Level};
 use super::tools::Tools;
+use super::{TEST_ACCOUNTS, TEST_TEMPLATES};
 
 /// `levels`, with each of `names` allowed, as the user allowed them when they connected.
 fn allowing(mut levels: Access, names: &[&str]) -> Access {
@@ -595,6 +595,53 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
         .await,
     );
     assert_eq!(read["user_note"], json!("Call back Friday"));
+    // Templates: those of every account and of an allowed one, never another's.
+    crate::template_fields::load();
+    // Nor one that goes out from an account the assistant may not read.
+    TEST_ACCOUNTS.lock().unwrap().push((
+        "off".into(),
+        "off@example.com".into(),
+        mail.clone() as Arc<mail::Client>,
+    ));
+    for (id, account, from) in [
+        ("t-all", None, None),
+        ("t-work", Some(""), None),
+        ("t-home", Some("a1"), None),
+        ("t-off", None, Some("Off@example.com")),
+    ] {
+        TEST_TEMPLATES
+            .lock()
+            .unwrap()
+            .push(nimbra_core::settings::Template {
+                id: id.into(),
+                name: id.into(),
+                subject: String::new(),
+                html: "<p>Hi {first_name}</p>".into(),
+            });
+        crate::template_fields::set(
+            id,
+            crate::template_fields::Fields {
+                account: account.map(str::to_string),
+                from: from.map(str::to_string),
+                ..Default::default()
+            },
+        );
+    }
+    let listed = structured(&call(&writer, "list_templates", json!({})).await);
+    let ours = listed["templates"].as_array().expect("templates");
+    let names: Vec<_> = ours.iter().map(|t| t["name"].clone()).collect();
+    assert_eq!(names, [json!("t-all"), json!("t-work")]);
+    assert_eq!(ours[0]["text"], json!("Hi {first_name}"));
+    let home_only = call(
+        &writer,
+        "list_templates",
+        json!({"account": "home@example.com"}),
+    )
+    .await;
+    assert_eq!(home_only.is_error, Some(true));
+    TEST_TEMPLATES.lock().unwrap().clear();
+    TEST_ACCOUNTS.lock().unwrap().pop();
+
     let search = |query: &str| call(&writer, "search_notes", json!({"query": query}));
     let found = structured(&search("FRIDAY").await);
     assert_eq!(found["notes"][0]["thread_id"], json!("t9"));

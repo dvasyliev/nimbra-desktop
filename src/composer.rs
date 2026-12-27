@@ -115,6 +115,18 @@ pub(super) struct Composer {
     pub(super) show_signature: bool,
     /// "Save as template" asks for a name over the composer (`templates.rs`).
     pub(super) template_ask: Option<super::templates::TemplateAsk>,
+    /// Where the Templates button is, for its menu from the keyboard.
+    pub(super) template_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
+    /// A template's text for the editor to take once it has the message.
+    pub(super) template_insert: Option<String>,
+    /// Set once a template went in: whom its variables were last filled for.
+    pub(super) templated: Option<(Option<String>, Option<String>)>,
+    /// Variables to fill in the editor, as written and their value (`refill_template`).
+    pub(super) template_fill: Vec<(String, String)>,
+    /// Variables Send found still to be filled, and the time it was to leave at.
+    pub(super) unfilled: Option<(String, Option<i64>)>,
+    /// Those Send anyway was pressed for.
+    pub(super) unfilled_accepted: String,
     /// Content still to be put into the editor.
     pub(super) load: Option<String>,
     /// Bold, italic, underline, bullets, numbers at the cursor.
@@ -1474,6 +1486,9 @@ impl Nimbra {
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
         let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
+        subject.update(cx, |input, _| {
+            input.mark(crate::template_fields::marked_in_a_letter)
+        });
         let (line, s3) = self.new_field(Field::Line(0), &t!("compose-body-placeholder"), cx);
         line.update(cx, |line, _| {
             line.set_hint(|| t!("compose-body-placeholder"))
@@ -1517,6 +1532,12 @@ impl Nimbra {
             signature: None,
             show_signature: true,
             template_ask: None,
+            template_anchor: Default::default(),
+            template_insert: None,
+            templated: None,
+            template_fill: Vec::new(),
+            unfilled: None,
+            unfilled_accepted: String::new(),
             load: None,
             format: [false; 8],
             forgot: None,
@@ -1755,6 +1776,7 @@ impl Nimbra {
 
     /// Creates, fills, shows or hides the message editor to match the composer.
     pub(super) fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.refill_template(cx);
         // Called before each draw of the window the composer is in.
         if let Some(composer) = &mut self.compose {
             composer.listening = window.is_a11y_active();
@@ -1838,6 +1860,12 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // A template waiting for the editor goes into those instead.
+                if let Some(html) = composer.template_insert.take() {
+                    self.template_lines(&html, cx);
+                }
+            }
+            if let Some(composer) = &self.compose {
                 // The keyboard it was given goes to the first plain line instead.
                 if self.editor_focus.is_focused(window)
                     && let Some(line) = composer.lines.first()
@@ -1940,6 +1968,9 @@ impl Nimbra {
             for (id, img) in &composer.inline_images {
                 editor.put_image(id, &img.data_uri);
             }
+            editor.mark_variables(Some(crate::template_fields::names(
+                &self.settings.templates,
+            )));
             editor.load(
                 serial,
                 &html,
@@ -1948,7 +1979,7 @@ impl Nimbra {
             );
             composer.show_signature = true;
             self.editor_shown = Some(serial);
-        } else if focus {
+        } else if focus && composer.template_insert.is_none() {
             editor.focus();
         }
         if std::mem::take(&mut composer.show_signature) {
@@ -1989,6 +2020,18 @@ impl Nimbra {
                 })
                 .ok();
             });
+        }
+        // It puts the cursor in the message itself.
+        if let Some(html) = composer.template_insert.take() {
+            for (id, img) in &composer.inline_images {
+                if html.contains(id.as_str()) {
+                    editor.put_image(id, &img.data_uri);
+                }
+            }
+            editor.insert_template(&html);
+        }
+        if !composer.template_fill.is_empty() {
+            editor.fill_template(&std::mem::take(&mut composer.template_fill));
         }
         editor.set_opaque(self.editor_painted);
         editor.set_visible(true);
@@ -2117,6 +2160,19 @@ impl Nimbra {
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
+            // The menu opens in the window, which this event does not come with.
+            EditorEvent::Template => {
+                if let Some(handle) = self.editor_window {
+                    let this = cx.entity().downgrade();
+                    cx.defer(move |cx| {
+                        handle
+                            .update(cx, |_, window, cx| {
+                                this.update(cx, |this, cx| this.open_template_menu(window, cx))
+                            })
+                            .ok();
+                    });
+                }
+            }
             EditorEvent::ToggleCcBcc => self.toggle_cc(None, cx),
             EditorEvent::Discard => self.discard_compose(cx),
             // The menu opens in the window, which this event does not come with.
@@ -2493,6 +2549,9 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                .on_action(cx.listener(|this, _: &InsertTemplate, window, cx| {
+                    this.open_template_menu(window, cx)
+                }))
                 .on_action(
                     cx.listener(|this, _: &ToggleCcBcc, window, cx| {
                         this.toggle_cc(Some(window), cx)
@@ -8769,6 +8828,65 @@ impl Nimbra {
                     )
                 },
             )
+            // Send found variables still to be filled in: fill them, or send anyway.
+            .when_some(composer.unfilled.clone(), |d, (left, at)| {
+                let said = t!("compose-template-unfilled", names = left.as_str());
+                let buttons = div()
+                    .flex()
+                    .gap(dp(8.))
+                    .pt(dp(10.))
+                    .child(
+                        button(t, ButtonKind::Secondary, &t!("compose-template-fill"), None)
+                            .id("unfilled-fill")
+                            .a11y_button(t!("compose-template-fill"))
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(composer) = &mut this.compose {
+                                    composer.unfilled = None;
+                                    composer.focus_body = true;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        button(t, ButtonKind::Primary, &t!("compose-send-anyway"), None)
+                            .id("unfilled-send")
+                            .a11y_button(t!("compose-send-anyway"))
+                            .press_soft()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(composer) = &mut this.compose
+                                    && let Some((left, _)) = composer.unfilled.take()
+                                {
+                                    composer.unfilled_accepted = left;
+                                }
+                                match at {
+                                    Some(at) => this.schedule_send(at, cx),
+                                    None => this.send_mail(cx),
+                                }
+                            })),
+                    );
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .child(
+                            column(div())
+                                .id("compose-unfilled")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(said.clone())
+                                .px(dp(icons))
+                                .pt(dp(12.))
+                                .child(crate::ui::warning_callout(
+                                    t,
+                                    &said,
+                                    Some(buttons.into_any_element()),
+                                )),
+                        ),
+                )
+            })
             // Send found an attachment mentioned and none attached: attach, or send anyway.
             .when_some(
                 composer
@@ -8908,7 +9026,26 @@ impl Nimbra {
                                 .accessibility_id("compose-templates")
                                 .press(t)
                                 .role(gpui::Role::Button)
-                                .labelled_tip(t.dark, t!("compose-templates"), "")
+                                .labelled_tip(
+                                    t.dark,
+                                    t!("compose-templates"),
+                                    crate::shortcuts::label("insert-template"),
+                                )
+                                .relative()
+                                .child({
+                                    let anchor = composer.template_anchor.clone();
+                                    gpui::canvas(
+                                        move |bounds, _, _| {
+                                            anchor.set((
+                                                from_screen(bounds.origin.x),
+                                                from_screen(bounds.origin.y),
+                                            ));
+                                        },
+                                        |_, _, _, _| {},
+                                    )
+                                    .absolute()
+                                    .size_full()
+                                })
                                 .on_click(cx.listener(
                                     |this, event: &gpui::ClickEvent, window, cx| {
                                         // Above the button, from its left edge.

@@ -210,7 +210,6 @@ compose-templates-none = Ingen lagrede maler
 compose-templates-save = Lagre som mal …
 compose-templates-manage = Behandle maler …
 compose-templates-save-title = Lagre som mal
-compose-templates-save-detail = Lagrer emnet og meldingen. Mottakere, vedlegg, signaturen din og sitert tekst blir ikke med.
 compose-templates-name = Navn på malen
 # The name a template gets when none is typed.
 compose-templates-untitled = Uten navn

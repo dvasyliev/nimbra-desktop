@@ -210,7 +210,6 @@ compose-templates-none = Nincsenek mentett sablonok
 compose-templates-save = Mentés sablonként…
 compose-templates-manage = Sablonok kezelése…
 compose-templates-save-title = Mentés sablonként
-compose-templates-save-detail = A tárgyat és az üzenetet menti. A címzettek, mellékletek, az aláírás és az idézett szöveg nem kerül bele.
 compose-templates-name = Sablon neve
 # The name a template gets when none is typed.
 compose-templates-untitled = Névtelen

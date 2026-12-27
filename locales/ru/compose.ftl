@@ -222,7 +222,6 @@ compose-templates-none = Нет сохранённых шаблонов
 compose-templates-save = Сохранить как шаблон…
 compose-templates-manage = Управление шаблонами…
 compose-templates-save-title = Сохранить как шаблон
-compose-templates-save-detail = Сохраняет тему и текст письма. Получатели, вложения, подпись и цитата не сохраняются.
 compose-templates-name = Название шаблона
 # The name a template gets when none is typed.
 compose-templates-untitled = Без названия

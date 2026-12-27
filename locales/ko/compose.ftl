@@ -204,7 +204,6 @@ compose-templates-none = 저장된 템플릿이 없습니다
 compose-templates-save = 템플릿으로 저장…
 compose-templates-manage = 템플릿 관리…
 compose-templates-save-title = 템플릿으로 저장
-compose-templates-save-detail = 제목과 본문을 저장합니다. 받는 사람, 첨부 파일, 서명, 인용문은 포함되지 않습니다.
 compose-templates-name = 템플릿 이름
 # The name a template gets when none is typed.
 compose-templates-untitled = 제목 없음

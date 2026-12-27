@@ -3,15 +3,18 @@
 //! one, or opens Settings › Composing, where they are renamed and deleted. They are kept in
 //! the settings (`Settings::templates`), every account's, on this computer only.
 //!
-//! A template is the subject and the message, with its formatting and pictures: never the
-//! recipients, attachments, signature or quote. Put into a message, it goes where the
-//! cursor was (or fills a message with nothing written), and fills the subject only when
-//! that is empty, so a reply keeps its "Re:". Saved under a name one already has, it takes
+//! A template is the subject and the message, with its formatting and pictures, and its
+//! From, recipients and account (`template_fields`): never the attachments, signature or
+//! quote. Put into a message, it goes where the cursor was (or fills a message with nothing
+//! written), with its variables filled in, and fills the subject only when that is empty,
+//! so a reply keeps its "Re:". Its recipients are added, and a new message takes its From. Saved under a name one already has, it takes
 //! that one's place: that is how a template is changed.
 
-use nimbra_core::settings::TemplateError;
+use nimbra_core::settings::{Template, TemplateError};
 
+use super::composer::Field;
 use super::*;
+use crate::template_fields::{Fields, Old, Values};
 
 /// What an item of the Templates menu does.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +49,20 @@ impl Composer {
                 .any(|l| !l.read(cx).text().trim().is_empty())
         }
     }
+
+    /// Asks before it goes while variables are still to be filled in: true, with them kept
+    /// for the warning (`unfilled`). Send anyway lets the same ones through.
+    pub(super) fn unfilled_variables(
+        &mut self,
+        templates: &[Template],
+        at: Option<i64>,
+        cx: &App,
+    ) -> bool {
+        let text = format!("{}\n{}", self.subject.read(cx).text(), self.typed(cx));
+        let left = crate::template_fields::left(&text, templates).join(", ");
+        self.unfilled = (!left.is_empty() && left != self.unfilled_accepted).then_some((left, at));
+        self.unfilled.is_some()
+    }
 }
 
 /// Why a template could not be saved, renamed or put back.
@@ -62,7 +79,77 @@ pub(super) fn why_not(error: TemplateError) -> SharedString {
     }
 }
 
+/// The sample's templates (screenshots).
+pub(super) fn sample_templates(settings: &mut nimbra_core::settings::Settings) {
+    let templates = [
+        (
+            "Intro call",
+            "A short call, {first_name|there}?",
+            "<p>Hi {first_name|there},</p><p>Could we talk about {project} this week? \
+             {cursor}</p><p>{my_first_name}, {date}</p>",
+        ),
+        (
+            "Thank you",
+            "Thank you",
+            "<p>Hi {first_name|there},</p><p>Thank you for your time.</p>",
+        ),
+    ];
+    for (name, subject, html) in templates {
+        settings.save_template(name, name, subject, html).ok();
+    }
+    crate::template_fields::load();
+    if let Some(first) = settings.templates.first() {
+        let to = vec!["ana.lima@example.com".into()];
+        crate::template_fields::set(
+            &first.id,
+            Fields {
+                to,
+                ..Fields::default()
+            },
+        );
+    }
+}
+
 impl Nimbra {
+    /// The templates' fields were read: the templates kept the `old` way go to the settings.
+    pub(super) fn template_fields_read(&mut self, old: Vec<Old>, cx: &mut Context<Self>) {
+        crate::template_fields::forget_others(&self.settings.templates);
+        if old.is_empty() {
+            return;
+        }
+        let left = crate::template_fields::move_old(old, &mut self.settings);
+        self.save_settings(cx);
+        cx.background_spawn(async move { crate::template_fields::old_moved(&left) })
+            .detach();
+        cx.notify();
+    }
+
+    /// The templates offered to the message being written: those of its From account and
+    /// the shared ones.
+    fn compose_templates(&self) -> impl Iterator<Item = &Template> {
+        let from = self.compose_from().unwrap_or_default();
+        self.settings
+            .templates
+            .iter()
+            .filter(move |t| crate::template_fields::fields(&t.id).offered_in(&from))
+    }
+
+    /// The Templates menu, from a key.
+    pub(super) fn open_template_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(composer) = &self.compose {
+            let at = composer.template_anchor.get();
+            self.open_templates_menu(at, window, cx);
+        }
+    }
+
+    /// Opens a new message with the template `id` in it.
+    pub(super) fn new_from_template(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.open_compose(ComposeKind::New, cx);
+        if self.compose.is_some() {
+            self.insert_template(id, cx);
+        }
+    }
+
     /// The Templates menu's items, kept in `template_choices`, and the templates as the
     /// picker lists them (searched by name and subject).
     pub(super) fn template_items(
@@ -74,9 +161,7 @@ impl Nimbra {
         Vec<labels::PickLabel>,
     ) {
         let mut choices: Vec<TemplateChoice> = self
-            .settings
-            .templates
-            .iter()
+            .compose_templates()
             .map(|template| TemplateChoice::Insert(template.id.clone()))
             .collect();
         if choices.is_empty() {
@@ -107,9 +192,7 @@ impl Nimbra {
             })
             .collect();
         let tree = self
-            .settings
-            .templates
-            .iter()
+            .compose_templates()
             .enumerate()
             .map(|(item, template)| labels::PickLabel {
                 item,
@@ -170,54 +253,205 @@ impl Nimbra {
     }
 
     /// Puts the template `id` into the message (`editor::insert_template`), and its subject
-    /// into an empty subject.
+    /// into an empty subject, their variables filled in; adds its recipients, and gives a
+    /// new message its From.
     pub(super) fn insert_template(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(template) = self.settings.template(id).cloned() else {
             return;
         };
+        let fields = crate::template_fields::fields(id);
+        let Some(composer) = &self.compose else {
+            return;
+        };
+        if composer.answered.is_none() && composer.reply.is_none() {
+            self.template_from(&fields, cx);
+        }
         let Some(composer) = self.compose.as_mut() else {
             return;
         };
+        for (field, addresses) in [
+            (Field::To, &fields.to),
+            (Field::Cc, &fields.cc),
+            (Field::Bcc, &fields.bcc),
+        ] {
+            let Some(slot) = Composer::slot(field) else {
+                continue;
+            };
+            let chips = &mut composer.chips[slot];
+            for address in addresses {
+                if !chips.iter().any(|c| c.eq_ignore_ascii_case(address)) {
+                    chips.push(address.clone());
+                }
+            }
+            composer.sync_placeholder(field, cx);
+        }
+        composer.show_cc |= !fields.cc.is_empty() || !fields.bcc.is_empty();
+        let key = self.template_key();
+        let values = self.template_values();
+        let Some(composer) = self.compose.as_mut() else {
+            return;
+        };
+        composer.templated = Some(key);
         let subject_empty = composer.subject.read(cx).text().trim().is_empty();
         if subject_empty && !template.subject.is_empty() {
-            composer.subject.update(cx, |input, cx| {
-                input.set(template.subject.clone(), usize::MAX, cx)
-            });
+            let subject = crate::template_fields::fill(&template.subject, &values, false);
+            composer
+                .subject
+                .update(cx, |input, cx| input.set(subject, usize::MAX, cx));
         }
+        // Its pictures by their ids, as pasted ones: the page would otherwise send them
+        // whole with every key typed after.
+        let html = if composer.rich {
+            crate::paste_media::ingest_data_images(&template.html, &mut composer.inline_images)
+        } else {
+            template.html
+        };
+        let html = crate::template_fields::fill(&html, &values, true);
         if composer.rich {
+            // Once the editor has the message (`sync_editor`).
+            composer.template_insert = Some(html);
             composer.focus_body = true;
             self.pending_focus = Some(self.editor_focus.clone());
-            // Its pictures by their ids, as pasted ones: the page would otherwise send them
-            // whole with every key typed after.
-            let html =
-                crate::paste_media::ingest_data_images(&template.html, &mut composer.inline_images);
-            if let Some(editor) = &self.editor {
-                for (id, img) in &composer.inline_images {
-                    if html.contains(id.as_str()) {
-                        editor.put_image(id, &img.data_uri);
-                    }
-                }
-                editor.insert_template(&html);
-            }
         } else {
-            // The plain composer (no web editor): after what is written, a line apart.
-            let text = nimbra_core::signature::to_text(&template.html);
-            let written = composer
-                .lines
-                .iter()
-                .map(|line| line.read(cx).text())
-                .collect::<Vec<_>>()
-                .join("\n");
-            let whole = if written.trim().is_empty() {
-                text
-            } else {
-                format!("{}\n\n{text}", written.trim_end())
-            };
-            self.replace_plain_lines(&whole, cx);
-            self.back_to_message(cx);
+            self.template_lines(&html, cx);
         }
         self.composer_changed(cx);
         cx.notify();
+    }
+
+    /// Without the web editor, the template's words as plain lines: after what is written,
+    /// a line apart.
+    pub(super) fn template_lines(&mut self, html: &str, cx: &mut Context<Self>) {
+        let Some(composer) = &self.compose else {
+            return;
+        };
+        let text = nimbra_core::signature::to_text(html).replace("{cursor}", "");
+        let written = composer
+            .lines
+            .iter()
+            .map(|line| line.read(cx).text())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let whole = if written.trim().is_empty() {
+            text
+        } else {
+            format!("{}\n\n{text}", written.trim_end())
+        };
+        self.replace_plain_lines(&whole, cx);
+        self.back_to_message(cx);
+    }
+
+    /// The template's From, when it is an address one of the accounts still sends from.
+    fn template_from(&mut self, fields: &Fields, cx: &mut Context<Self>) {
+        let Some(address) = &fields.from else {
+            return;
+        };
+        let owner = self.settings.accounts.iter().find(|a| a.owns(address));
+        let Some(id) = owner.map(|a| a.id.clone()) else {
+            return;
+        };
+        if self.settings.is_off(&id) {
+            return;
+        }
+        let alias = self.alias_from(&id, address);
+        self.set_compose_account(id, alias, cx);
+    }
+
+    /// What the variables stand for in the message being written.
+    fn template_values(&self) -> Values {
+        let mut values = Values::default();
+        let Some(composer) = &self.compose else {
+            return values;
+        };
+        let from = self.compose_from().unwrap_or_default();
+        if let Some(address) = self.compose_address() {
+            let name = composer
+                .from
+                .as_ref()
+                .map(|p| p.name.clone())
+                .filter(|name| !name.is_empty())
+                .or_else(|| self.account_ref(&from).map(|a| a.name.clone()));
+            values.sender(name.as_deref(), &address);
+        }
+        let first = self.template_key().0;
+        if let Some(address) = first {
+            // The answered message's own name for them, else the contacts'.
+            let answered = composer
+                .answered
+                .as_ref()
+                .filter(|_| composer.answering.is_some())
+                .filter(|source| {
+                    let replied = source.fallback_to.as_ref();
+                    replied.is_some_and(|a| a.eq_ignore_ascii_case(&address))
+                })
+                .map(|source| source.sender.clone());
+            let name = answered
+                .or_else(|| crate::system_contacts::book()?.name_of(&address))
+                .or_else(|| self.client_for(Some(&from))?.contacts()?.name_of(&address));
+            values.recipient(name.as_deref(), &address);
+        }
+        values
+    }
+
+    /// Whom the variables are about: the first recipient's address and the sender's.
+    fn template_key(&self) -> (Option<String>, Option<String>) {
+        let slot = composer::Composer::slot(Field::To);
+        let first = self
+            .compose
+            .as_ref()
+            .zip(slot)
+            .and_then(|(composer, slot)| composer.chips[slot].first())
+            .and_then(|chip| nimbra_core::mail::addresses(chip).ok())
+            .and_then(|all| all.into_iter().next());
+        (first, self.compose_address())
+    }
+
+    /// Fills what a template left open once it is known: when the first recipient or From
+    /// changes. What was filled stays.
+    pub(super) fn refill_template(&mut self, cx: &mut Context<Self>) {
+        let key = self.template_key();
+        let waiting = self.compose.as_ref().is_none_or(|composer| {
+            composer.template_insert.is_some()
+                || composer.templated.as_ref().is_none_or(|was| *was == key)
+        });
+        if waiting {
+            return;
+        }
+        let values = self.template_values();
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.templated = Some(key);
+        let lines = (!composer.rich).then_some(composer.lines.iter());
+        for input in lines
+            .into_iter()
+            .flatten()
+            .chain(std::iter::once(&composer.subject))
+        {
+            let was = input.read(cx).text();
+            let filled = crate::template_fields::fill(&was, &values, false);
+            if filled != was {
+                input.update(cx, |input, cx| input.set(filled, usize::MAX, cx));
+            }
+        }
+        if composer.rich {
+            composer.template_fill = crate::template_fields::replacements(&composer.text, &values);
+        }
+    }
+
+    /// The From and recipients Save as template keeps.
+    fn fields_of_message(&self, cx: &App) -> Fields {
+        let listed = |field| {
+            let all = self.compose.as_ref().map(|c| c.recipients(field, cx));
+            nimbra_core::mail::addresses(&all.unwrap_or_default()).unwrap_or_default()
+        };
+        Fields {
+            account: None,
+            from: self.compose_address(),
+            to: listed(Field::To),
+            cc: listed(Field::Cc),
+            bcc: listed(Field::Bcc),
+        }
     }
 
     /// What Save as template keeps: the subject and the message as it would be sent
@@ -323,6 +557,9 @@ impl Nimbra {
                 &html,
             ) {
                 Ok(id) => {
+                    let account = crate::template_fields::fields(&id).account;
+                    let fields = self.fields_of_message(cx);
+                    crate::template_fields::set(&id, Fields { account, ..fields });
                     self.save_settings(cx);
                     let name = self
                         .settings
@@ -384,7 +621,7 @@ impl Nimbra {
                 .id("template-ask")
                 .role(gpui::Role::Dialog)
                 .aria_label(t!("compose-templates-save-title"))
-                .aria_description(t!("compose-templates-save-detail"))
+                .aria_description(t!("compose-templates-save-keeps"))
                 // Esc lets it go (back to writing); Return saves, from the name field.
                 .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
@@ -418,7 +655,7 @@ impl Nimbra {
                         .border_color(t.border)
                         .shadow(vec![shadow(c(0x000000, 0.35), 18., 50., -8.)])
                         .child(title_text(&t!("compose-templates-save-title"), 18., t.text))
-                        .child(meta(t!("compose-templates-save-detail"), t.text2))
+                        .child(meta(t!("compose-templates-save-keeps"), t.text2))
                         .child(
                             div()
                                 .px(dp(12.))

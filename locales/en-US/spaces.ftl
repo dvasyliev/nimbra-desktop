@@ -24,6 +24,7 @@ spaces-sample-work = Work
 spaces-sample-side = Side project
 # The command palette, in the sample mail with Spaces only: its next new message now.
 palette-deliver-sample = Deliver sample mail
+palette-new-from-template = New from template: { $name }
 
 ## New Space and Edit Space
 

@@ -231,7 +231,7 @@ compose-templates-none = No saved templates
 compose-templates-save = Save as template…
 compose-templates-manage = Manage templates…
 compose-templates-save-title = Save as template
-compose-templates-save-detail = Saves your subject and message. Recipients, attachments, your signature and quoted text aren’t included.
+compose-templates-save-keeps = Saves your subject, message, From and recipients. Attachments, your signature and quoted text aren’t included.
 compose-templates-name = Template name
 # The name a template gets when none is typed.
 compose-templates-untitled = Untitled
@@ -247,6 +247,10 @@ compose-templates-full = You can have { $n } templates. Delete one in Settings �
 # All the templates together are as large as they may be.
 compose-templates-no-room = Your templates have no room left. Delete one in Settings › Composing.
 compose-templates-taken = Another template has this name.
+# Send found variables of a template still in the message: { $names } are they, as written.
+compose-template-unfilled = Not filled in yet: { $names }
+# Goes back to the message to fill them in.
+compose-template-fill = Fill in
 scam-reply-note = This message was sent from { $name } <{ $address }>, but replies go to { $reply }, an address you've never written to.
 # In place of `scam-reply-note`, when the message answered has a red scam warning.
 scam-reply-warned = The email you're replying to may be a scam. Your reply would go to { $reply }, an address you've never written to, not to { $address }.

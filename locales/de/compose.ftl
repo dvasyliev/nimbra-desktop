@@ -210,7 +210,6 @@ compose-templates-none = Keine gespeicherten Vorlagen
 compose-templates-save = Als Vorlage speichern …
 compose-templates-manage = Vorlagen verwalten …
 compose-templates-save-title = Als Vorlage speichern
-compose-templates-save-detail = Speichert Betreff und Nachricht. Empfänger, Anhänge, deine Signatur und zitierter Text werden nicht übernommen.
 compose-templates-name = Name der Vorlage
 # The name a template gets when none is typed.
 compose-templates-untitled = Ohne Titel

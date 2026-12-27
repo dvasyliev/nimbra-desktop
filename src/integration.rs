@@ -112,6 +112,12 @@ pub enum Event {
     Notes,
     /// The colour rules were read, or changed (`color_rules_kept`).
     ColorRules,
+    /// The templates' fields were read, with the templates kept the old way still to be
+    /// moved to the settings (`template_fields`).
+    TemplateFields(Vec<crate::template_fields::Old>),
+    /// The assistants' server asks for the templates (`list_templates`).
+    #[cfg_attr(test, allow(dead_code))]
+    McpTemplates(oneshot::Sender<Vec<nimbra_core::settings::Template>>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

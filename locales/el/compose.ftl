@@ -210,7 +210,6 @@ compose-templates-none = Δεν υπάρχουν αποθηκευμένα πρό
 compose-templates-save = Αποθήκευση ως πρότυπο…
 compose-templates-manage = Διαχείριση προτύπων…
 compose-templates-save-title = Αποθήκευση ως πρότυπο
-compose-templates-save-detail = Αποθηκεύει το θέμα και το μήνυμα. Οι παραλήπτες, τα συνημμένα, η υπογραφή σας και το παρατιθέμενο κείμενο δεν περιλαμβάνονται.
 compose-templates-name = Όνομα προτύπου
 # The name a template gets when none is typed.
 compose-templates-untitled = Χωρίς τίτλο
