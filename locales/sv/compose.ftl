@@ -210,7 +210,6 @@ compose-templates-none = Inga sparade mallar
 compose-templates-save = Spara som mall …
 compose-templates-manage = Hantera mallar …
 compose-templates-save-title = Spara som mall
-compose-templates-save-detail = Sparar ämnet och meddelandet. Mottagare, bilagor, din signatur och citerad text tas inte med.
 compose-templates-name = Mallens namn
 # The name a template gets when none is typed.
 compose-templates-untitled = Namnlös

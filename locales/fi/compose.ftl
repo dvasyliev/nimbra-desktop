@@ -210,7 +210,6 @@ compose-templates-none = Ei tallennettuja mallipohjia
 compose-templates-save = Tallenna mallipohjaksi…
 compose-templates-manage = Hallitse mallipohjia…
 compose-templates-save-title = Tallenna mallipohjaksi
-compose-templates-save-detail = Tallentaa aiheen ja viestin. Vastaanottajat, liitteet, allekirjoitus ja lainattu teksti eivät tallennu.
 compose-templates-name = Mallipohjan nimi
 # The name a template gets when none is typed.
 compose-templates-untitled = Nimetön

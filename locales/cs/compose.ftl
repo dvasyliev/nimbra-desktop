@@ -234,7 +234,6 @@ compose-templates-none = Žádné uložené šablony
 compose-templates-save = Uložit jako šablonu…
 compose-templates-manage = Spravovat šablony…
 compose-templates-save-title = Uložit jako šablonu
-compose-templates-save-detail = Uloží předmět a text zprávy. Příjemci, přílohy, podpis a citovaný text se neukládají.
 compose-templates-name = Název šablony
 # The name a template gets when none is typed.
 compose-templates-untitled = Bez názvu

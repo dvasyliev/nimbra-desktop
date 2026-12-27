@@ -28,12 +28,13 @@ use crate::app::{
     AttachFiles, Back, ColorMail, Compose, Confirm, CopySenderAddress, FindFromSender,
     FindSameSubject, FindWithSender, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
     GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
-    Last, MarkDone, MarkPriority, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow,
-    OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace,
-    Print, PrintMessage, PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
-    SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ShowPerson,
-    ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
-    ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    InsertTemplate, Last, MarkDone, MarkPriority, MarkUnread, Minimize, MoveTo, Next, NextSpace,
+    OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev,
+    PrevSpace, Print, PrintMessage, PrioritizeSender, Reload, Reply, ReplyAll, ReportSpam,
+    SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
+    ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -397,6 +398,13 @@ pub static TABLE: &[Shortcut] = {
             boxed::<AttachFiles>,
         ),
         s(
+            "insert-template",
+            Writing,
+            &["cmd-;", "ctrl-;"],
+            C,
+            boxed::<InsertTemplate>,
+        ),
+        s(
             "full-compose",
             Writing,
             &["cmd-shift-f", "ctrl-shift-f"],
@@ -734,6 +742,7 @@ pub fn editor_keys() -> serde_json::Value {
         "later": of("send-later"),
         "attach": of("attach-files"),
         "cc": of("toggle-cc-bcc"),
+        "template": of("insert-template"),
         "discard": of("discard-draft"),
         "full": of("full-compose"),
         "bold": of("bold"),
@@ -1652,6 +1661,9 @@ mod tests {
         // And the Ask panel.
         ("alt-cmd-j", None, "AiAsk"),
         ("ctrl-alt-j", None, "AiAsk"),
+        // And inserting a template.
+        ("cmd-;", C, "InsertTemplate"),
+        ("ctrl-;", C, "InsertTemplate"),
     ];
 
     #[test]
@@ -1733,6 +1745,8 @@ mod tests {
             "ctrl-shift-f",
             "cmd-shift-a",
             "ctrl-shift-a",
+            "cmd-;",
+            "ctrl-;",
             "cmd-shift-enter",
             "ctrl-shift-enter",
             "cmd-j",

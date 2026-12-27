@@ -216,7 +216,6 @@ compose-templates-none = Niciun șablon salvat
 compose-templates-save = Salvați ca șablon…
 compose-templates-manage = Gestionați șabloanele…
 compose-templates-save-title = Salvați ca șablon
-compose-templates-save-detail = Salvează subiectul și mesajul. Destinatarii, atașamentele, semnătura și textul citat nu sunt incluse.
 compose-templates-name = Numele șablonului
 # The name a template gets when none is typed.
 compose-templates-untitled = Fără titlu

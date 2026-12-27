@@ -1143,3 +1143,33 @@ settings-templates-rename = Rename
 settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo
+settings-templates = Templates
+settings-templates-new = New template
+settings-templates-edit = Edit
+settings-templates-name = Name
+# The accounts whose messages offer the template.
+settings-templates-account = Offered in
+settings-templates-all-accounts = All accounts
+settings-templates-from = From
+# The template leaves From as the message has it.
+settings-templates-from-any = As written
+settings-templates-to = To
+settings-templates-cc = Cc
+settings-templates-bcc = Bcc
+settings-templates-subject = Subject
+settings-templates-body = Message
+# Words such as “first name” that are filled in as the template is put into a message.
+settings-templates-variables = Variables
+settings-templates-var-my-first-name = My first name
+settings-templates-var-my-last-name = My last name
+settings-templates-var-my-name = My full name
+settings-templates-var-my-email = My email
+settings-templates-var-first-name = Recipient’s first name
+settings-templates-var-last-name = Recipient’s last name
+settings-templates-var-name = Recipient’s full name
+settings-templates-var-email = Recipient’s email
+settings-templates-var-date = Date
+# Where the cursor goes once the template is in the message.
+settings-templates-var-cursor = Cursor
+# A variable the user names, and fills in by hand.
+settings-templates-var-custom = Adjustable placeholder

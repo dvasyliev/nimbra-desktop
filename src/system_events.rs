@@ -643,6 +643,10 @@ impl Nimbra {
             #[cfg(target_os = "windows")]
             Event::Wallpaper => self.notify_sidebar(cx),
             Event::Notes | Event::ColorRules => cx.refresh_windows(),
+            Event::TemplateFields(old) => self.template_fields_read(old, cx),
+            Event::McpTemplates(answer) => {
+                let _ = answer.send(self.settings.templates.clone());
+            }
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.
             Event::BadgeSetting => {

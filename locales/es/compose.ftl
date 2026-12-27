@@ -210,7 +210,6 @@ compose-templates-none = No hay plantillas guardadas
 compose-templates-save = Guardar como plantilla…
 compose-templates-manage = Gestionar plantillas…
 compose-templates-save-title = Guardar como plantilla
-compose-templates-save-detail = Guarda el asunto y el mensaje. No incluye destinatarios, adjuntos, tu firma ni el texto citado.
 compose-templates-name = Nombre de la plantilla
 # The name a template gets when none is typed.
 compose-templates-untitled = Sin título

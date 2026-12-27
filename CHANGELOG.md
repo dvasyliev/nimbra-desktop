@@ -13,6 +13,7 @@
 - **Drag an attachment onto a draft** to attach it, from a message or from Files. On a Mac and on Linux with Wayland, drag it out to a folder or the desktop to save it there. In Files, those you picked go together. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **More ways to search, on every account.** Group words with brackets, as in `subject:(invoice receipt)`, or find any of them with `{from:amy from:david}`. `list:`, `deliveredto:`, `larger:10M` and `smaller:500K` work outside Gmail too, and `+word` asks for that exact word. Filters take them all. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Priority follows you with Gmail accounts.** Priority senders and conversations are kept as Gmail labels, **Priority** and **Priority/** with the sender’s address, so another computer with Nimbra sees the same. Each account gets the labels only for senders it has mail from.
+- **Templates fill in names and dates.** Variables such as `{first_name}` and `{date}` are filled in for you, and sending with one left asks first. A template can keep its From, To, Cc and Bcc, belong to one account, and be written in Settings › Composing. Press `⌘;` to insert one. Assistants can read your templates (`list_templates`).
 
 ### Changed
 

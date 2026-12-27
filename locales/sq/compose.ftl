@@ -210,7 +210,6 @@ compose-templates-none = Nuk ka shabllone të ruajtura
 compose-templates-save = Ruaje si shabllon…
 compose-templates-manage = Menaxho shabllonet…
 compose-templates-save-title = Ruaje si shabllon
-compose-templates-save-detail = Ruan subjektin dhe mesazhin. Marrësit, bashkëngjitjet, nënshkrimi dhe teksti i cituar nuk përfshihen.
 compose-templates-name = Emri i shabllonit
 # The name a template gets when none is typed.
 compose-templates-untitled = Pa titull

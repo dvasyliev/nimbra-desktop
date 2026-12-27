@@ -210,7 +210,6 @@ compose-templates-none = Kayıtlı şablon yok
 compose-templates-save = Şablon olarak kaydet…
 compose-templates-manage = Şablonları yönet…
 compose-templates-save-title = Şablon olarak kaydet
-compose-templates-save-detail = Konuyu ve iletiyi kaydeder. Alıcılar, ekler, imzanız ve alıntılanan metin dahil edilmez.
 compose-templates-name = Şablon adı
 # The name a template gets when none is typed.
 compose-templates-untitled = Adsız

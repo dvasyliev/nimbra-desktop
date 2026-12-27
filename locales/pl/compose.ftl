@@ -225,7 +225,6 @@ compose-templates-none = Brak zapisanych szablonów
 compose-templates-save = Zapisz jako szablon…
 compose-templates-manage = Zarządzaj szablonami…
 compose-templates-save-title = Zapisz jako szablon
-compose-templates-save-detail = Zapisuje temat i treść wiadomości. Odbiorcy, załączniki, podpis i cytowany tekst nie są zapisywane.
 compose-templates-name = Nazwa szablonu
 # The name a template gets when none is typed.
 compose-templates-untitled = Bez nazwy

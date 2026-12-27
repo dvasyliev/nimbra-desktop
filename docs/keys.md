@@ -99,6 +99,7 @@ The keys for writing, in the composer.
 | `⇧⌘↵` | Send later: opens its menu of times and Pick a date |
 | `⌘S` | Save the draft now (drafts also save themselves) |
 | `⇧⌘A` | Attach files |
+| `⌘;` | Templates: insert one, save the message as one, or manage them |
 | `⌥T` | Show Cc and Bcc and go to Cc, or hide them again while both are empty (from the message too) |
 | `⇧⌘⌫` | Discard the draft (as the **Discard** button; `⌘Z` brings it back) |
 | `⌘J` | Writing help: write, reply, improve, fix grammar, shorten, expand, change the tone, translate or ask, on the selection or else the whole message. The answer shows on a card above the message: `↵` replaces (one step `⌘Z` undoes), `esc` discards |

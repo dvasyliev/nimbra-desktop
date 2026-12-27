@@ -210,7 +210,6 @@ compose-templates-none = Geen bewaarde sjablonen
 compose-templates-save = Bewaren als sjabloon…
 compose-templates-manage = Sjablonen beheren…
 compose-templates-save-title = Bewaren als sjabloon
-compose-templates-save-detail = Bewaart het onderwerp en het bericht. Ontvangers, bijlagen, je handtekening en geciteerde tekst worden niet meegenomen.
 compose-templates-name = Naam van sjabloon
 # The name a template gets when none is typed.
 compose-templates-untitled = Naamloos

@@ -204,7 +204,6 @@ compose-templates-none = 没有已保存的模板
 compose-templates-save = 存为模板…
 compose-templates-manage = 管理模板…
 compose-templates-save-title = 存为模板
-compose-templates-save-detail = 保存主题和正文。不包括收件人、附件、签名和引用的文字。
 compose-templates-name = 模板名称
 # The name a template gets when none is typed.
 compose-templates-untitled = 未命名

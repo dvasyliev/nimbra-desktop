@@ -91,6 +91,7 @@ Accounts are named by their email address.
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
 | `search_files`     | Read   | Files you've sent and received, by name, kind and sender, from the mail kept on this computer. |
 | `search_notes`     | Read   | Your private notes on conversations, by words or all of them.   |
+| `list_templates`   | Read   | Your email templates, as plain text: those of the accounts it may read. |
 | `list_filters`     | Read   | The account's filters (Settings › Filters): each a search and what it does to new mail. |
 | `show_mail`        | Read   | Shows emails in the conversation, grouped as your request needs ([Emails in the conversation](#emails-in-the-conversation)). |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |

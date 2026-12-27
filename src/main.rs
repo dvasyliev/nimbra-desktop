@@ -110,6 +110,7 @@ mod system_contacts;
 mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
+mod template_fields;
 #[cfg(test)]
 mod test_memory;
 mod text_tail;
