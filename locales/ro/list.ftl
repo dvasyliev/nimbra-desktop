@@ -161,6 +161,24 @@ list-row-messages-a11y =
         [few] { $n } mesaje
        *[other] { $n } de mesaje
     }
+list-row-group-a11y = Grup
+list-group-count-more-a11y = { $n } sau mai multe
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Înapoi la Inbox
+list-group-done-title =
+    { $n ->
+        [one] Marcați { $n } conversație ca finalizată?
+        [few] Marcați { $n } conversații ca finalizate?
+       *[other] Marcați { $n } de conversații ca finalizate?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Mutați { $n } conversație la coș?
+        [few] Mutați { $n } conversații la coș?
+       *[other] Mutați { $n } de conversații la coș?
+    }
+list-group-ask-starred = Cu stea: { $n }.
+list-group-ask-older = Conversațiile mai vechi cu acest expeditor rămân.
 list-row-invite-a11y = Invitație
 list-row-attachments-a11y = Atașamente
 list-row-note-a11y = Notă: { $note }

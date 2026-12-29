@@ -2,6 +2,7 @@
 //! picked threads, and what an empty or cleared mailbox shows.
 
 use super::finder::{found_preview, lit};
+use super::group_row::GroupLook;
 use super::*;
 use crate::list_look::{Density, Separation, ZeroLook};
 use crate::when::Age;
@@ -106,7 +107,8 @@ impl Nimbra {
 
     /// Every thread that is listed was cleared, rather than some being filtered away.
     pub(super) fn all_cleared(&self) -> bool {
-        self.done.iter().all(|done| *done)
+        let mut rows = self.mails.iter().zip(&self.done);
+        rows.all(|(mail, done)| *done || mail.beyond)
     }
 
     /// Relabels the rows' times ("9:41" becomes "Wed") and moves them from Today to Earlier
@@ -208,7 +210,7 @@ impl Nimbra {
 
     /// Everything listed was cleared and more is on its way: that is loading, not empty.
     pub(super) fn next_page_coming(&self) -> bool {
-        !self.is_demo() && self.all_cleared() && self.more().is_some()
+        !self.is_demo() && self.open_group.is_none() && self.all_cleared() && self.more().is_some()
     }
 
     /// Still loading what was empty when it was last saved.
@@ -239,7 +241,7 @@ impl Nimbra {
     /// header's place, where the reader's toolbar is when one is open, `width` wide.
     fn bulk_bar(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let targets = self.targets();
-        let all = targets.len() >= self.visible().len();
+        let all = targets.len() >= self.own_rows().len();
         let starred = targets.iter().all(|i| self.mails[*i].starred);
         let count = if all {
             t!("list-all-selected", n = targets.len())
@@ -316,11 +318,12 @@ impl Nimbra {
         if self.subscriptions.is_open() {
             return;
         }
-        let visible = self.visible();
+        self.wake_older(cx);
+        let visible = self.own_rows();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
-        self.selecting_all = (self.more().is_some() && self.picked.len() < SELECT_ALL_MOST)
+        self.selecting_all = (self.more_to_list() && self.picked.len() < SELECT_ALL_MOST)
             .then_some((self.mailbox, self.picked.len()));
         cx.notify();
     }
@@ -336,12 +339,12 @@ impl Nimbra {
             self.selecting_all = None;
             return false;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
         let capped = self.picked.len() >= SELECT_ALL_MOST;
-        let more = self.more().is_some() && !capped;
+        let more = self.more_to_list() && !capped;
         self.selecting_all = more.then_some((view, self.picked.len()));
         if capped {
             self.notice = Some(t!(
@@ -667,6 +670,9 @@ impl Nimbra {
                 return;
             }
             gpui::TouchPhase::Moved => {}
+        }
+        if f32::from(event.delta.pixel_delta(to_screen(18.)).y) < 0. && self.near_list_end() {
+            self.wake_older(cx);
         }
         // The momentum macOS sends once the fingers have lifted off a pull (as `Moved`) is
         // the pull's: the list stays at the top while the strip closes or holds, as the
@@ -1101,7 +1107,11 @@ impl Nimbra {
     /// Whether row `i` is lit: as the open one (not while several are picked), or as
     /// `start`, the one Space would open (`space_start`, only while none is picked).
     fn row_selected(&self, i: usize, start: Option<usize>) -> bool {
-        start == Some(i) || (i == self.selected && self.picked.len() < 2 && !self.aimless())
+        start == Some(i)
+            || (i == self.selected
+                && self.picked.len() < 2
+                && self.group_cursor.is_none()
+                && !self.aimless())
     }
 
     /// The colour at the left of a row in a list of several accounts: the one chosen for
@@ -1115,6 +1125,11 @@ impl Nimbra {
             return None;
         }
         crate::theme::hex_color(self.account_color(self.account_of(mail))?)
+    }
+
+    fn of_one_account(&self, rows: &[usize]) -> bool {
+        rows.windows(2)
+            .all(|two| self.account_of(&self.mails[two[0]]) == self.account_of(&self.mails[two[1]]))
     }
 
     /// The ring around account `id`'s face in the sidebar, in the colour of its bar in the
@@ -1609,7 +1624,7 @@ impl Nimbra {
                     this.open_row_menu_by_keys(i, window, cx)
                 })
             })
-            .when(i == self.selected, |d| {
+            .when(i == self.selected && self.group_cursor.is_none(), |d| {
                 d.child(super::keyboard_menus::keyed_place(
                     super::keyboard_menus::Keyed::Row(i),
                 ))
@@ -2013,9 +2028,10 @@ impl Nimbra {
     /// Unread picked with none of the unread listed yet, as the mailbox's count says there
     /// are: they are further down, so its pages are loaded until one comes. It ends when
     /// there are no more pages, one fails, or `SEEK_ROWS` are listed (a count can be behind):
-    /// then back to All (`leave_empty_unread`).
+    /// then back to All (`leave_empty_unread`). An open group looks for its own (`more_older`).
     pub(super) fn seeking_unread(&self) -> bool {
         self.unread_only
+            && self.open_group.is_none()
             && !self.is_demo()
             && self.status == Status::Ready
             && self.more().is_some()
@@ -2041,10 +2057,12 @@ impl Nimbra {
         let this = cx.entity().downgrade();
         cx.defer(move |cx| {
             this.update(cx, |this, cx| {
-                let none = (listed_empty && !this.seeking_unread())
-                    || (this.unread_shown() == 0
-                        && !this.fetching()
-                        && (this.aimless() || this.visible().is_empty()));
+                // An open group's unread mail may be further down.
+                let none = !this.more_older()
+                    && ((listed_empty && !this.seeking_unread())
+                        || (this.unread_here() == 0
+                            && !this.fetching()
+                            && (this.aimless() || this.shown_rows().is_empty())));
                 if this.unread_only && none {
                     this.set_unread_only(false, cx);
                 }
@@ -2059,17 +2077,18 @@ impl Nimbra {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let unread = self.unread_shown();
+        let unread = self.unread_here();
         if unread == 0 {
             self.leave_empty_unread(false, cx);
         }
         // Words only a screen reader needs, looked up only while one listens.
         let listening = window.is_a11y_active();
         let files = self.in_files();
+        let shown = self.shown_rows();
         let slots = if files {
             Vec::new()
         } else {
-            self.list_slots(&self.visible())
+            self.list_slots(&shown)
         };
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
@@ -2411,6 +2430,7 @@ impl Nimbra {
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))
+            .children(self.group_heading(t, shown.len(), cx))
             .map(|d| {
                 if files {
                     d.children(self.files_find_row(t, cx))
@@ -2444,9 +2464,19 @@ impl Nimbra {
             self.space_revealed.set(false);
         }
         let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
+        let groups = if slots.iter().any(|s| matches!(s, Slot::Group(_))) {
+            self.sender_groups_in(&self.shown_rows())
+        } else {
+            Default::default()
+        };
+        let lit_group = groups
+            .iter()
+            .find(|g| self.group_cursor.as_ref() == Some(&g.entry))
+            .map(|g| g.rows[0]);
+        let target_slot = lit_group.map_or(Slot::Row(target), Slot::Group);
         if view_h > 0.
             && (self.reveal_row.replace(false) || lights)
-            && let Some(k) = slots.iter().position(|s| *s == Slot::Row(target))
+            && let Some(k) = slots.iter().position(|s| *s == target_slot)
         {
             self.space_revealed.set(start.is_some());
             let top = lead + slot_top(slots, k, row_h);
@@ -2524,11 +2554,14 @@ impl Nimbra {
         let separation = self.look.separation;
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
-        let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
+        let lit = |slot: Slot| match slot {
+            Slot::Row(i) => self.row_selected(i, start) || self.picked.contains(&i),
+            slot => lit_group.map(Slot::Group) == Some(slot),
+        };
         // For a screen reader: each row's place among the rows (headings not counted), and
         // the one the keyboard is on, announced as it moves. Counted only while one listens.
         let listening = window.is_a11y_active();
-        let is_row = |s: &Slot| matches!(s, Slot::Row(_));
+        let is_row = |s: &Slot| s.mail().is_some();
         let set_size = if listening {
             slots.iter().filter(|s| is_row(s)).count()
         } else {
@@ -2539,7 +2572,8 @@ impl Nimbra {
         } else {
             0
         };
-        let keyed = (start.is_some() || !self.aimless()) && self.list_has_keys();
+        let keyed =
+            (start.is_some() || lit_group.is_some() || !self.aimless()) && self.list_has_keys();
         // Where the keys are, once a key moved them (`ui::keyboard_focus`), and only while
         // the list has them (not the sidebar, nor the reader's stops): the sidebar's own
         // 2 pt edge (`cursor_on`) on the row.
@@ -2549,11 +2583,24 @@ impl Nimbra {
             Slot::Section(section) => Some(section),
             _ => None,
         });
+        // Whether the row at the `n`th slot built is striped, and what a screen reader is told
+        // of its place.
+        let mut standing = |n: usize, slot: Slot| {
+            position += 1;
+            let spoken = listening.then_some(RowSpoken {
+                position,
+                size: set_size,
+                active: keyed && slot == target_slot,
+            });
+            (separation == Separation::Stripes && striped[n], spoken)
+        };
         let rows = div()
             .id("rows")
             // The conversations, for a screen reader: a list named after the mailbox.
             .role(gpui::Role::ListBox)
-            .when(listening, |d| d.aria_label(self.inbox_name()))
+            .when(listening, |d| {
+                d.aria_label(self.open_group_name().unwrap_or_else(|| self.inbox_name()))
+            })
             .accessibility_id("thread-rows")
             .flex()
             .flex_col()
@@ -2602,27 +2649,38 @@ impl Nimbra {
                             }
                             Slot::Header(age) => group(age, Some(first + n)).into_any_element(),
                             Slot::Row(i) => {
-                                let striped = separation == Separation::Stripes && striped[n];
-                                position += 1;
-                                let spoken = listening.then_some(RowSpoken {
-                                    position,
-                                    size: set_size,
-                                    active: keyed && i == target,
-                                });
+                                let (striped, spoken) = standing(n, *slot);
                                 let row = self
                                     .row(t, i, striped, start, picked.as_ref(), spoken, cx)
-                                    .when(edged && i == target, |row| {
+                                    .when(edged && *slot == target_slot, |row| {
                                         let tinted = self.tinted_row(t, &self.mails[i]);
                                         let t = tinted.as_ref().map_or(t, |(_, tinted)| tinted);
                                         row.child(crate::ui::focus_edge(t, ROW_RADIUS))
                                     });
                                 self.swipe_row(t, i, row, window, cx)
                             }
+                            Slot::Group(i) => {
+                                let (striped, spoken) = standing(n, *slot);
+                                let look = GroupLook {
+                                    striped,
+                                    lit: lit_group == Some(i),
+                                };
+                                let group = groups.iter().find(|g| g.rows[0] == i);
+                                div()
+                                    .children(group.map(|group| {
+                                        self.group_row(t, group, look, spoken, cx)
+                                            .when(edged && *slot == target_slot, |row| {
+                                                row.child(crate::ui::focus_edge(t, ROW_RADIUS))
+                                            })
+                                    }))
+                                    .into_any_element()
+                            }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
                             // Drawn in its row, which is taller by its gap and height.
                             Slot::Note(..) => div().into_any_element(),
                             Slot::Waiting(n) => waiting_row(t, n),
+                            Slot::Offline => offline_row(t),
                         };
                         let gap = match slot {
                             Slot::Note(..) => 0.,
@@ -2667,26 +2725,39 @@ impl Nimbra {
                         // A lit row has an edge of its own: no line over or under it.
                         let line = match (*slot, (first + n).checked_sub(1).map(|k| slots[k])) {
                             _ if separation != Separation::Lines => None,
-                            (Slot::Row(i), Some(Slot::Row(over) | Slot::Note(over, _))) => {
-                                (!lit(i) && !lit(over)).then(|| line_between(t, text))
+                            (slot, Some(over)) if slot.mail().is_some() => {
+                                // A note is part of the row it is under.
+                                let over = match over {
+                                    Slot::Note(i, _) => Slot::Row(i),
+                                    over => over,
+                                };
+                                (over.mail().is_some() && !lit(slot) && !lit(over))
+                                    .then(|| line_between(t, text))
                             }
                             _ => None,
                         };
                         // A row's account colour, flush with the list's left edge and up
                         // through the gap, so one account's rows read as a single bar. It
                         // stays put while the row is swiped, and closes with a leaving row.
-                        let stripe = match *slot {
-                            Slot::Row(i) => self.account_stripe(&self.mails[i]).map(|color| {
-                                div()
-                                    .absolute()
-                                    .left(dp(-LIST_LEFT))
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(dp(ACCOUNT_STRIPE))
-                                    .bg(color)
-                            }),
+                        // A group has one while all its mail is one account's.
+                        let color = match *slot {
+                            Slot::Row(i) => self.account_stripe(&self.mails[i]),
+                            Slot::Group(i) => groups
+                                .iter()
+                                .find(|g| g.rows[0] == i)
+                                .filter(|g| self.of_one_account(&g.rows))
+                                .and_then(|_| self.account_stripe(&self.mails[i])),
                             _ => None,
                         };
+                        let stripe = color.map(|color| {
+                            div()
+                                .absolute()
+                                .left(dp(-LIST_LEFT))
+                                .top_0()
+                                .bottom_0()
+                                .w(dp(ACCOUNT_STRIPE))
+                                .bg(color)
+                        });
                         let el = div()
                             .relative()
                             .flex_none()
@@ -2727,14 +2798,15 @@ impl Nimbra {
 
     /// Whether the list is in sections: an inbox (All inboxes and Split Inbox's tabs too)
     /// with new senders over it (`new_senders.rs`), or with starred threads listed and
-    /// Starred first (Settings › Appearance). Without any, it is the plain list.
+    /// Starred first (Settings › Appearance). Without any, it is the plain list;
+    /// so is an open group.
     pub(super) fn in_sections(&self) -> bool {
         self.shows_new_senders() || self.has_starred_section()
     }
 
     /// The section row `i` is listed in.
     pub(super) fn section_at(&self, i: usize) -> Section {
-        if self.look.starred_first && self.mails[i].starred {
+        if self.look.starred_first && self.mails[i].starred && inbox_like(self.mailbox) {
             Section::Starred
         } else {
             Section::Rest
@@ -2742,7 +2814,7 @@ impl Nimbra {
     }
 
     fn has_starred_section(&self) -> bool {
-        if !self.look.starred_first || !inbox_like(self.mailbox) {
+        if !self.look.starred_first || !inbox_like(self.mailbox) || self.open_entry().is_some() {
             return false;
         }
         let query = self.demo_query();
@@ -2814,9 +2886,9 @@ impl Nimbra {
             .into_any_element()
     }
 
-    /// The list's entries for the `visible` rows.
+    /// The list's entries for the `visible` rows, a group's conversations as one.
     pub(super) fn list_slots(&self, visible: &[usize]) -> Vec<Slot> {
-        let slots = self.thread_slots(visible);
+        let slots = self.grouped_slots(visible);
         if self.look.hide_row_notes {
             return slots;
         }
@@ -2839,7 +2911,30 @@ impl Nimbra {
         .unwrap_or(slots)
     }
 
-    fn thread_slots(&self, visible: &[usize]) -> Vec<Slot> {
+    /// As `list_slots`, without the notes.
+    fn grouped_slots(&self, visible: &[usize]) -> Vec<Slot> {
+        let groups = self.sender_groups_in(visible);
+        if groups.is_empty() {
+            return self.row_slots(visible);
+        }
+        let newest: Vec<usize> = super::grouped_list::stops_of(visible, &groups)
+            .into_iter()
+            .filter_map(Slot::mail)
+            .collect();
+        let firsts: HashSet<usize> = groups.iter().map(|g| g.rows[0]).collect();
+        let mut slots = self.row_slots(&newest);
+        for slot in &mut slots {
+            if let Slot::Row(i) = *slot
+                && firsts.contains(&i)
+            {
+                *slot = Slot::Group(i);
+            }
+        }
+        slots
+    }
+
+    /// The list's entries with each of `rows` a row of its own.
+    fn row_slots(&self, visible: &[usize]) -> Vec<Slot> {
         if self.in_sections() {
             let senders = self
                 .shows_new_senders()
@@ -2851,17 +2946,24 @@ impl Nimbra {
                 senders,
                 self.has_starred_section(),
                 |section| self.folded_away(section),
-                self.more().is_some(),
+                self.more_to_list(),
             );
         }
         let mut slots = slots(
             visible.iter().map(|&i| (i, self.mails[i].age)),
-            self.more().is_some(),
+            self.more_to_list(),
         );
         // Scheduled is ahead in time, soonest first: no groups over it. Nor over
         // Gatekeeper's, which are as the inbox's section has them.
         if self.in_scheduled() || self.in_screener() {
             slots.retain(|slot| !matches!(slot, Slot::Header(_)));
+        }
+        if self
+            .open_group
+            .as_ref()
+            .is_some_and(|open| open.older.offline)
+        {
+            slots.push(Slot::Offline);
         }
         slots
     }
@@ -2893,14 +2995,12 @@ impl Nimbra {
         if height <= 0. {
             return None;
         }
-        let slots = self.list_slots(&self.visible());
+        let slots = self.list_slots(&self.shown_rows());
         let row_h = self.row_height();
         let lead = self.pull_lead() + self.ground_room();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
         let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
-        let Slot::Row(row) = slots[k] else {
-            return None;
-        };
+        let row = slots[k].mail()?;
         Some((
             self.thread_key(&self.mails[row]),
             self.ground_room() + slot_top(&slots, k, row_h),
@@ -2910,11 +3010,11 @@ impl Nimbra {
     /// Scrolls the list by as much as the anchor's thread (`list_anchor`) moved, so it stays
     /// where it was on screen.
     pub(super) fn hold_anchor(&self, (key, top): (ThreadKey, f32)) {
-        let slots = self.list_slots(&self.visible());
-        let Some(k) = slots
-            .iter()
-            .position(|s| matches!(*s, Slot::Row(i) if self.thread_key(&self.mails[i]) == key))
-        else {
+        let slots = self.list_slots(&self.shown_rows());
+        let Some(k) = slots.iter().position(|s| {
+            s.mail()
+                .is_some_and(|i| self.thread_key(&self.mails[i]) == key)
+        }) else {
             return;
         };
         let moved = self.ground_room() + slot_top(&slots, k, self.row_height()) - top;
@@ -3692,9 +3792,9 @@ pub(super) struct ZeroInputs {
 /// The space either side of a row's avatar, and at the row's right.
 pub(super) const ROW_PAD: f32 = 14.;
 /// The unread mark left of the avatar.
-const UNREAD_DOT: f32 = 6.;
+pub(super) const UNREAD_DOT: f32 = 6.;
 /// The same when unread mail stands out (Settings › Appearance).
-const UNREAD_DOT_LARGE: f32 = 8.;
+pub(super) const UNREAD_DOT_LARGE: f32 = 8.;
 
 /// The list header's margins: All / Unread and Compose sit this far from the lines either
 /// side, as far as the reading toolbar's first icon does from its edge.
@@ -3983,7 +4083,7 @@ fn files_beside_subject(attached: Attached, line: usize, char_w: f32) -> Option<
 
 /// A conversation's message count beside its names, in a pill like the paperclip's
 /// (`attachment_pill`).
-fn count_pill(t: &Theme, count: String) -> Div {
+pub(super) fn count_pill(t: &Theme, count: String) -> Div {
     div()
         .relative()
         .top(dp(-0.5))
@@ -4129,6 +4229,8 @@ impl RowText {
 }
 pub(super) const HEADER_H: f32 = 14. + 12. + 6.;
 const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
+/// The row that says an open group's older mail waits for a connection.
+const OFFLINE_H: f32 = 44.;
 pub(super) const SLOT_GAP: f32 = 2.;
 /// The room between the header and the new senders' ground (`ground_room`).
 pub(super) const GROUND_ROOM: f32 = 8.;
@@ -4146,9 +4248,13 @@ pub(super) enum Slot {
     Section(Section),
     Header(Age),
     Row(usize),
+    /// A grouped sender's conversations, by the newest one's row (`grouped_list.rs`).
+    Group(usize),
     /// The row's note, under it (`note_card.rs`), and its height.
     Note(usize, f32),
     Waiting(usize),
+    /// Under an open group: its older mail could not be asked for offline.
+    Offline,
 }
 
 impl Slot {
@@ -4156,9 +4262,18 @@ impl Slot {
     fn height(self, row_h: f32) -> f32 {
         match self {
             Slot::Section(_) | Slot::Header(_) => HEADER_H,
-            Slot::Row(_) => row_h,
+            Slot::Row(_) | Slot::Group(_) => row_h,
             Slot::Senders(height) | Slot::Note(_, height) => height,
             Slot::Waiting(_) => WAITING_H,
+            Slot::Offline => OFFLINE_H,
+        }
+    }
+
+    /// The conversation it shows: a row's own, or a group's newest.
+    fn mail(self) -> Option<usize> {
+        match self {
+            Slot::Row(i) | Slot::Group(i) => Some(i),
+            _ => None,
         }
     }
 }
@@ -4628,7 +4743,7 @@ pub(super) fn classic_text(size: f32) -> Div {
 /// counted from the top of the list and on past the headings. So a row keeps its stripe as
 /// the list scrolls, and the pattern is the same on both sides of a heading.
 fn striped_rows(slots: &[Slot], range: std::ops::Range<usize>) -> Vec<bool> {
-    let is_row = |slot: &Slot| matches!(slot, Slot::Row(_));
+    let is_row = |slot: &Slot| slot.mail().is_some();
     let mut above = slots[..range.start].iter().filter(|s| is_row(s)).count();
     slots[range]
         .iter()
@@ -4662,6 +4777,24 @@ pub(super) fn line_between(t: &Theme, text: RowText) -> Div {
         .right(dp(ROW_PAD))
         .h(dp(1.))
         .bg(t.border)
+}
+
+/// At the end of an open group with no connection to look for its older mail with.
+fn offline_row(t: &Theme) -> AnyElement {
+    let words = t!("app-kept-paused-offline");
+    div()
+        .id("list-offline")
+        .debug_selector(|| "list-offline".into())
+        .role(gpui::Role::Status)
+        .aria_label(words.clone())
+        .aria_live(gpui::Live::Polite)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(dp(OFFLINE_H))
+        .child(meta(words, t.text3))
+        .into_any_element()
 }
 
 /// A placeholder row while the next page loads.
@@ -4716,10 +4849,10 @@ const BODY_DROP: f32 = 8.;
 /// A row's place in the list for a screen reader (1-based, headings not counted), and
 /// whether it is the one the keyboard is on.
 #[derive(Clone, Copy)]
-struct RowSpoken {
-    position: usize,
-    size: usize,
-    active: bool,
+pub(super) struct RowSpoken {
+    pub(super) position: usize,
+    pub(super) size: usize,
+    pub(super) active: bool,
 }
 
 /// What a row shows beside its words, for `row_words`.
@@ -5001,6 +5134,7 @@ impl Nimbra {
             RowButton::Trash => RowAction::Trash,
             RowButton::Spam => RowAction::ReportSpam,
             RowButton::Snooze => {
+                self.group_cursor = None;
                 self.selected = i;
                 self.picked.clear();
                 self.open_selected(cx);
@@ -5008,6 +5142,7 @@ impl Nimbra {
                 return;
             }
             RowButton::Remind => {
+                self.group_cursor = None;
                 self.selected = i;
                 self.picked.clear();
                 if let Some(choice) = Self::snooze_choices().into_iter().find(|c| c.no_reply) {

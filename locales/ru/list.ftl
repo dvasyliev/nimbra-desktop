@@ -168,6 +168,26 @@ list-row-messages-a11y =
         [many] { $n } сообщений
        *[other] { $n } сообщения
     }
+list-row-group-a11y = Группа
+list-group-count-more-a11y = { $n } или больше
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Назад во «Входящие»
+list-group-done-title =
+    { $n ->
+        [one] Отметить { $n } цепочку готовой?
+        [few] Отметить { $n } цепочки готовыми?
+        [many] Отметить { $n } цепочек готовыми?
+       *[other] Отметить { $n } цепочки готовыми?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Переместить { $n } цепочку в корзину?
+        [few] Переместить { $n } цепочки в корзину?
+        [many] Переместить { $n } цепочек в корзину?
+       *[other] Переместить { $n } цепочки в корзину?
+    }
+list-group-ask-starred = Из них с пометкой: { $n }.
+list-group-ask-older = Более старые цепочки с этим отправителем останутся.
 list-row-invite-a11y = Приглашение
 list-row-attachments-a11y = Вложения
 list-row-note-a11y = Заметка: { $note }

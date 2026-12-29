@@ -660,8 +660,9 @@ impl Nimbra {
             self.duplicate_unread_overlap = overlap;
         }
         self.mailbox = mailbox;
-        self.done = vec![false; mails.len()];
         self.mails = mails;
+        self.list_whole_groups();
+        self.done = vec![false; self.mails.len()];
         // Its conversation gone with its account: no other opens in its place.
         let gone = |(_, of): &(String, String)| !self.is_on(of);
         self.reader_idle = left.reader_idle || left.open.as_ref().is_some_and(gone);
@@ -1801,6 +1802,7 @@ impl Nimbra {
                 .collect();
             fresh.splice(0..0, gone);
         }
+        self.add_whole_groups(&mut fresh);
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1889,6 +1891,7 @@ impl Nimbra {
         for i in &self.history {
             self.done[*i] = true;
         }
+        self.keep_found_mail();
         // Discarded drafts stay hidden while their delete is on its way, and until the
         // listing no longer has them.
         // Only in Drafts: a reply's draft has its conversation's id (`leave_out_hidden_drafts`).
@@ -1916,7 +1919,7 @@ impl Nimbra {
             self.selected = only;
         }
         if self.done.get(self.selected) == Some(&true) {
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
         }
         if let Some(anchor) = anchor {
             self.hold_anchor(anchor);
@@ -1926,6 +1929,7 @@ impl Nimbra {
         self.mailbox_loaded();
         self.loaded();
         self.cache.insert(self.mailbox, self.listed_light());
+        self.groups_due = true;
         self.count_listed();
         self.persist(cx);
         self.fill_found_rows(cx);

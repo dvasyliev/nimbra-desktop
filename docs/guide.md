@@ -11,6 +11,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - [Spaces](#spaces)
 - [Organising](#organising)
 - [Snooze and reminders](#snooze-and-reminders)
+- [Grouping a sender's mail](#grouping-a-senders-mail)
 - [Blocking senders](#blocking-senders)
 - [Gatekeeper](#gatekeeper)
 - [Filters](#filters)
@@ -22,6 +23,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - **One key for everything.** `E` done, `H` snooze, `V` move, `R` reply, `S` star, `/` search, `Z` undo, and `⌘K` finds any action by typing it. Hints show the key only while it would do something, `?` lists them all, and any of them can be changed in Settings › Shortcuts.
 - **Inbox categories.** People, Notifications and Newsletters, or Important and Other, each with its unread count: off until you pick them in **Settings › Accounts**, on the account's page. Gmail's own categories are shown as they are; **Sort on Gmail too**, off until you turn it on, also moves automated mail out of Primary in Gmail itself. Plus Starred, Important, Snoozed, Reminders, Drafts, Sent, Done, All Mail, Spam, Trash and your labels. In the sidebar, a mailbox, label or account that holds unread mail has its name in bold; Drafts, Sent and Trash stay as they are.
 - **Snooze and reminders.** Quick times, or any day and time from the calendar; “Only if nobody replies” turns a snooze into a reminder. Works on every account.
+- **Group a sender's mail.** Your conversations with one person or service share one row in the inbox; see [Grouping a sender's mail](#grouping-a-senders-mail).
 - **Block senders.** Their mail goes straight to a Blocked label and never notifies. It uses the same label as Spark, so a list kept there carries on.
 - **Every account in one place.** Several Gmail, Microsoft, IMAP and JMAP accounts, All inboxes merged newest first, one search across every account (or just the ones you pick), and replies that go out from the right address. Nimbra opens again on the account and mailbox you left.
 - **Spaces.** Group your accounts into Spaces, such as Work and Personal, each with its own sidebar, All inboxes, search and From menu, and switch between them with a click, a two-finger swipe or ⌃1 to ⌃9. A muted Space stays quiet; see [Spaces](#spaces).
@@ -146,6 +148,14 @@ Each step sets something and never switches it back: a thread that is starred al
 Or type a time in the field at the top of the menu (Send later and Change time have it too): what it reads as shows first, with its date and time, and Return picks it. These work in every language: a number and a unit, `30min` (or `30m`), `1h`, `1h30m`, `7d`, `2w`, `3mo`, `1y`, from now (days, weeks, months and years come back at 9:00, or add a time: `7d 16:30`); a time of day, `16:30`, today if it's still ahead, else tomorrow; and a date, `2027-01-15`. In English you can also type words and shorthands: `mon` (the coming Monday), `next fri`, `t` or `tomorrow`, `we` (the weekend), `nw` (next week), `nm`, `ny`, `eod`, `eow`, `eom`, `tonight`, `jan 5`, `15th`, `4pm`, and a day with a time, `mon 4pm`. A date with slashes, `5/1`, puts the month first in English, Japanese, Korean, Chinese and Hungarian, and the day first in the other languages. What isn't a time, or is gone by, says so and picks nothing.
 
 Snoozed threads leave the inbox and come back unread with a notification; a reply that arrives first brings the thread back by itself and ends the snooze, as in Gmail, and a reminder only comes back if nobody replied. Snoozed and Reminders list every account's snoozes with the time each comes back. Each snooze is kept on this Mac with its own account, because Gmail's API has no snooze and IMAP has none at all, and happens while Nimbra is running (anything due while it was closed comes back when it opens).
+
+## Grouping a sender's mail
+
+**Settings › Appearance › Group mail by sender**, off until you turn it on, puts the conversations you have with one person or service in one row of the inbox, where the newest of them would be. All Mail, Done, Trash, Spam, folders and labels group them the same way. A conversation with two or more others (who wrote in it, or whom it went to) keeps a row of its own, and one someone else joins leaves the group. Addresses no one reads, such as `noreply@…`, don't count among the recipients. Right-click a group's row (or press Shift+F10 on it) to act on the whole group: mark it read, mark it done, move it to a folder or label, or move it to Trash; in Trash, delete it permanently. Done, Trash and deleting ask first, with how many conversations go, and one **Undo** brings them all back, except what you deleted permanently. The keys, swipes and dragging do nothing to a group's row: for a single conversation, open the group.
+
+The row shows how many conversations there are, counting those kept on this computer that the list has not come to yet, and is there from two up. Click it, or press `↵` on it, for the conversations as a list; `esc` or ‹ goes back to where you were. Opening the list marks nothing read; `J` and `K` stop on the row without opening it. Starred conversations keep rows of their own with **Starred first** on.
+
+An open group also has the sender's older mail that isn't on this computer: it is looked for on the server as you come to the end of the list, in every account under All inboxes, and until all of it is there the number says so, as *12 or more*. Without a connection the end of the list says **You're offline**; scroll there again once you are back. To clear out a sender, open the group, select all (up to 2,000 conversations, the older ones as they come) and delete.
 
 ## Blocking senders
 

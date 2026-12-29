@@ -154,6 +154,22 @@ list-row-messages-a11y =
         [one] { $n } mesazh
        *[other] { $n } mesazhe
     }
+list-row-group-a11y = Grup
+list-group-count-more-a11y = { $n } ose më shumë
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Kthehu te kutia hyrëse
+list-group-done-title =
+    { $n ->
+        [one] Të shënohet { $n } bisedë si e kryer?
+       *[other] Të shënohen { $n } biseda si të kryera?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Të zhvendoset { $n } bisedë në kosh?
+       *[other] Të zhvendosen { $n } biseda në kosh?
+    }
+list-group-ask-starred = Me yll: { $n }.
+list-group-ask-older = Bisedat më të vjetra me këtë dërgues mbeten.
 list-row-invite-a11y = Ftesë
 list-row-attachments-a11y = Bashkëngjitje
 list-row-note-a11y = Shënim: { $note }

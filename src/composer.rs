@@ -3484,7 +3484,7 @@ impl Nimbra {
         if !changed {
             return;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         if super::threads::settle_after_done(
             &self.done,
             &mut self.picked,
