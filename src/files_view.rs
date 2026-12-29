@@ -1499,7 +1499,9 @@ impl Nimbra {
     ) -> AnyElement {
         let listed = self.listed_files();
         let mut slots = slots(
-            listed.iter().map(|&k| (k, self.files.shown[k].age)),
+            listed
+                .iter()
+                .map(|&k| (Slot::Row(k), self.files.shown[k].age)),
             self.files.more || (self.files.loading && listed.is_empty()),
         );
         if self.files.loading && listed.is_empty() {

@@ -147,6 +147,14 @@ list-row-messages-a11y =
     { $n ->
        *[other] { $n } 封邮件
     }
+list-row-group-a11y = 分组
+list-group-count-more-a11y = { $n } 个或更多
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = 返回收件箱
+list-group-done-title = 要将 { $n } 个对话标记为完成吗？
+list-group-trash-title = 要将 { $n } 个对话移到废纸篓吗？
+list-group-ask-starred = 其中 { $n } 个已加星标。
+list-group-ask-older = 与此发件人的更早对话会保留。
 list-row-invite-a11y = 邀请
 list-row-attachments-a11y = 附件
 list-row-note-a11y = 备注：{ $note }

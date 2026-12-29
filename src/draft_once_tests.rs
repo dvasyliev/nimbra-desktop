@@ -360,7 +360,7 @@ fn drafts_offers_nothing_meant_for_mail_received() {
         n.row_of("t1", &n.account_id).expect("in Drafts")
     });
     nimbra.read_with(cx, |n, _| {
-        let buttons: Vec<_> = n.row_buttons(row, &n.mails[row]);
+        let buttons: Vec<_> = n.row_buttons(row, n.mails[row].unread, n.mails[row].starred);
         let kinds: Vec<_> = buttons.iter().map(|(button, ..)| *button).collect();
         assert!(kinds == [RowButton::Star, RowButton::Trash]);
         assert!(!n.more_menu().iter().any(|(a, ..)| *a == MoreAction::Spam));

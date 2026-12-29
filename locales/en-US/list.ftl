@@ -170,6 +170,32 @@ list-row-messages-a11y =
         [one] { $n } message
        *[other] { $n } messages
     }
+# A row that stands for a grouped sender's conversations.
+list-row-group-a11y = Group
+# How many conversations it holds, while there may be older ones: "12 or more".
+list-group-count-more-a11y = { $n } or more
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Back to inbox
+# The question before all of a group's conversations are marked done.
+list-group-done-title =
+    { $n ->
+        [one] Mark { $n } conversation as done?
+       *[other] Mark { $n } conversations as done?
+    }
+# The question before all of a group's conversations go to Trash.
+list-group-trash-title =
+    { $n ->
+        [one] Move { $n } conversation to Trash?
+       *[other] Move { $n } conversations to Trash?
+    }
+# Under those questions: how many of the conversations are starred.
+list-group-ask-starred =
+    { $n ->
+        [one] { $n } of them is starred.
+       *[other] { $n } of them are starred.
+    }
+# Under those questions, when the sender may have older mail that is not loaded yet.
+list-group-ask-older = Older conversations with this sender stay.
 # It has a calendar invitation.
 list-row-invite-a11y = Invitation
 # It has files attached.

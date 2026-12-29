@@ -168,6 +168,26 @@ list-row-messages-a11y =
         [many] { $n } wiadomości
        *[other] { $n } wiadomości
     }
+list-row-group-a11y = Grupa
+list-group-count-more-a11y = { $n } lub więcej
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Wróć do Odebranych
+list-group-done-title =
+    { $n ->
+        [one] Oznaczyć { $n } wątek jako gotowy?
+        [few] Oznaczyć { $n } wątki jako gotowe?
+        [many] Oznaczyć { $n } wątków jako gotowe?
+       *[other] Oznaczyć { $n } wątku jako gotowe?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Przenieść { $n } wątek do kosza?
+        [few] Przenieść { $n } wątki do kosza?
+        [many] Przenieść { $n } wątków do kosza?
+       *[other] Przenieść { $n } wątku do kosza?
+    }
+list-group-ask-starred = Z gwiazdką: { $n }.
+list-group-ask-older = Starsze wątki z tym nadawcą zostaną.
 list-row-invite-a11y = Zaproszenie
 list-row-attachments-a11y = Załączniki
 list-row-note-a11y = Notatka: { $note }

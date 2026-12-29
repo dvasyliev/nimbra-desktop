@@ -496,7 +496,7 @@ impl Nimbra {
 
     /// Does what was planned, in the order the steps have: read, star, tags, then the copy
     /// and the move, as a moved conversation leaves the list. `said` is what the Undo pill says.
-    fn do_quick(
+    pub(super) fn do_quick(
         &mut self,
         action: &QuickAction,
         plans: Vec<(usize, Plan)>,

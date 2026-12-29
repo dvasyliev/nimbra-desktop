@@ -154,6 +154,26 @@ list-row-messages-a11y =
         [one] { $n } bericht
        *[other] { $n } berichten
     }
+list-row-group-a11y = Groep
+list-group-count-more-a11y = { $n } of meer
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Terug naar Inbox
+list-group-done-title =
+    { $n ->
+        [one] { $n } gesprek als klaar markeren?
+       *[other] { $n } gesprekken als klaar markeren?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] { $n } gesprek naar de prullenmand verplaatsen?
+       *[other] { $n } gesprekken naar de prullenmand verplaatsen?
+    }
+list-group-ask-starred =
+    { $n ->
+        [one] { $n } daarvan heeft een ster.
+       *[other] { $n } daarvan hebben een ster.
+    }
+list-group-ask-older = Oudere gesprekken met deze afzender blijven staan.
 list-row-invite-a11y = Uitnodiging
 list-row-attachments-a11y = Bijlagen
 list-row-note-a11y = Notitie: { $note }

@@ -3416,6 +3416,32 @@ fn a_list_stays_on_the_screen() {
 }
 
 #[test]
+fn grouping_by_sender_is_found_and_switched_on_and_off() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let grouped =
+        |cx: &mut gpui::VisualTestContext| nimbra.read_with(cx, |n, _| n.look.group_by_sender);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    for words in ["group mail", "sender"] {
+        search_for(settings, cx, words);
+        settle(&mut scx, 2);
+        let found = scx.debug_bounds("settings-result-group-by-sender");
+        assert!(found.is_some(), "{words:?} finds it");
+        keys(settings, cx, "secondary-a backspace");
+    }
+    settings
+        .update(cx, |s, _, cx| s.show(Tab::Appearance, None, cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(!grouped(cx), "off until asked for");
+    press(settings, cx, "group-by-sender", "enter");
+    assert!(grouped(cx));
+    press(settings, cx, "group-by-sender", "enter");
+    assert!(!grouped(cx));
+}
+
+#[test]
 fn a_theme_is_pasted_undone_and_copied_as_json() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
