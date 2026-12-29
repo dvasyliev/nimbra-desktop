@@ -1363,7 +1363,7 @@ fn the_palette_on_a_groups_row_offers_nothing_for_a_conversation() {
     cx.simulate_keystrokes("j j k");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx)[0], "[news@linear.app ×2]");
-    cx.simulate_keystrokes("cmd-k");
+    cx.simulate_keystrokes("secondary-k");
     cx.run_until_parked();
     nimbra.read_with(cx, |n, _| {
         assert!(n.palette);
