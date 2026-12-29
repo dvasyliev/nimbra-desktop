@@ -154,6 +154,22 @@ list-row-messages-a11y =
         [one] { $n } melding
        *[other] { $n } meldinger
     }
+list-row-group-a11y = Gruppe
+list-group-count-more-a11y = { $n } eller flere
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Tilbake til Innboks
+list-group-done-title =
+    { $n ->
+        [one] Vil du markere { $n } samtale som ferdig?
+       *[other] Vil du markere { $n } samtaler som ferdige?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Vil du flytte { $n } samtale til papirkurven?
+       *[other] Vil du flytte { $n } samtaler til papirkurven?
+    }
+list-group-ask-starred = { $n } av dem har stjerne.
+list-group-ask-older = Eldre samtaler med denne avsenderen blir værende.
 list-row-invite-a11y = Invitasjon
 list-row-attachments-a11y = Vedlegg
 list-row-note-a11y = Notat: { $note }

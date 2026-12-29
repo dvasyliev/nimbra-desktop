@@ -1395,7 +1395,7 @@ impl Nimbra {
         }
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
-        let visible = self.visible();
+        let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
             let near = [at.checked_sub(1), at.checked_add(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
@@ -2386,6 +2386,8 @@ impl Nimbra {
             if down && let Some(row) = self.space_start() {
                 self.show_list(false, cx);
                 self.open_unread(row, cx);
+            } else if down && self.aim_at_group() {
+                cx.notify();
             }
             return;
         }
@@ -3352,12 +3354,8 @@ impl Nimbra {
                 + if self.asks() { 32. } else { 0. };
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
-        let visible = self.visible();
-        let pos = visible
-            .iter()
-            .position(|i| *i == self.selected)
-            .unwrap_or(0)
-            + 1;
+        let stops = self.stops();
+        let pos = self.cursor_in(&stops).unwrap_or(0) + 1;
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
@@ -3554,8 +3552,8 @@ impl Nimbra {
                                             t!("reading-next-thread"),
                                             crate::shortcuts::label("next"),
                                         )
-                                        .when(pos >= visible.len(), |d| d.opacity(0.4))
-                                        .aria_disabled(pos >= visible.len())
+                                        .when(pos >= stops.slots.len(), |d| d.opacity(0.4))
+                                        .aria_disabled(pos >= stops.slots.len())
                                         .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
                                 )
                         })

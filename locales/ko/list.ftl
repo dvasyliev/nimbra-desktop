@@ -147,6 +147,14 @@ list-row-messages-a11y =
     { $n ->
        *[other] 메시지 { $n }개
     }
+list-row-group-a11y = 그룹
+list-group-count-more-a11y = { $n }개 이상
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = 받은 편지함으로 돌아가기
+list-group-done-title = 대화 { $n }개를 완료로 표시하겠습니까?
+list-group-trash-title = 대화 { $n }개를 휴지통으로 이동하겠습니까?
+list-group-ask-starred = 그중 { $n }개에 별표가 있습니다.
+list-group-ask-older = 이 보낸 사람과의 더 오래된 대화는 그대로 남습니다.
 list-row-invite-a11y = 초대
 list-row-attachments-a11y = 첨부 파일
 list-row-note-a11y = 메모: { $note }

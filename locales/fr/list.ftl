@@ -164,6 +164,26 @@ list-row-messages-a11y =
         [one] { $n } message
        *[other] { $n } messages
     }
+list-row-group-a11y = Groupe
+list-group-count-more-a11y = { $n } ou plus
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Retour à la boîte de réception
+list-group-done-title =
+    { $n ->
+        [one] Marquer { $n } conversation comme terminée ?
+       *[other] Marquer { $n } conversations comme terminées ?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Placer { $n } conversation dans la corbeille ?
+       *[other] Placer { $n } conversations dans la corbeille ?
+    }
+list-group-ask-starred =
+    { $n ->
+        [one] { $n } d’entre elles est suivie.
+       *[other] { $n } d’entre elles sont suivies.
+    }
+list-group-ask-older = Les conversations plus anciennes avec cet expéditeur restent.
 list-row-invite-a11y = Invitation
 list-row-attachments-a11y = Pièces jointes
 list-row-note-a11y = Note : { $note }

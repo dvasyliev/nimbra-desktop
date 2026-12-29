@@ -370,8 +370,12 @@ impl Nimbra {
     /// or hidden there too.
     fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
         let words = query.trim();
-        // As in the menu bar, not with a conversation only first in line, none open or lit.
-        let open = !self.aimless() && !self.targets().is_empty() && !self.in_scheduled();
+        // As in the menu bar, not with a conversation only first in line, none open or lit,
+        // nor with a lit group's row, which is no conversation's.
+        let open = self.group_cursor.is_none()
+            && !self.aimless()
+            && !self.targets().is_empty()
+            && !self.in_scheduled();
         let folders = self.targets_in_folders();
         let ai_on = crate::ai::settings::load().ready();
         let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {

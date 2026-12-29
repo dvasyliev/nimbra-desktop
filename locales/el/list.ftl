@@ -154,6 +154,22 @@ list-row-messages-a11y =
         [one] { $n } μήνυμα
        *[other] { $n } μηνύματα
     }
+list-row-group-a11y = Ομάδα
+list-group-count-more-a11y = { $n } ή περισσότερες
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Πίσω στα Εισερχόμενα
+list-group-done-title =
+    { $n ->
+        [one] Ολοκλήρωση { $n } συζήτησης;
+       *[other] Ολοκλήρωση { $n } συζητήσεων;
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Μετακίνηση { $n } συζήτησης στον Κάδο;
+       *[other] Μετακίνηση { $n } συζητήσεων στον Κάδο;
+    }
+list-group-ask-starred = Με αστέρι: { $n }.
+list-group-ask-older = Οι παλαιότερες συζητήσεις με αυτόν τον αποστολέα παραμένουν.
 list-row-invite-a11y = Πρόσκληση
 list-row-attachments-a11y = Συνημμένα
 list-row-note-a11y = Σημείωση: { $note }
