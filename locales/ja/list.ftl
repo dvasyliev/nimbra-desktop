@@ -147,6 +147,14 @@ list-row-messages-a11y =
     { $n ->
        *[other] { $n }件のメッセージ
     }
+list-row-group-a11y = グループ
+list-group-count-more-a11y = { $n }件以上
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = 受信ボックスに戻る
+list-group-done-title = { $n }件の会話を完了にしますか？
+list-group-trash-title = { $n }件の会話をゴミ箱に入れますか？
+list-group-ask-starred = うち{ $n }件にスターが付いています。
+list-group-ask-older = この送信者とのこれより古い会話は残ります。
 list-row-invite-a11y = 招待
 list-row-attachments-a11y = 添付ファイル
 list-row-note-a11y = メモ：{ $note }

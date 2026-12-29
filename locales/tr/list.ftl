@@ -154,6 +154,14 @@ list-row-messages-a11y =
         [one] { $n } ileti
        *[other] { $n } ileti
     }
+list-row-group-a11y = Grup
+list-group-count-more-a11y = { $n } veya daha fazla
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Gelen kutusuna dön
+list-group-done-title = { $n } görüşme bitti olarak işaretlensin mi?
+list-group-trash-title = { $n } görüşme çöp kutusuna taşınsın mı?
+list-group-ask-starred = Bunların { $n } tanesi yıldızlı.
+list-group-ask-older = Bu gönderenle daha eski görüşmeler kalır.
 list-row-invite-a11y = Davet
 list-row-attachments-a11y = Ekler
 list-row-note-a11y = Not: { $note }

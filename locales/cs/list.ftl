@@ -168,6 +168,26 @@ list-row-messages-a11y =
         [many] { $n } zprávy
        *[other] { $n } zpráv
     }
+list-row-group-a11y = Skupina
+list-group-count-more-a11y = { $n } nebo více
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Zpět do doručené pošty
+list-group-done-title =
+    { $n ->
+        [one] Označit { $n } konverzaci jako hotovou?
+        [few] Označit { $n } konverzace jako hotové?
+        [many] Označit { $n } konverzace jako hotové?
+       *[other] Označit { $n } konverzací jako hotové?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Přesunout { $n } konverzaci do koše?
+        [few] Přesunout { $n } konverzace do koše?
+        [many] Přesunout { $n } konverzace do koše?
+       *[other] Přesunout { $n } konverzací do koše?
+    }
+list-group-ask-starred = S hvězdičkou: { $n }.
+list-group-ask-older = Starší konverzace s tímto odesílatelem zůstanou.
 list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
 list-row-note-a11y = Poznámka: { $note }

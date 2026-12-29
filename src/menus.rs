@@ -3184,7 +3184,8 @@ impl Nimbra {
             .as_deref()
             .map(|account| self.target_labels(account))
             .unwrap_or_default();
-        let new_label = offers_new_label(&account_labels);
+        // A group's rows are not picked, and the sheet a new one is made in acts on those.
+        let new_label = offers_new_label(&account_labels) && !self.acts_on_group();
         // On Proton Mail Bridge, and on an IMAP account that keeps tags, Label lists only
         // its labels or tags: one of its folders would move the mail, as Move to does.
         let tags_beside = targets_account
@@ -3494,6 +3495,21 @@ impl Nimbra {
                 menu.into_iter()
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
+            }
+            Menu::Row(index) if self.group_at(index).is_some() => {
+                let actions = self.group_menu(&self.row_menu_rows(index));
+                let items = actions
+                    .iter()
+                    .map(|action| {
+                        let (name, label) = action.label();
+                        (name, label, t.text2)
+                    })
+                    .collect();
+                arrows = (0..actions.len())
+                    .filter(|&i| actions[i].opens().is_some())
+                    .collect();
+                self.row_actions = actions;
+                items
             }
             Menu::Row(index) => {
                 let rows = self.row_menu_rows(index);
@@ -3955,7 +3971,10 @@ impl Nimbra {
         let display_id = crate::popup::display_of(window, cx);
         let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
         // A row's menu: the keys of what its items do, for a screen reader.
-        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_)) {
+        // None on a group's: they do nothing on its row.
+        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_))
+            && !self.menu_for.as_ref().is_some_and(|meant| meant.group)
+        {
             self.row_actions.iter().map(|a| a.key()).collect()
         } else if menu == Menu::Quick {
             let keys = crate::quick_actions::current().into_iter().map(|a| {
@@ -4919,7 +4938,8 @@ impl Nimbra {
                 Menu::MoveTo => index == self.move_targets.len(),
                 _ => false,
             };
-            if rows.len() >= 2 || new_label {
+            let group = meant.as_ref().is_some_and(|m| m.group);
+            if new_label || (rows.len() >= 2 && !group) {
                 self.act_on(&rows, cx);
             } else {
                 self.targets_for = Some(rows);
@@ -5196,6 +5216,9 @@ impl Nimbra {
                 if action.opens().is_some() {
                     return;
                 }
+                if meant.group {
+                    return self.group_action(action, &meant, cx);
+                }
                 if meant.threads.len() > 1 {
                     return self.picked_action(action, cx);
                 }
@@ -5285,9 +5308,12 @@ impl Nimbra {
         self.toggle_menu(Menu::Row(index), window, cx);
     }
 
-    /// What a row's right-click menu acts on: every picked one when it is one of them.
+    /// What a row's right-click menu acts on: a group's conversations on its row, or every
+    /// picked one when it is one of them.
     fn row_menu_rows(&self, index: usize) -> Vec<usize> {
-        if self.picked.len() > 1 && self.picked.contains(&index) {
+        if let Some(group) = self.group_at(index) {
+            group.rows
+        } else if self.picked.len() > 1 && self.picked.contains(&index) {
             self.targets()
         } else {
             vec![index]

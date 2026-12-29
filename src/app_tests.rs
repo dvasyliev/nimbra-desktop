@@ -1860,7 +1860,10 @@ fn saved_accounts() -> Vec<String> {
         .collect()
 }
 
-fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+pub(super) fn notice(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<SharedString> {
     nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
 }
 
@@ -2678,7 +2681,10 @@ fn pick(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, ids: &[&str])
 }
 
 /// The action queue's pill, as it would show.
-fn queue_pill(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<queue::Pill> {
+pub(super) fn queue_pill(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<queue::Pill> {
     nimbra.read_with(cx, |nimbra, _| nimbra.queue_pill())
 }
 

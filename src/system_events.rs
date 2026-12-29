@@ -214,11 +214,13 @@ impl Nimbra {
         // either.
         let modal = self.modal_open();
         // No split with no row lit: nothing is aimed at (`aimless`).
-        let open = !modal
-            && !self.subscriptions.is_open()
+        let aimed = self.group_cursor.is_none() && !self.subscriptions.is_open() && !self.aimless();
+        let open = !modal && aimed && self.visible().contains(&self.selected);
+        let targets = !modal
+            && !self.palette
+            && self.group_cursor.is_none()
             && !self.aimless()
-            && self.visible().contains(&self.selected);
-        let targets = !modal && !self.palette && !self.aimless() && !self.targets().is_empty();
+            && !self.targets().is_empty();
         let source = open
             && !self.palette
             && !self.is_demo()
