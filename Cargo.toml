@@ -253,3 +253,8 @@ cosmic-text = { path = "third_party/gpui/cosmic-text" }
 # rev on nimbra-core's tag's commit. Drop it once the imap crate uses an imap-proto that
 # does all four.
 imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "0e22cebeb4f64e4db1ae7c20b36a9d356ee08f95" }
+
+# The engine from my fork, which groups mail by sender. Drop it once a release of
+# nimbra-core has that.
+[patch."https://github.com/nimbra-mail/core"]
+nimbra-core = { git = "https://github.com/dvasyliev/nimbra-core", rev = "507507501a8425803e75cebf4f76af25c6438c62" }
