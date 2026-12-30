@@ -1952,7 +1952,7 @@ impl Nimbra {
         if self.in_files() && !self.palette {
             return self.files_pick_one(cx);
         }
-        if self.palette || !self.visible().contains(&self.selected) {
+        if self.palette || self.group_cursor.is_some() || !self.visible().contains(&self.selected) {
             return;
         }
         if !self.picked.remove(&self.selected) {

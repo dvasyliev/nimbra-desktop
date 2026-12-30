@@ -380,6 +380,7 @@ fn the_keys_stop_on_a_group_and_open_nothing_of_it() {
     cx.run_until_parked();
     assert_eq!(rows(&nimbra, cx), ["ann", "n1*", "n2*", "bob"]);
     assert!(fake.asked().is_empty(), "{:?}", fake.asked());
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.picked.is_empty()));
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
     assert_eq!(shown(&nimbra, cx), ["ann", "news@linear.app ×2", "[bob]"]);
