@@ -311,10 +311,7 @@ impl Nimbra {
         }
         if !fresh.is_empty() {
             self.found_mail.extend(fresh);
-            // Not a change of what is kept: nothing to read again.
-            let due = self.groups_due;
-            self.install(self.listed(), cx);
-            self.groups_due = due;
+            self.put_on_screen(self.listed(), false, cx);
         }
         let listed = self.listed_in_group();
         if let Some(open) = &mut self.open_group {

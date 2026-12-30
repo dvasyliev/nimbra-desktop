@@ -408,6 +408,71 @@ fn done_on_a_found_one_takes_it_away_and_undo_brings_it_back() {
     assert_eq!(back[5].trim_matches(['[', ']']), id);
 }
 
+/// The rows put on screen again, with older mail or a page more, are not a listing of the
+/// server's: what one settles stays as it is.
+#[test]
+fn older_mail_settles_nothing_a_listing_would() {
+    let fake = long("me@example.com", "m");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    grouped(&nimbra, cx);
+    add_older(&fake, "old", ANA, 20, 300);
+    let place = |nimbra: &Nimbra, id: &str| {
+        let mut mails = nimbra.mails.iter();
+        mails.position(|m| m.id.as_deref() == Some(id)).expect(id)
+    };
+    nimbra.update(cx, |nimbra, cx| {
+        for id in ["m5", "m6"] {
+            nimbra.open(place(nimbra, id));
+            nimbra.open_selected(cx);
+        }
+        assert!(nimbra.done_thread(place(nimbra, "m9"), cx));
+    });
+    settle(cx);
+    let said = SharedString::from("Said before");
+    // Whether an inbox the server lists as it was still leaves m9 out.
+    let left_out = |nimbra: &mut Nimbra| {
+        let mut mails = vec![nimbra.mails[place(nimbra, "m9")].clone()];
+        let shown = nimbra.account_id.clone();
+        let of = |_: &Mail| shown.clone();
+        let (view, all) = (View::Inbox, |_: &str| true);
+        nimbra
+            .pending
+            .apply(view, &shown, &mut mails, false, |_| false, of, all);
+        mails.is_empty()
+    };
+    let before = nimbra.update(cx, |nimbra, _| {
+        nimbra.notice = Some(said.clone());
+        assert!(left_out(nimbra));
+        let before: Vec<_> = nimbra
+            .back
+            .iter()
+            .map(|&i| nimbra.mails[i].id.clone())
+            .collect();
+        assert!(!before.is_empty());
+        before
+    });
+    let same = |nimbra: &mut Nimbra| {
+        assert!(left_out(nimbra), "m9 would be back");
+        assert_eq!(nimbra.notice.as_ref(), Some(&said));
+        let back: Vec<_> = nimbra
+            .back
+            .iter()
+            .map(|&i| nimbra.mails[i].id.clone())
+            .collect();
+        assert_eq!(back, before);
+    };
+    open(&nimbra, cx, ANA);
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx).len(), 22);
+    nimbra.update(cx, |nimbra, cx| {
+        same(nimbra);
+        nimbra.close_group(cx);
+        nimbra.append_page(Vec::new(), cx);
+        same(nimbra);
+    });
+}
+
 #[test]
 fn under_unread_only_unread_older_mail_is_looked_for() {
     let fake = long("me@example.com", "m");

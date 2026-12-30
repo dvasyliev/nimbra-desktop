@@ -5528,10 +5528,7 @@ impl Nimbra {
         if self.mails.iter().any(|mail| mail.beyond) {
             let mut list = self.listed();
             list.extend(fresh);
-            // A page changes nothing in the mail kept for the groups: not read again for it.
-            let due = self.groups_due;
-            self.install(list, cx);
-            self.groups_due = due;
+            self.put_on_screen(list, false, cx);
             return;
         }
         self.done.extend(std::iter::repeat_n(false, fresh.len()));

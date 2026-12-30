@@ -583,9 +583,7 @@ impl Nimbra {
                 let same = as_listed(before.unwrap_or_default()).eq(as_listed(&mails));
                 this.group_mail.insert(view, mails);
                 if !same && this.mailbox == view && this.status == Status::Ready {
-                    let due = this.groups_due;
-                    this.install(this.listed(), cx);
-                    this.groups_due = due;
+                    this.put_on_screen(this.listed(), false, cx);
                 }
             })
             .ok();
