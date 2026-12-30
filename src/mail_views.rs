@@ -164,8 +164,8 @@ pub enum Event {
     Height(u64, f32),
     /// Where in that view's email the first word a search found is, in points.
     Found(u64, f32),
-    /// A picture of that view's email, read, at the width and height it was taken at.
-    Snapshot(u64, Option<Arc<RenderImage>>, f32, f32),
+    /// A picture of that view's email, read, and what it covered when taken.
+    Snapshot(u64, Option<Arc<RenderImage>>, Capture),
     /// The process drawing that view's page has gone: it is blank until made again.
     Ended(u64),
     /// The reader asked for that view's email again (`Slot::retry`).
@@ -200,8 +200,42 @@ pub struct Peek {
 /// A picture of an email as drawn, and the size it was drawn at (`Slot::snapshot`).
 struct Snapshot {
     image: Arc<RenderImage>,
+    area: Capture,
+}
+
+/// The layout when a picture was requested. A tall Windows email is seen through a
+/// shorter view, so the picture starts partway down it and is only as tall as the view.
+#[derive(Clone, Copy)]
+pub struct Capture {
     width: f32,
     height: f32,
+    top: f32,
+    version: u64,
+}
+
+impl Capture {
+    #[cfg(target_os = "windows")]
+    fn shown(self) -> f32 {
+        self.height.min(crate::webview::TALLEST_PICTURE)
+    }
+
+    fn same_page(self, now: Self) -> bool {
+        self.version == now.version
+            && (self.width - now.width).abs() <= 0.5
+            && (self.height - now.height).abs() <= 0.5
+    }
+
+    fn current(self, now: Self) -> bool {
+        self.same_page(now) && self.top == now.top
+    }
+
+    #[cfg(target_os = "windows")]
+    fn covers(self, width: f32, top: f32, bottom: f32) -> bool {
+        (self.width - width).abs() <= 0.5
+            && top < bottom
+            && top >= self.top - 0.01
+            && bottom <= self.top + self.shown() + 0.01
+    }
 }
 
 /// The record a window's first look is kept in, in the account's store (`Kept`).
@@ -300,10 +334,12 @@ pub struct Slot {
     loaded: Cell<bool>,
     /// When its height last changed: a picture is taken once it holds still.
     steady_since: Cell<std::time::Instant>,
-    /// A picture of it is on its way.
+    /// A picture of it is scheduled or on its way.
     snapping: Cell<bool>,
     /// The picture the app draws in its place while things move (`take_snapshots`).
     snapshot: std::cell::RefCell<Option<Snapshot>>,
+    /// A capture may finish after the page changed, even to one of exactly the same size.
+    picture_version: Cell<u64>,
     /// Last time's picture of it, drawn in its place until it has loaded (`FirstLook`):
     /// the picture, the width it was taken at and how much of the email it shows.
     first_look: std::cell::RefCell<Option<(Arc<RenderImage>, f32, f32)>>,
@@ -312,7 +348,7 @@ pub struct Slot {
     first_under: Cell<Option<std::time::Instant>>,
     /// Its view is clear, last time's picture showing in its place (`hold_view`).
     held: Cell<bool>,
-    /// How many frames in a row its picture has been drawn in its place (`stand_in`).
+    /// How many frames in a row its picture has been drawn under the view (`picture_ready`).
     standing: Cell<u32>,
     /// When to ask for its height once more after its width changed (`measure_again`).
     again: Cell<Option<std::time::Instant>>,
@@ -378,8 +414,28 @@ impl Slot {
         self.height.get()
     }
 
+    /// What its page shows changed at the same size (a selection, a ringed link): on Windows,
+    /// where the picture is what scrolls, another is taken.
+    fn look_changed(&self) {
+        if cfg!(target_os = "windows") {
+            self.drop_snapshot();
+            self.steady_since.set(std::time::Instant::now());
+        }
+    }
+
+    /// Whether it is on screen or a few screens away, where it was last placed.
+    fn is_near(&self) -> bool {
+        const NEAR: f32 = 4000.;
+        self.last
+            .get()
+            .is_some_and(|(full, _)| full.1 < NEAR && full.1 + full.3 > -NEAR)
+    }
+
     /// Lets its picture go.
     fn drop_snapshot(&self) {
+        self.picture_version
+            .set(self.picture_version.get().wrapping_add(1));
+        self.standing.set(0);
         if let Some(old) = self.snapshot.borrow_mut().take() {
             self.dropped.borrow_mut().push(old.image);
         }
@@ -429,13 +485,9 @@ impl Slot {
         hold
     }
 
-    /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
-    /// whether its view is to step aside. Not in the first frames: the view leaves the
-    /// screen at once, while the frame with the picture shows a frame or two later
-    /// (`SHOWN_AFTER`), and between them the email was blank. Until then the view stays,
-    /// where the picture will be.
-    pub fn stand_in(&self, drawing: bool) -> bool {
-        /// The frames the app's drawing takes to reach the screen, at most.
+    /// Whether the view can step aside if the email moves. The view leaves the screen
+    /// at once, while a new picture underneath can take a frame or two to show.
+    pub fn picture_ready(&self, drawing: bool) -> bool {
         const SHOWN_AFTER: u32 = 2;
         let frames = if drawing {
             self.standing.get().saturating_add(1)
@@ -478,13 +530,68 @@ impl Slot {
         }
     }
 
+    fn capture(&self) -> Capture {
+        Capture {
+            width: self.width.get(),
+            height: self.height.get(),
+            #[cfg(target_os = "windows")]
+            top: self.view.anchor(),
+            #[cfg(not(target_os = "windows"))]
+            top: 0.,
+            version: self.picture_version.get(),
+        }
+    }
+
     /// The picture of the email as it is drawn now (its size unchanged since), if any.
     pub fn snapshot(&self) -> Option<Arc<RenderImage>> {
         let snapshot = self.snapshot.borrow();
         let snapshot = snapshot.as_ref()?;
-        ((snapshot.width - self.width.get()).abs() <= 0.5
-            && (snapshot.height - self.height.get()).abs() <= 0.5)
+        snapshot
+            .area
+            .current(self.capture())
             .then(|| snapshot.image.clone())
+    }
+
+    /// On Windows keep the picture behind the view even at rest. A neighbouring
+    /// section can keep covering the scroll while the live page moves on underneath.
+    #[cfg(target_os = "windows")]
+    pub fn paint_snapshot(
+        &self,
+        bounds: gpui::Bounds<gpui::Pixels>,
+        window: &mut gpui::Window,
+    ) -> bool {
+        let snapshot = self.snapshot.borrow();
+        let Some(snapshot) = snapshot.as_ref() else {
+            return false;
+        };
+        let area = snapshot.area;
+        let clip = window.content_mask().bounds.intersect(&bounds);
+        let top = f32::from(clip.top() - bounds.top());
+        let bottom = f32::from(clip.bottom() - bounds.top());
+        if !area.same_page(self.capture())
+            || clip.size.width <= gpui::px(0.)
+            || top >= bottom
+            || top >= area.top + area.shown()
+            || bottom <= area.top
+        {
+            return false;
+        }
+        // Keep even a partial overlap underneath, but only a complete picture
+        // successfully drawn can replace the live view.
+        let mut image = bounds;
+        image.origin.y += gpui::px(area.top);
+        image.size.height = gpui::px(area.shown());
+        window
+            .paint_image(
+                image,
+                image,
+                Default::default(),
+                snapshot.image.clone(),
+                0,
+                false,
+            )
+            .is_ok()
+            && area.covers(bounds.size.width.into(), top, bottom)
     }
 
     /// Its page is still loading or being measured, for a while at most: one that never
@@ -526,8 +633,34 @@ impl Slot {
 
     /// Puts the email at `full` (window points), shown inside `clip`. A new width asks for
     /// its height again.
-    pub fn place(&self, full: (f32, f32, f32, f32), clip: (f32, f32, f32, f32)) {
-        self.view.place(full, clip);
+    pub fn place(
+        &self,
+        full: crate::webview::Bounds,
+        clip: crate::webview::Bounds,
+        aside: bool,
+        _window: &gpui::Window,
+    ) {
+        #[cfg(target_os = "windows")]
+        {
+            let previous = self.view.anchor();
+            self.view.place(full, clip, aside);
+            if previous != self.view.anchor() {
+                // Give WebView2 time to paint the new section before taking its picture.
+                self.steady_since.set(std::time::Instant::now());
+                // This placement can be the last frame of a jump. Check again
+                // now that take_snapshots can see the new anchor.
+                _window.on_next_frame(|window, _| window.refresh());
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        self.view.place(
+            full,
+            if aside {
+                (full.0, full.1, 0., 0.)
+            } else {
+                clip
+            },
+        );
         self.last.set(Some((full, clip)));
         self.placed.set(true);
         self.column.set(full.2);
@@ -595,6 +728,7 @@ impl Slot {
     /// Rings its link `index` (`PageLink::index`) for the keyboard, in `color`, or none.
     pub fn mark_link(&self, index: Option<usize>, color: (u8, u8, u8)) {
         if self.marked.replace(index) != index {
+            self.look_changed();
             self.view
                 .run_script(&crate::webview::mark_link(index, color), |_| {});
         }
@@ -765,11 +899,18 @@ impl Drop for Slot {
 /// shrunk to.
 fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
     let read = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT).ok()?;
-    let wanted = width.round().max(1.) as u32;
+    let mut wanted = width.round().max(1.) as u32;
+    // The actual pixels can differ from the layout at a fractional display scale.
+    if cfg!(target_os = "windows") {
+        let limit = (MOST_PIXELS * read.width() as f32 / read.height() as f32).sqrt();
+        wanted = wanted.min(limit.floor().max(1.) as u32);
+    }
     let read = if read.width() > wanted {
         let height = (read.height() as f32 * wanted as f32 / read.width() as f32)
             .round()
             .max(1.) as u32;
+        #[cfg(target_os = "windows")]
+        let height = height.min((MOST_PIXELS as u32 / wanted).max(1));
         // In whole pixels, with no buffer of floats the size of the picture beside it.
         read.thumbnail_exact(wanted, height)
     } else {
@@ -975,6 +1116,7 @@ impl MailViews {
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
+                        picture_version: Cell::new(0),
                         first_look: std::cell::RefCell::new(None),
                         first_under: Cell::new(None),
                         held: Cell::new(false),
@@ -1045,6 +1187,7 @@ impl MailViews {
             slot.view.set_zoom(zoom);
             // Measured at another zoom (or kept while the zoom changed): measured again.
             if (slot.zoom.replace(zoom) - zoom).abs() > f32::EPSILON {
+                slot.drop_snapshot();
                 slot.measure();
             }
             if open {
@@ -1237,6 +1380,9 @@ impl MailViews {
             // its own to let go of: `Nimbra::clear_reader_selection`.)
             Event::Pressed(id) => {
                 self.pressed = Some(id);
+                if let Some(slot) = self.slots.values().find(|s| s.id == id) {
+                    slot.look_changed();
+                }
                 true
             }
             Event::Rested => {
@@ -1247,12 +1393,17 @@ impl MailViews {
                 false
             }
             Event::Loaded(id) => {
+                // The hidden ones that waited for it are made at the next frame (`sync`).
+                let mut draw = std::mem::take(&mut self.deferred);
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
                     slot.loaded.set(true);
+                    slot.look_changed();
                     slot.measure();
+                    // Its text may already have been measured. Even if its height stays
+                    // the same, Windows needs a frame to arrange its scroll picture.
+                    draw |= crate::webview::moves_ahead_while_scrolling() && slot.open.get();
                 }
-                // The hidden ones that waited for it are made at the next frame (`sync`).
-                std::mem::take(&mut self.deferred)
+                draw
             }
             Event::Ended(id) => {
                 let Some(key) = self.key_of(id) else {
@@ -1288,19 +1439,22 @@ impl MailViews {
                 self.forget(&key);
                 true
             }
-            Event::Snapshot(id, picture, width, height) => {
+            Event::Snapshot(id, picture, area) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
                 };
                 slot.snapping.set(false);
+                if !area.current(slot.capture()) {
+                    // Try again for the new page, size or section.
+                    return slot.open.get() && self.shown;
+                }
                 let Some(picture) = picture else {
                     return false;
                 };
                 slot.drop_snapshot();
                 *slot.snapshot.borrow_mut() = Some(Snapshot {
                     image: picture,
-                    width,
-                    height,
+                    area: slot.capture(),
                 });
                 true
             }
@@ -1412,30 +1566,56 @@ impl MailViews {
     }
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
-    /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of emails too large to keep; at
-    /// the screen's `scale` when the picture fits, else one pixel per point
-    /// (`picture_scale`).
-    pub fn take_snapshots(&self, moving: bool, scale: f32) {
+    /// one of the section now in view. The app draws it in the email's place while
+    /// things move (`reading::email_frame`).
+    pub fn take_snapshots<T: 'static>(&self, moving: bool, scale: f32, cx: &gpui::Context<T>) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
         if moving || !self.shown {
             return;
         }
         for slot in self.slots.values() {
-            let (width, height) = (slot.width.get(), slot.height.get());
+            // On Windows long emails have pictures too: only those a scroll can soon reach,
+            // or a conversation of many would keep some 24 MB for each.
+            if cfg!(target_os = "windows") && !slot.is_near() {
+                if slot.snapshot.borrow().is_some() {
+                    slot.drop_snapshot();
+                }
+                continue;
+            }
+            let area = slot.capture();
             if !slot.open.get()
                 || !slot.placed.get()
                 || !slot.loaded.get()
                 || slot.snapping.get()
-                || height <= 0.
-                || slot.steady_since.get().elapsed() < STEADY
+                || area.height <= 0.
+                || area.width <= 0.
                 || slot.snapshot().is_some()
             {
                 continue;
             }
-            let Some(per_point) = picture_scale(width, height, scale) else {
+            let Some(per_point) = picture_scale(area.width, area.height, scale) else {
                 continue;
             };
+            if let Some(wait) = STEADY.checked_sub(slot.steady_since.get().elapsed()) {
+                // An idle window may not draw again until the first wheel step. Wake
+                // it once to check the size and take the picture before that happens.
+                if crate::webview::moves_ahead_while_scrolling() {
+                    slot.snapping.set(true);
+                    let slot = Rc::downgrade(slot);
+                    let timer = cx.background_executor().timer(wait);
+                    cx.spawn(async move |this, cx| {
+                        timer.await;
+                        if let Some(slot) = slot.upgrade() {
+                            slot.snapping.set(false);
+                            if slot.open.get() {
+                                this.update(cx, |_, cx| cx.notify()).ok();
+                            }
+                        }
+                    })
+                    .detach();
+                }
+                continue;
+            }
             slot.snapping.set(true);
             let (id, tell) = (slot.id, slot.tell.clone());
             slot.view.snapshot(per_point, move |bytes| {
@@ -1443,11 +1623,11 @@ impl MailViews {
                 std::thread::spawn(move || {
                     let image = bytes
                         .as_deref()
-                        .and_then(|bytes| picture(bytes, width * per_point));
+                        .and_then(|bytes| picture(bytes, area.width * per_point));
                     // The full-size picture it was read from is let go: tens of megabytes.
                     drop(bytes);
                     crate::memory::settle();
-                    let _ = tell.unbounded_send(Event::Snapshot(id, image, width, height));
+                    let _ = tell.unbounded_send(Event::Snapshot(id, image, area));
                 });
             });
         }
@@ -1712,17 +1892,20 @@ pub fn history_key(key: &str) -> String {
     format!("{key} history")
 }
 
-/// The pixels per point a picture of an email `width` by `height` points is taken at, or
-/// `None` for none: no taller than the platform's view can picture
-/// (`webview::TALLEST_PICTURE`), and some 24 MB at most (a newsletter of about 8000
-/// points at one pixel per point, where a platform pictures long emails). At the
-/// screen's `scale` when that fits, so the text is as sharp while it moves as at rest;
-/// else at one pixel per point, softer. A larger one moves itself.
+/// About 24 MB for a decoded picture.
+const MOST_PIXELS: f32 = 6_000_000.;
+
+/// Prefer the screen's scale, then one pixel per point. WebView2 captures only the
+/// section in its view, at the most pixels the same budget has for it.
 fn picture_scale(width: f32, height: f32, scale: f32) -> Option<f32> {
-    const MOST_PIXELS: f32 = 6_000_000.;
+    #[cfg(target_os = "windows")]
+    let height = height.min(crate::webview::TALLEST_PICTURE);
     let scale = scale.max(1.);
     let pixels = width * height;
-    if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
+    if cfg!(target_os = "windows") {
+        // As sharp as the budget allows: long emails scroll as their pictures too.
+        Some(scale.min((MOST_PIXELS / pixels).sqrt()))
+    } else if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
         None
     } else if pixels * scale * scale <= MOST_PIXELS {
         Some(scale)
@@ -1827,11 +2010,48 @@ mod tests {
     fn pictures_are_kept_within_the_platforms_limit_and_memory() {
         let tallest = crate::webview::TALLEST_PICTURE;
         assert!(picture_scale(300., tallest, 1.).is_some());
-        assert_eq!(picture_scale(300., tallest + 1., 2.), None);
-        // Some 24 MB at most, however tall the platform pictures: a very wide pane's
-        // email is left out at a height a narrower one's is taken at.
         assert!(picture_scale(760., 1500., 1.).is_some());
-        assert_eq!(picture_scale(4100., 1500., 2.), None);
+        if cfg!(target_os = "windows") {
+            // WebView2 captures the same number of rows however long the email is.
+            assert_eq!(picture_scale(300., tallest * 20., 2.), Some(2.));
+            let scale = picture_scale(3000., 50_000., 2.).unwrap();
+            assert!(scale > 0. && scale < 1.);
+            assert!(3000. * tallest * scale * scale <= MOST_PIXELS * 1.001);
+        } else {
+            assert_eq!(picture_scale(300., tallest + 1., 2.), None);
+            assert_eq!(picture_scale(4100., 1500., 2.), None);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_picture_must_cover_the_whole_visible_part_of_a_long_email() {
+        let middle = Capture {
+            width: 800.,
+            height: 12_000.,
+            top: 3200.,
+            version: 7,
+        };
+        assert!(middle.covers(800., 3200., 4100.));
+        assert!(middle.covers(800., 6300., 7200.));
+        assert!(!middle.covers(800., 3199., 4100.));
+        assert!(!middle.covers(800., 6300., 7201.));
+        assert!(!middle.covers(800., 7200., 7200.));
+        assert!(!middle.covers(900., 3200., 4100.));
+        let end = Capture {
+            top: 8000.,
+            ..middle
+        };
+        assert!(end.covers(800., 11_100., 12_000.));
+        assert!(!middle.current(end));
+        assert!(!middle.current(Capture {
+            version: 8,
+            ..middle
+        }));
+        assert!(!middle.current(Capture {
+            height: 9500.,
+            ..middle
+        }));
     }
 
     #[test]
@@ -1840,14 +2060,20 @@ mod tests {
         assert_eq!(picture_scale(1230., 1200., 2.), Some(2.));
         // Too large at 2x but within the budget at 1x: one pixel per point, as before
         // (no taller than any platform pictures).
-        assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        if cfg!(target_os = "windows") {
+            let scale = picture_scale(1230., 1300., 2.).unwrap();
+            assert!(scale > 1.9 && scale < 2., "{scale}");
+        } else {
+            assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        }
         // A 1x screen, or a scale below it, is one pixel per point.
         assert_eq!(picture_scale(760., 1000., 1.), Some(1.));
         assert_eq!(picture_scale(760., 1000., 0.), Some(1.));
         // Never more pixels than the budget.
         for (width, height) in [(1230., 1200.), (1230., 1300.), (300., 16384.)] {
             if let Some(scale) = picture_scale(width, height, 2.) {
-                assert!(width * height * scale * scale <= 6_000_000.);
+                let shown = height.min(crate::webview::TALLEST_PICTURE);
+                assert!(width * shown * scale * scale <= MOST_PIXELS * 1.001);
             }
         }
     }

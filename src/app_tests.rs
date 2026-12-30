@@ -4950,6 +4950,64 @@ fn space_with_no_split_opens_the_lit_first_unread_in_the_lists_place() {
 }
 
 #[test]
+fn the_mouses_back_and_forward_buttons_go_back_and_forward() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let press = |cx: &mut gpui::VisualTestContext, back: bool| {
+        let direction = if back {
+            gpui::NavigationDirection::Back
+        } else {
+            gpui::NavigationDirection::Forward
+        };
+        let (at, button) = (
+            gpui::point(px(600.), px(300.)),
+            MouseButton::Navigate(direction),
+        );
+        cx.simulate_mouse_down(at, button, gpui::Modifiers::none());
+        cx.simulate_mouse_up(at, button, gpui::Modifiers::none());
+    };
+    // Nothing open and nowhere to go: nothing opens, so nothing is read.
+    press(cx, true);
+    press(cx, false);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.reader_waits()),
+        "nothing opened"
+    );
+    // Beside the list: as ⌘[ and ⌘].
+    cx.simulate_keystrokes("j");
+    let first = nimbra.read_with(cx, |n, _| n.selected);
+    cx.simulate_keystrokes("j");
+    let next = nimbra.read_with(cx, |n, _| n.selected);
+    press(cx, true);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), first);
+    press(cx, false);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), next);
+    // No split: from the open conversation to the list, and forward into it again.
+    nimbra.update(cx, |n, cx| {
+        n.look.no_split = true;
+        n.show_list(false, cx);
+    });
+    cx.run_until_parked();
+    press(cx, true);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.list_fills()),
+        "back to the list"
+    );
+    press(cx, false);
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.list_fills(), "the conversation again");
+        assert_eq!(n.selected, next);
+    });
+    // On the list, Back goes nowhere, and Forward only into what Back left.
+    press(cx, true);
+    press(cx, true);
+    nimbra.read_with(cx, |n, _| assert!(n.list_fills() && n.selected == next));
+    nimbra.update(cx, |n, cx| n.show_list(true, cx));
+    press(cx, false);
+    assert!(nimbra.read_with(cx, |n, _| n.list_fills()));
+}
+
+#[test]
 fn space_with_nothing_open_and_nothing_unread_does_nothing() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = open(&mut app);

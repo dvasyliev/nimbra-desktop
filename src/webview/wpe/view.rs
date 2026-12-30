@@ -701,7 +701,12 @@ impl WpeView {
     fn listen(&self, hitbox: Hitbox, window: &mut Window) {
         let (s, over) = (self.shared.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || s.click_through.get() || !over.is_hovered(window) {
+            // The mouse's back and forward buttons are the app's (`mouse_back`).
+            if phase != DispatchPhase::Bubble
+                || s.click_through.get()
+                || !over.is_hovered(window)
+                || matches!(event.button, MouseButton::Navigate(_))
+            {
                 return;
             }
             if let Some(focus) = s.focus.borrow().as_ref() {
@@ -728,7 +733,10 @@ impl WpeView {
         let s = self.shared.clone();
         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
             let bit = button_bit(button(event.button));
-            if phase != DispatchPhase::Bubble || s.pressed.get() & bit == 0 {
+            if phase != DispatchPhase::Bubble
+                || s.pressed.get() & bit == 0
+                || matches!(event.button, MouseButton::Navigate(_))
+            {
                 return;
             }
             s.pressed.set(s.pressed.get() & !bit);

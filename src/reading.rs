@@ -1512,6 +1512,7 @@ impl Nimbra {
         self.mail_views.take_snapshots(
             self.folds_moving() || self.reader_scrolled.scrolling(),
             window.scale_factor(),
+            cx,
         );
     }
 
@@ -8533,11 +8534,6 @@ pub(super) fn email_frame(
     // While it opens, the web view keeps its full height and only that much shows.
     let (height, opening) = slot.shown_height();
     let full = slot.height();
-    // Its picture, under the web view. While the conversation moves (a message opening
-    // or folding), the web view steps aside and the picture moves with the app's own
-    // drawing, in step: the web view reaches the screen sooner than the app's frames, so
-    // it would run ahead of them. Only then is it drawn.
-    let picture = slot.snapshot();
     // Last time's picture of it, at launch, until it has loaded (`FirstLook`).
     let first = slot.first_look();
     let has_first = first.is_some();
@@ -8549,9 +8545,14 @@ pub(super) fn email_frame(
     // A picture let go is given back at the next frame: one comes, idle or not.
     let letting_go = slot.letting_go();
     let under = under.filter(|_| hold);
-    // Last time's picture is under the web view, in place from the start: the view is
-    // clear until its page paints over it, the same email at the same size.
-    let stand_in = !has_first && moving && picture.is_some();
+    // Windows paints the part covered by its picture in the canvas below.
+    let picture = if !cfg!(target_os = "windows") && !has_first && moving {
+        slot.snapshot()
+    } else {
+        None
+    };
+    #[cfg(not(target_os = "windows"))]
+    let drawing = picture.is_some();
     let frame = div()
         .ml(dp(-side))
         .mr(dp(-side))
@@ -8616,8 +8617,7 @@ pub(super) fn email_frame(
                         .right(px(-lead))
                         .child(gpui::img(picture).w_full().h(px(shown)))
                 }))
-                // Drawn only while it stands in: kept on the GPU otherwise, for nothing.
-                .children(picture.filter(|_| stand_in && !has_first).map(|picture| {
+                .children(picture.map(|picture| {
                     gpui::img(picture)
                         .absolute()
                         .top_0()
@@ -8630,7 +8630,9 @@ pub(super) fn email_frame(
                     // input through the place it is given here.
                     #[cfg(target_os = "linux")]
                     let (view, drawn) = (slot.view.clone(), slot.view.clone());
-                    let place = move |bounds: gpui::Bounds<gpui::Pixels>, window: &mut Window| {
+                    let place = move |bounds: gpui::Bounds<gpui::Pixels>,
+                                      window: &mut Window,
+                                      _cx: &mut gpui::App| {
                         // Its window's scale, which follows the monitor it is on.
                         slot.view.set_scale(window.scale_factor());
                         if slot.measure_again() {
@@ -8641,36 +8643,24 @@ pub(super) fn email_frame(
                         if opening || has_under || letting_go || slot.waiting() {
                             window.request_animation_frame();
                         }
-                        // Its picture is drawn from this frame; the view steps aside
-                        // from the next (`Slot::stand_in`), which is asked for.
-                        let aside = slot.stand_in(stand_in);
-                        if stand_in && !aside {
+                        #[cfg(target_os = "windows")]
+                        let drawing = !has_first && slot.paint_snapshot(bounds, window);
+                        let ready = slot.picture_ready(drawing);
+                        if drawing && !ready {
                             window.request_animation_frame();
                         }
-                        if aside {
-                            // Out of sight while its picture stands in for it.
-                            let none = (
-                                f32::from(bounds.origin.x),
-                                f32::from(bounds.origin.y),
-                                0.,
-                                0.,
-                            );
-                            slot.place(
-                                (
-                                    f32::from(bounds.origin.x) + lead,
-                                    f32::from(bounds.origin.y),
-                                    f32::from(bounds.size.width),
-                                    full,
-                                ),
-                                none,
-                            );
-                            return;
-                        }
+                        #[cfg(target_os = "windows")]
+                        // One coming on screen has nothing there yet to blink: its picture
+                        // stands in from the first frame.
+                        let ready = ready || (drawing && !slot.view.showing());
+                        let aside = moving && ready;
                         // Under a message opening or folding: where the next frame has it.
                         let ahead = below
                             .as_ref()
                             .and_then(|b| b.get())
-                            .filter(|(bottom, _)| f32::from(bounds.origin.y) >= bottom - 1.)
+                            .filter(|(bottom, _)| {
+                                !aside && f32::from(bounds.origin.y) >= bottom - 1.
+                            })
                             .map_or(0., |(_, dy)| dy);
                         let bounds = gpui::Bounds {
                             origin: gpui::point(bounds.origin.x, bounds.origin.y + px(ahead)),
@@ -8678,28 +8668,39 @@ pub(super) fn email_frame(
                         };
                         // What of the pane is on screen, and of the email has opened.
                         let clip = window.content_mask().bounds.intersect(&bounds);
-                        slot.place(
-                            (
-                                f32::from(bounds.origin.x) + lead,
-                                f32::from(bounds.origin.y),
-                                f32::from(bounds.size.width),
-                                full,
-                            ),
-                            (
-                                f32::from(clip.origin.x) + lead,
-                                f32::from(clip.origin.y),
-                                f32::from(clip.size.width) - lead,
-                                f32::from(clip.size.height),
-                            ),
+                        let frame = (
+                            f32::from(bounds.origin.x) + lead,
+                            f32::from(bounds.origin.y),
+                            f32::from(bounds.size.width),
+                            full,
                         );
+                        let clip = (
+                            f32::from(clip.origin.x) + lead,
+                            f32::from(clip.origin.y),
+                            f32::from(clip.size.width) - lead,
+                            f32::from(clip.size.height),
+                        );
+                        // A fast drag can jump past the picture. Move the live child as
+                        // soon as GPUI submits this frame, not ahead of its header.
+                        #[cfg(target_os = "windows")]
+                        if moving && !aside && ahead == 0. && slot.view.showing() {
+                            window.defer(_cx, move |window, _| {
+                                slot.place(frame, clip, false, window)
+                            });
+                            return;
+                        }
+                        slot.place(frame, clip, aside, window);
                     };
                     gpui::canvas(
-                        move |bounds, window, _cx| {
-                            place(bounds, window);
+                        move |_bounds, _window, _cx| {
+                            #[cfg(not(target_os = "windows"))]
+                            place(_bounds, _window, _cx);
                             #[cfg(target_os = "linux")]
-                            return view.prepaint(bounds, window, _cx);
+                            return view.prepaint(_bounds, _window, _cx);
                         },
-                        move |_, _hitbox, _window, _cx| {
+                        move |_bounds, _hitbox, _window, _cx| {
+                            #[cfg(target_os = "windows")]
+                            place(_bounds, _window, _cx);
                             #[cfg(target_os = "linux")]
                             drawn.paint(_hitbox, _window, _cx);
                         },

@@ -5025,11 +5025,7 @@ impl Nimbra {
                 Some(MoreAction::ToggleOriginal) => {
                     match self.more_from.and_then(|h| h.downcast::<MessageWindow>()) {
                         Some(host) => cx.defer(move |cx| {
-                            host.update(cx, |host, _, cx| {
-                                host.original = !host.original;
-                                cx.notify();
-                            })
-                            .ok();
+                            host.update(cx, |host, _, cx| host.toggle_original(cx)).ok();
                         }),
                         None => self.toggle_original(cx),
                     }

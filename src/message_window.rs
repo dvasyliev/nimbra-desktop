@@ -253,6 +253,13 @@ impl MessageWindow {
         }
     }
 
+    pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
+        if self.mail(cx).has_html() {
+            self.original = !self.original;
+            cx.notify();
+        }
+    }
+
     /// The thread's copy in the app, when it still has it.
     fn found<'a>(&self, n: &'a Nimbra) -> Option<&'a Mail> {
         n.mails
@@ -741,8 +748,11 @@ impl Render for MessageWindow {
             // the pictures put off meanwhile.
             window.request_animation_frame();
         }
-        self.mail_views
-            .take_snapshots(moving || self.scrolled.scrolling(), window.scale_factor());
+        self.mail_views.take_snapshots(
+            moving || self.scrolled.scrolling(),
+            window.scale_factor(),
+            cx,
+        );
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -1189,6 +1199,7 @@ impl Render for MessageWindow {
                 "Mail"
             })
             .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             // Tab into the conversation and through it, as in the main window
             // (`reader_keys`); Esc on a stop gives the keys back to the window.
             .on_action(

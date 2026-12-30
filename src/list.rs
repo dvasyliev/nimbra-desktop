@@ -946,6 +946,7 @@ impl Nimbra {
     /// No split: the list across the window, or the open conversation in its place (at
     /// once: nothing slides). Beside the reading pane it does nothing.
     pub(super) fn show_list(&mut self, open: bool, cx: &mut Context<Self>) {
+        self.list_by_back = false;
         if self.no_split() && self.list_open != open {
             self.list_open = open;
             self.list_toggled = None;

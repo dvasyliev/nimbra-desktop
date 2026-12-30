@@ -28,7 +28,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
-| `⌘[` / `⌘]` | Back / forward through opened threads |
+| `⌘[` / `⌘]` | Back / forward through opened threads, as the mouse's side buttons do |
 
 ## Triage
 
@@ -49,7 +49,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `⌥T` | In the search panel: search Trash and Spam too, or leave them out again |
 | `⇧U` | Show only unread conversations, or all again (the list's **Unread** filter) |
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
-| `⇧V` | Switch between the reader view and the email's original formatting |
+| `⇧V` | Switch between the reader view and the email's original formatting in the reading pane or a separate message window. A new window starts in the view shown for that conversation |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
 | `⌥⌘J` | Ask about your mail: opens the panel beside it, or closes it (once writing help is set up in **Settings › AI**) |
 | `⇧⌘C` | Copy the address of the open thread's sender (when the newest message is yours, of the person you wrote to) |

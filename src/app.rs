@@ -2484,6 +2484,9 @@ pub struct Nimbra {
     /// The message list: shown or hidden, its width, and an in-progress resize
     /// (mouse x at the start, width at the start).
     list_open: bool,
+    /// No split: the mouse's back button left the open conversation for the list, so its
+    /// forward button opens it again (`mouse_forward`).
+    list_by_back: bool,
     list_width: f32,
     /// No split and row density (`list_look.rs`).
     look: crate::list_look::ListLook,
@@ -3353,6 +3356,7 @@ impl Nimbra {
             recent_moves: Vec::new(),
             dark: std::env::var("NIMBRA_THEME").as_deref() != Ok("light"),
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
+            list_by_back: false,
             list_width,
             look: {
                 let mut look = crate::list_look::load();
@@ -4650,7 +4654,14 @@ impl Nimbra {
             }
         }
         let owner = cx.entity();
-        let original = self.settings.original_view;
+        let original = if self
+            .open_mail()
+            .is_some_and(|open| self.thread_key(&open) == self.thread_key(&mail))
+        {
+            self.original
+        } else {
+            self.settings.original_view
+        };
         let offset = self.message_windows.len() as f32 * 24.;
         // Opened after this update: the new window reads the app as it draws.
         cx.defer(move |cx| {
@@ -5601,6 +5612,32 @@ impl Nimbra {
         }
         self.open_selected(cx);
         cx.notify();
+    }
+
+    /// The mouse's back button (and a Mac's swipe between pages): with no split, from the
+    /// open conversation to the list, as the reader's back arrow, and on the list nothing
+    /// (a conversation opened there would be read unseen); otherwise as the toolbar's
+    /// back arrow, and nothing when it is dimmed (never opening the top conversation).
+    fn mouse_back(&mut self, cx: &mut Context<Self>) {
+        if self.no_split() && !self.list_open && self.compose.is_none() && !self.palette {
+            self.show_list(true, cx);
+            self.list_by_back = true;
+        } else if !self.list_fills() && self.can_go_back() {
+            self.go_back(cx);
+        }
+    }
+
+    /// The mouse's forward button: with no split, back into the conversation the back
+    /// button left; otherwise as the toolbar's forward arrow, when it is not dimmed.
+    fn mouse_forward(&mut self, cx: &mut Context<Self>) {
+        if self.list_fills() {
+            if self.list_by_back && self.visible().contains(&self.selected) {
+                self.show_list(false, cx);
+                self.open_selected(cx);
+            }
+        } else if self.can_go_forward() {
+            self.go_forward(cx);
+        }
     }
 
     fn go_forward(&mut self, cx: &mut Context<Self>) {
@@ -7524,6 +7561,14 @@ impl Nimbra {
             .when(!self.modal_open(), |d| {
                 d.on_action(cx.listener(|this, _: &Back, _, cx| this.go_back(cx)))
                     .on_action(cx.listener(|this, _: &Forward, _, cx| this.go_forward(cx)))
+                    .on_mouse_down(
+                        MouseButton::Navigate(gpui::NavigationDirection::Back),
+                        cx.listener(|this, _, _, cx| this.mouse_back(cx)),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Navigate(gpui::NavigationDirection::Forward),
+                        cx.listener(|this, _, _, cx| this.mouse_forward(cx)),
+                    )
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))
