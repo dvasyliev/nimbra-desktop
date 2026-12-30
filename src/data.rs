@@ -913,7 +913,6 @@ fn sample_threads() -> Vec<Mail> {
                 "Two edge cases with focus rings in dark mode, otherwise solid.",
                 "8:47",
             );
-            m.thread = Some("5".into());
             m.unread = true;
             // Encrypted and signed with OpenPGP, by a key not verified yet.
             m.header = Header {
@@ -1121,6 +1120,7 @@ fn sample_threads() -> Vec<Mail> {
             );
             m.age = crate::when::Age::ThisWeek;
             m.labels = vec![SAMPLE_DRAFT_LABEL.into()];
+            m.thread = Some("2".into());
             m.participants = "Daniel and you · 2 messages".into();
             m.header = Header {
                 from: person("Luan Gjokaj", "luan@example.com"),
