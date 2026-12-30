@@ -470,6 +470,10 @@ impl Nimbra {
             self.aim_in_files(cx);
             return false;
         }
+        // Nothing listed under Unread: nothing to light, or to act on.
+        if self.unread_empty() {
+            return false;
+        }
         if self.aim_at_group() {
             cx.notify();
             return false;
@@ -1864,6 +1868,7 @@ impl Nimbra {
     pub(super) fn put_unread(&mut self, index: usize, unread: bool, cx: &mut Context<Self>) {
         if index == self.selected {
             self.keep_unread(unread);
+            self.hold_open();
         }
         let change = if unread {
             mail::Change::MarkUnread
@@ -2362,7 +2367,10 @@ impl Nimbra {
     pub(super) fn after_removed(&mut self, cx: &mut Context<Self>) {
         // Only groups are left, and nothing of a group opens by itself. Nor does anything
         // when the one done had no row in the list: none takes its place.
-        if self.done.get(self.selected) == Some(&true) && self.any_visible() {
+        if self.look.group_by_sender
+            && self.done.get(self.selected) == Some(&true)
+            && self.any_visible()
+        {
             let off = self.off_the_list();
             self.leave_gone_group();
             self.select_first();
@@ -2995,28 +3003,101 @@ impl Nimbra {
         self.mails[index].starred = starred;
     }
 
-    /// Unread showed nothing (the open thread, read already, left out) and unread mail has
-    /// come in: the first of it opens, as if Unread had opened it, so back in All the
-    /// thread from before is open again.
-    pub(super) fn open_new_unread(&mut self, cx: &mut Context<Self>) {
-        if !self.unread_only || self.unread_left_out.is_none() {
+    /// Under Unread, the open thread stays listed once it is read (`unread_held`).
+    fn hold_open(&mut self) {
+        if self.unread_only && !self.aimless() {
+            self.unread_held = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        }
+    }
+
+    /// Unread picked, and nothing unread listed or looked for further down: the list says so
+    /// under its filters. Not where every thread was cleared (Inbox zero, an empty mailbox).
+    pub(super) fn unread_empty(&self) -> bool {
+        self.unread_only
+            && matches!(self.status, Status::Demo | Status::Ready)
+            && !self.in_files()
+            && !self.all_cleared()
+            && !self.any_listed()
+            && !self.seeking_unread()
+    }
+
+    /// Whether the list has a row, or an open group may get one from its older mail.
+    fn any_listed(&self) -> bool {
+        match self.open_group {
+            Some(_) => self.more_older() || !self.shown_rows().is_empty(),
+            None => self.any_visible(),
+        }
+    }
+
+    /// Unread kept in step with what is unread, before each frame. Unread mail that comes in
+    /// is selected, as if Unread had opened it, so back in All the thread from before is open
+    /// again. With nothing left, nothing stays open (`rest_unread`).
+    pub(super) fn settle_unread(&mut self, cx: &mut Context<Self>) {
+        if !self.unread_only {
             return;
         }
+        if self.mails.get(self.selected).is_some_and(|m| m.unread) {
+            self.hold_open();
+        }
+        // The last one, read and then left: no longer listed.
+        if self.unread_held.is_some() && self.aimless() && self.unread_listed() == 0 {
+            self.unread_held = None;
+        }
         let visible = self.visible();
+        if self.open_group.is_some() && self.unread_empty() {
+            self.rest_unread_soon(cx);
+            return;
+        }
+        if visible.iter().any(|&i| self.mails[i].unread) {
+            self.unread_in = Some((self.account_id.clone(), self.mailbox));
+        }
         if visible.contains(&self.selected) {
             return;
         }
-        let Some(&first) = self.own_rows().first() else {
-            return;
-        };
-        self.selected = first;
-        let picked = self.thread_key(&self.mails[first]);
-        if let Some((_, was)) = &mut self.unread_return
-            && was.is_none()
-        {
-            *was = Some(picked);
+        // Nothing of a group is selected by itself.
+        if let Some(&first) = self.own_rows().first() {
+            self.selected = first;
+            let picked = self.thread_key(&self.mails[first]);
+            if let Some((_, was)) = &mut self.unread_return
+                && was.is_none()
+            {
+                *was = Some(picked);
+            }
+            self.load_selected(cx);
+        } else if self.unread_empty() {
+            self.rest_unread_soon(cx);
         }
-        self.load_selected(cx);
+    }
+
+    /// `rest_unread`, not while drawing: the panes are drawn anew for it.
+    fn rest_unread_soon(&self, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| this.rest_unread(cx)).ok();
+        });
+    }
+
+    /// Nothing is unread: Unread stays, with nothing open or picked for a key to act on by
+    /// accident. In a mailbox only just shown, or where the unread that the count told of
+    /// was not found (`seeking_unread`), it goes back to All, where the mail is. So it does
+    /// in an open group, whose mailbox may have unread mail yet.
+    fn rest_unread(&mut self, cx: &mut Context<Self>) {
+        if !self.unread_empty() {
+            return;
+        }
+        let here = (self.account_id.clone(), self.mailbox);
+        if self.open_group.is_some() || self.unread_in.as_ref() != Some(&here) {
+            self.set_unread_only(false, cx);
+        } else if !self.reader_idle || self.list_cursor || !self.picked.is_empty() {
+            self.unread_idled
+                .get_or_insert((self.reader_idle, self.list_cursor));
+            self.picked.clear();
+            self.pick_end = None;
+            self.reader_idle = true;
+            self.list_cursor = false;
+            self.show_list(true, cx);
+            cx.notify();
+        }
     }
 
     pub(super) fn set_unread_only(&mut self, unread_only: bool, cx: &mut Context<Self>) {
@@ -3027,13 +3108,13 @@ impl Nimbra {
         }
         let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
         if switched && unread_only {
-            // A thread read already is not unread: it is not listed there, and with nothing
-            // unread nothing is open (the "Nothing unread" screen).
-            self.unread_left_out = self
-                .mails
-                .get(self.selected)
-                .filter(|m| !m.unread)
-                .map(|m| self.thread_key(m));
+            // A thread read already is not unread: it is not listed there.
+            self.unread_held = None;
+            self.unread_idled = None;
+            // Picked with nothing unread, it stays. With a count that says there is some,
+            // only once some is listed.
+            self.unread_in =
+                (self.unread_shown() == 0).then(|| (self.account_id.clone(), self.mailbox));
         }
         self.unread_only = unread_only;
         let nothing = self.shown_rows().is_empty();
@@ -3052,7 +3133,7 @@ impl Nimbra {
                 (before, picked)
             });
         } else if switched {
-            self.unread_left_out = None;
+            let idled = self.unread_idled.take();
             // Back in All: the thread that was open before Unread, unless another was
             // opened there.
             if let Some((before, picked)) = self.unread_return.take()
@@ -3062,6 +3143,10 @@ impl Nimbra {
                 && self.visible().contains(&index)
             {
                 self.selected = index;
+                if let Some((idle, cursor)) = idled {
+                    self.reader_idle = idle;
+                    self.list_cursor = cursor;
+                }
             }
         }
         self.load_selected(cx);

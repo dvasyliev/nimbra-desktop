@@ -362,17 +362,13 @@ impl Nimbra {
         }
     }
 
-    /// The list's Unread filter on, or off again; on only with something unread, as its tab.
+    /// The list's Unread filter on, or off again.
     pub(super) fn toggle_unread_only(&mut self, cx: &mut Context<Self>) {
         // Drafts has no such tab.
         if self.subscriptions.is_open() || self.in_drafts() {
             return;
         }
-        if self.unread_only {
-            self.set_unread_only(false, cx);
-        } else if self.unread_here() > 0 {
-            self.set_unread_only(true, cx);
-        }
+        self.set_unread_only(!self.unread_only, cx);
     }
 
     /// The section of a mailbox's row in the sidebar ("split" or "mailbox").

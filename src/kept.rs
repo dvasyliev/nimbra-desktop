@@ -491,6 +491,9 @@ fn at_work(fills: &[(String, mailstore::Progress)]) -> usize {
     fills.iter().filter(|(_, p)| works(p)).count()
 }
 
+/// How often the groups' mail is read again while older mail is downloaded.
+const GROUPS_READ_EVERY: Duration = Duration::from_secs(5);
+
 /// How long a fill is paused, or one of its steps runs, before the log says so.
 const FILL_HELD_SAID: Duration = Duration::from_secs(120);
 /// How often the log says how far a fill under way has come (or that it has not moved),
@@ -905,6 +908,17 @@ impl Nimbra {
         }
         if now != self.fills_drawn {
             self.fills_drawn = now;
+            self.groups_behind = true;
+            cx.notify();
+        }
+        // The groups' mail takes a while to read in a large mailbox: now and then as the
+        // download goes on, and once it is over.
+        let lately = |read: Instant| read.elapsed() < GROUPS_READ_EVERY;
+        if self.groups_behind
+            && (self.downloading().is_none() || !self.groups_filled.is_some_and(lately))
+        {
+            self.groups_behind = false;
+            self.groups_filled = Some(Instant::now());
             self.groups_due = true;
             cx.notify();
         }

@@ -28,12 +28,11 @@ impl GroupAsk {
 
     /// The same before they are deleted for good.
     pub(super) fn said_forever(&self) -> SharedString {
-        let older = self.more.then(|| t!("list-group-ask-older"));
-        let lines: Vec<_> = older
-            .into_iter()
-            .chain([t!("app-delete-forever-body")])
-            .collect();
-        lines.join(" ").into()
+        let forever = t!("app-delete-forever-body");
+        match self.said() {
+            said if said.is_empty() => forever,
+            said => format!("{said} {forever}").into(),
+        }
     }
 }
 
@@ -186,8 +185,13 @@ impl Nimbra {
         }
     }
 
-    /// After `rows` came back into the list: a group's do not open. Whether they are one.
+    /// After `rows` came back into the list: a group's do not open, nor do those that are
+    /// not in the group open now. Whether none of them is to open.
     pub(super) fn group_came_back(&mut self, rows: &[usize]) -> bool {
+        if self.open_group.is_some() {
+            let shown = self.shown_rows();
+            return !rows.iter().any(|i| shown.contains(i));
+        }
         let groups = self.sender_groups_in(&self.shown_rows());
         let grouped: HashSet<usize> = groups.iter().flat_map(|g| g.rows.clone()).collect();
         let group = rows.len() > 1 && rows.iter().all(|i| grouped.contains(i));

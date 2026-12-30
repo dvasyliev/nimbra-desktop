@@ -61,6 +61,8 @@ list-new-message = Új üzenet
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Nincs olvasatlan itt: { $mailbox }
+list-empty-unread-line = Amit elolvasott, az is itt van még.
 list-empty-search-title = Nincs találat
 # { $query } is what was searched for.
 list-empty-search-line = Semmi sem felel meg ennek: „{ $query }”.

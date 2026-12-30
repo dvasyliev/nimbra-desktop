@@ -51,8 +51,10 @@ impl Nimbra {
             View::Label(index) => self.labels.get(index).map(|l| l.id.clone()),
             _ => None,
         };
+        let grouped = self.grouped_labels();
         change(&mut self.labels);
         nimbra_core::listing::sort_labels(&mut self.labels);
+        self.forget_moved_groups(grouped);
         // A list being fetched now may be from before this change (`refresh_labels`).
         self.labels_asked = None;
         // Label mailboxes in memory are kept by position, which may have moved.

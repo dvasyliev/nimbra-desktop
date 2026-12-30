@@ -18,6 +18,8 @@ pub struct PrimaryFlags {
     pub timestamp_ms: i64,
     pub has_attachments: Option<bool>,
     pub has_invite: Option<bool>,
+    /// The primary copy's own `Mail::beyond`.
+    pub beyond: bool,
 }
 
 /// A list row as the Mac draws it: the engine's `Row` (what is stored), with its avatar,
@@ -186,7 +188,10 @@ impl Mail {
                 timestamp_ms: mail.timestamp_ms,
                 has_attachments: mail.has_attachments,
                 has_invite: mail.has_invite,
+                beyond: mail.beyond,
             });
+            // The list has come to the row once it has to one of its copies.
+            mail.beyond = raw.beyond && grouped.duplicates.iter().all(|copy| copy.beyond);
             let time_changed = mail.timestamp_ms != grouped.timestamp_ms;
             mail.unread = grouped.unread;
             mail.starred = grouped.starred;
@@ -204,6 +209,7 @@ impl Mail {
             mail.starred = raw.starred;
             mail.has_attachments = raw.has_attachments;
             mail.has_invite = raw.has_invite;
+            mail.beyond = raw.beyond;
             mail.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 mail.refresh_time();
@@ -222,6 +228,7 @@ impl Mail {
             self.starred = raw.starred;
             self.has_attachments = raw.has_attachments;
             self.has_invite = raw.has_invite;
+            self.beyond = raw.beyond;
             self.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 self.refresh_time();
@@ -240,6 +247,13 @@ impl Mail {
         self.clone().into_raw_copies()
     }
 
+    /// `raw_copies`, without those the list has not come to itself (`beyond`).
+    pub fn loaded_copies(&self) -> Vec<Mail> {
+        let mut copies = self.raw_copies();
+        copies.retain(|copy| !copy.beyond);
+        copies
+    }
+
     /// The primary row's unmerged copy without any grouped duplicates.
     pub fn raw_primary(&self) -> Mail {
         let mut primary = self.clone();
@@ -250,6 +264,7 @@ impl Mail {
             primary.starred = raw.starred;
             primary.has_attachments = raw.has_attachments;
             primary.has_invite = raw.has_invite;
+            primary.beyond = raw.beyond;
             primary.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 primary.refresh_time();

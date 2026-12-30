@@ -3185,7 +3185,8 @@ impl Nimbra {
             .map(|account| self.target_labels(account))
             .unwrap_or_default();
         // A group's rows are not picked, and the sheet a new one is made in acts on those.
-        let new_label = offers_new_label(&account_labels) && !self.acts_on_group();
+        let new_label = offers_new_label(&account_labels)
+            && !self.menu_for.as_ref().is_some_and(|meant| meant.group);
         // On Proton Mail Bridge, and on an IMAP account that keeps tags, Label lists only
         // its labels or tags: one of its folders would move the mail, as Move to does.
         let tags_beside = targets_account

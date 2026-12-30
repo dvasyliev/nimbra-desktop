@@ -63,6 +63,8 @@ list-new-message = Mesaj nou
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Nimic necitit în { $mailbox }
+list-empty-unread-line = Ce ați citit este tot aici.
 list-empty-search-title = Niciun rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Nimic nu se potrivește cu „{ $query }”.

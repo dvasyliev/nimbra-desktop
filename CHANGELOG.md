@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### New
+
+- **Group mail by sender.** Turn it on in Settings › Appearance and the conversations with one person or service share one row, so a busy sender no longer fills your inbox. Open the row to see them all, with older ones loading as you scroll. Right-click it to mark the whole group as read, mark it done, move it or move it to Trash, with one Undo for all of it. It's off until you turn it on. Thanks, [dvasyliev](https://github.com/dvasyliev).
+
+### Changed
+
+- **Unread stays open when nothing is unread.** Clearing your last unread email no longer jumps back to All, where the next key could act on an email you had already read. The list says nothing is unread, with nothing selected, and new mail shows there as it comes. You can pick Unread at any time. Thanks, [kzssc](https://github.com/kzssc) and [tomav](https://github.com/tomav), for the idea.
+
 ### Fixed
 
 - **Black text pasted on a dark theme is readable.** Text copied from a web page, a document or an email kept its black or dark grey, which barely showed while you wrote, sometimes in a white box. It now shows in your theme's text color. The email is still sent with the text's own color.

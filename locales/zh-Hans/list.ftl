@@ -59,6 +59,8 @@ list-new-message = 新邮件
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = { $mailbox }中没有未读邮件
+list-empty-unread-line = 已读的邮件仍在这里。
 list-empty-search-title = 无结果
 # { $query } is what was searched for.
 list-empty-search-line = 没有与“{ $query }”匹配的内容。

@@ -59,6 +59,8 @@ list-new-message = 새로운 메시지
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = { $mailbox }에 읽지 않은 메일 없음
+list-empty-unread-line = 읽은 메일은 그대로 여기에 있습니다.
 list-empty-search-title = 결과 없음
 # { $query } is what was searched for.
 list-empty-search-line = “{ $query }”와(과) 일치하는 항목이 없습니다.

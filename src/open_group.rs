@@ -161,6 +161,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let name = self.open_group_name()?;
+        let count = self.open_group_count(shown);
         let hover = t.hover;
         Some(
             div()
@@ -201,6 +202,7 @@ impl Nimbra {
                         .id("group-title")
                         .role(gpui::Role::Heading)
                         .aria_label(name.clone())
+                        .aria_description(count.clone())
                         .flex_1()
                         .min_w(dp(0.))
                         .truncate()
@@ -209,11 +211,7 @@ impl Nimbra {
                         .text_color(t.text)
                         .child(name),
                 )
-                .child(
-                    meta(self.open_group_count(shown), t.text3)
-                        .flex_none()
-                        .whitespace_nowrap(),
-                ),
+                .child(meta(count, t.text3).flex_none().whitespace_nowrap()),
         )
     }
 }

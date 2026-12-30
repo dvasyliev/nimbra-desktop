@@ -61,6 +61,8 @@ list-new-message = Ny besked
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Intet ulæst i { $mailbox }
+list-empty-unread-line = Det, du har læst, er her stadig.
 list-empty-search-title = Ingen resultater
 # { $query } is what was searched for.
 list-empty-search-line = Intet matcher “{ $query }”.

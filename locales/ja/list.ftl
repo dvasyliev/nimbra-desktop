@@ -59,6 +59,8 @@ list-new-message = 新規メッセージ
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = { $mailbox }に未読はありません
+list-empty-unread-line = 既読のメールはここに残っています。
 list-empty-search-title = 結果なし
 # { $query } is what was searched for.
 list-empty-search-line = 「{ $query }」に一致するものはありません。

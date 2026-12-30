@@ -1573,3 +1573,110 @@ fn the_time_of_a_frame_of_20_000_conversations() {
     });
     frames("a group open", cx);
 }
+
+/// What was kept for the groups while conversations were on is not added to the messages.
+#[test]
+fn with_conversations_turned_off_a_group_is_its_messages_alone() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    fake.add_message("t", "ann", &["INBOX"], now - 3 * MINUTE);
+    fake.add_message("u", "ann", &["INBOX"], now - 2 * MINUTE);
+    fake.add_message("v", "bob", &["INBOX"], now - MINUTE);
+    for message in fake.messages.lock().unwrap().iter_mut() {
+        let address = message.sender_address.clone();
+        written_by(message, &[&address]);
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, true);
+    // Read for the groups as conversations, as they are after a while.
+    nimbra.update(cx, |nimbra, _| {
+        let mut kept = nimbra.listed();
+        kept.retain(|mail| mail.sender_address == "ann@example.com");
+        kept.iter_mut().for_each(|mail| mail.beyond = true);
+        assert_eq!(kept.len(), 2);
+        nimbra.group_mail.insert(View::Inbox, kept);
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.set_conversations(false, cx));
+    cx.run_until_parked();
+    let bob = mail::message_row_id("v", "bob");
+    assert_eq!(shown(&nimbra, cx), [bob.as_str(), "ann@example.com ×2"]);
+}
+
+/// Labels' mailboxes go by position: a label's groups are not another's once it moved.
+#[test]
+fn a_labels_kept_groups_go_when_another_label_takes_its_place() {
+    let fake = mixed();
+    let trips = mail::Label::new("Label_9", "Trips");
+    fake.labels.lock().unwrap().push(trips);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, true);
+    nimbra.update(cx, |nimbra, _| {
+        let at = nimbra.labels.iter().position(|l| l.id == "Label_9");
+        let trips = View::Label(at.expect("listed"));
+        nimbra.group_mail.insert(trips, nimbra.listed());
+        let before = nimbra.grouped_labels();
+        nimbra.forget_moved_groups(before.clone());
+        assert!(nimbra.group_mail.contains_key(&trips), "nothing moved");
+        nimbra.labels.insert(0, mail::Label::new("Label_1", "Art"));
+        nimbra.forget_moved_groups(before);
+        assert!(!nimbra.group_mail.contains_key(&trips));
+        assert!(nimbra.group_mail.contains_key(&View::Inbox));
+    });
+}
+
+/// What was done since the groups' mail was read is not in the group on the way back, from
+/// the first frame.
+#[test]
+fn a_conversation_done_in_a_group_is_not_in_it_on_the_way_back() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, true);
+    settle(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        let group = nimbra.sender_groups_in(&nimbra.visible())[0].clone();
+        assert!(nimbra.done_thread(*group.rows.last().unwrap(), cx));
+        nimbra.select_mailbox(View::Trash, cx);
+        nimbra.select_mailbox(View::Inbox, cx);
+    });
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×39");
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], "news@linear.app ×39");
+}
+
+/// A quick action that takes the open conversation away opens the next row, never one in a
+/// group.
+#[test]
+fn a_quick_action_moves_past_a_group_and_opens_nothing_of_it() {
+    let fake = inbox_of(
+        "me@example.com",
+        &[
+            ("ann", "ann@example.com"),
+            ("n1*", "news@linear.app"),
+            ("n2*", "news@linear.app"),
+            ("bob", "bob@example.com"),
+        ],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    group(&nimbra, cx, true);
+    open_the_top(cx);
+    let archive = crate::quick_actions::QuickAction {
+        id: "quick-1".into(),
+        name: "File".into(),
+        then: crate::quick_actions::Then::Archive,
+        ..Default::default()
+    };
+    let run = |cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |n, cx| n.run_quick(&archive, vec![n.selected], &[], cx));
+        cx.run_until_parked();
+    };
+    run(cx);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2", "[bob]"]);
+    run(cx);
+    assert_eq!(shown(&nimbra, cx), ["news@linear.app ×2"]);
+    assert_eq!(rows(&nimbra, cx), ["n1*", "n2*"], "none of it is read");
+}

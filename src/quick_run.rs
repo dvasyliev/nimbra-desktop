@@ -505,7 +505,10 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let from_inbox = self.leaves_inbox();
-        let visible = self.visible();
+        // Where to go once the open one leaves: never to one in a group (`row_after`).
+        let own: HashSet<usize> = self.own_rows().into_iter().collect();
+        let mut visible = self.shown_rows();
+        visible.retain(|row| own.contains(row) || *row == self.selected);
         self.put_quick_behind();
         let mut changed: Vec<Changed> = Vec::new();
         for (row, plan) in &plans {
@@ -783,13 +786,16 @@ impl Nimbra {
         let at = visible.iter().position(|row| *row == self.selected);
         let (before, after) = visible.split_at(at.unwrap_or(0));
         let stays = |row: &&usize| !leaving.contains(row);
-        self.selected = after
+        let next = after
             .iter()
             .find(stays)
-            .or_else(|| before.iter().rev().find(stays))
-            .copied()
-            .or_else(|| self.visible().first().copied())
-            .unwrap_or(0);
+            .or_else(|| before.iter().rev().find(stays));
+        match next {
+            Some(&next) => self.selected = next,
+            None => {
+                self.select_first();
+            }
+        }
         match aside {
             true => self.load_selected(cx),
             false => self.after_removed(cx),

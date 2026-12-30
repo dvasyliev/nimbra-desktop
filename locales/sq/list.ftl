@@ -61,6 +61,8 @@ list-new-message = Mesazh i ri
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Asgjë e palexuar te { $mailbox }
+list-empty-unread-line = Ato që keni lexuar janë ende këtu.
 list-empty-search-title = Asnjë rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Asgjë nuk përputhet me “{ $query }”.

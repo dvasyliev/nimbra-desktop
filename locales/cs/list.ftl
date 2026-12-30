@@ -65,6 +65,8 @@ list-new-message = Nová zpráva
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Ve schránce { $mailbox } není nic nepřečteného
+list-empty-unread-line = Přečtené zprávy tu pořád zůstávají.
 list-empty-search-title = Žádné výsledky
 # { $query } is what was searched for.
 list-empty-search-line = „{ $query }“ nic neodpovídá.

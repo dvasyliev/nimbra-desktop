@@ -350,7 +350,7 @@ impl Nimbra {
     /// fetched just now: it keeps loading (the skeleton) while it is asked again. A list
     /// with threads in it is not held: All inboxes with an account's next page still to
     /// come, as a large inbox always has, would keep its loading line on for minutes. Nor
-    /// is one whose mail Unread hides: that goes back to All (`leave_empty_unread`).
+    /// is one whose mail Unread hides: that says so itself (`unread_empty`).
     pub(super) fn holding_unlisted(&self) -> bool {
         !self.is_demo()
             && self.unlisted_tries < UNLISTED_TRIES

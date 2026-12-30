@@ -3,7 +3,7 @@
 
 use super::app_tests::{asked_of, launched_with, notice, open_the_top, queue_pill, rows};
 use super::sender_groups_tests::{
-    changed, check, deep, from, group, in_reader, inbox_of, mixed, popup, shown,
+    all_kept, changed, check, deep, from, group, in_reader, inbox_of, mixed, popup, settle, shown,
 };
 use super::*;
 use gpui::VisualTestContext;
@@ -220,6 +220,62 @@ fn one_undo_brings_the_whole_group_back() {
         assert_eq!(asked_of(&fake, "n1"), [change, back]);
         assert_eq!(asked_of(&fake, "n2"), [change, back]);
     }
+}
+
+#[test]
+fn a_group_is_trashed_whole_with_what_the_list_has_not_loaded() {
+    let fake = deep("me@example.com", "");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, true);
+    settle(cx);
+    let theirs: Vec<String> = std::iter::once(0)
+        .chain(161..200)
+        .map(|n| format!("news{n}"))
+        .collect();
+    choose(&nimbra, cx, RowAction::Trash);
+    let ask = asked(&nimbra, cx).expect("the question");
+    assert_eq!(ask.threads.len(), theirs.len());
+    yes(&nimbra, cx);
+    settle(cx);
+    for id in &theirs {
+        assert_eq!(asked_of(&fake, id), ["Trash"], "{id}");
+    }
+    for n in 1..=160 {
+        assert!(asked_of(&fake, &n.to_string()).is_empty(), "{n}");
+    }
+    undo(&nimbra, cx);
+    settle(cx);
+    for id in &theirs {
+        assert_eq!(asked_of(&fake, id), ["Trash", "Untrash"], "{id}");
+    }
+}
+
+#[test]
+fn a_group_of_two_accounts_goes_and_comes_back_in_both() {
+    let work = inbox_of(
+        "me@work.example",
+        &[("w1", NEWS), ("w2", "ann@example.com")],
+    );
+    let home = inbox_of(
+        "me@home.example",
+        &[("h1", NEWS), ("h2", "bob@example.com")],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+    group(&nimbra, cx, true);
+    go(&nimbra, cx, View::ALL_INBOXES);
+    choose(&nimbra, cx, RowAction::Trash);
+    yes(&nimbra, cx);
+    assert_eq!(asked_of(&work, "w1"), ["Trash"]);
+    assert_eq!(asked_of(&home, "h1"), ["Trash"]);
+    undo(&nimbra, cx);
+    for (fake, id, other) in [(&work, "w1", "w2"), (&home, "h1", "h2")] {
+        assert_eq!(asked_of(fake, id), ["Trash", "Untrash"]);
+        assert!(asked_of(fake, other).is_empty());
+    }
+    assert_eq!(rows(&nimbra, cx).len(), 4);
 }
 
 #[test]
@@ -453,4 +509,58 @@ fn no_swipe_drag_or_action_key_on_a_group() {
     for id in ["n1", "n2", "ann"] {
         assert!(asked_of(&fake, id).is_empty());
     }
+}
+
+/// With duplicate emails combined, each account's copy goes with the group, those the list
+/// has not loaded too.
+#[test]
+fn a_group_is_trashed_in_every_account_with_duplicates_combined() {
+    let accounts = ["me@work.example", "me@home.example"].map(|email| deep(email, ""));
+    for fake in &accounts {
+        for row in fake.threads.lock().unwrap().iter_mut() {
+            row.message_ids = vec![format!("<{}@example.com>", row.id)];
+        }
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &accounts);
+    all_kept(&nimbra, cx, &[View::Inbox]);
+    group(&nimbra, cx, true);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.set_deduplicate_mail(true, cx);
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    settle(cx);
+    assert_eq!(shown(&nimbra, cx)[0], format!("{NEWS} ×40"));
+    choose(&nimbra, cx, RowAction::Trash);
+    yes(&nimbra, cx);
+    settle(cx);
+    for fake in &accounts {
+        for id in ["news0", "news161", "news199"] {
+            assert_eq!(asked_of(fake, id), ["Trash"], "{id}");
+        }
+    }
+}
+
+/// Only a group's menu leaves out Create new: several picked conversations keep it.
+#[test]
+fn picked_conversations_can_still_go_to_a_new_label() {
+    let fake = mixed();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |n, cx| {
+        n.picked = [1, 3].into_iter().collect();
+        n.selected = 1;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| nimbra.update(cx, |n, cx| n.toggle_menu(Menu::Row(1), window, cx)));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let at = n.row_actions.iter().position(|a| *a == RowAction::MoveTo);
+        n.row_sub(at.expect("the menu offers it"), true, cx)
+    });
+    cx.run_until_parked();
+    let (_, places) = popup(&nimbra, cx).expect("the places beside it");
+    let new = t!("actions-menu-create-new").to_string();
+    assert!(places.contains(&new), "{places:?}");
 }

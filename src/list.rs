@@ -2028,47 +2028,16 @@ impl Nimbra {
     /// Unread picked with none of the unread listed yet, as the mailbox's count says there
     /// are: they are further down, so its pages are loaded until one comes. It ends when
     /// there are no more pages, one fails, or `SEEK_ROWS` are listed (a count can be behind):
-    /// then back to All (`leave_empty_unread`). An open group looks for its own (`more_older`).
+    /// then back to All (`rest_unread`). An open group looks for its own (`more_older`).
     pub(super) fn seeking_unread(&self) -> bool {
         self.unread_only
             && self.open_group.is_none()
             && !self.is_demo()
             && self.status == Status::Ready
             && self.more().is_some()
-            && self.mails.len() < SEEK_ROWS
+            && self.loaded_count() < SEEK_ROWS
             && !self.any_visible()
             && self.unread_shown() > 0
-    }
-
-    /// Unread picked with nothing unread left (read here, elsewhere, or none in the
-    /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
-    /// Not while the open thread, just read, is still listed (`shows`): the last unread one
-    /// opened stays where it is until it is left. In a mailbox just shown none is open
-    /// (`aimless`).
-    /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
-    /// to leave by, so it goes whatever the count says, unless more is being loaded to find
-    /// them (`seeking_unread`). Drawing can't switch it, so it is
-    /// switched right after.
-    fn leave_empty_unread(&self, listed_empty: bool, cx: &mut Context<Self>) {
-        if !self.unread_only || (!listed_empty && (self.status != Status::Ready || self.fetching()))
-        {
-            return;
-        }
-        let this = cx.entity().downgrade();
-        cx.defer(move |cx| {
-            this.update(cx, |this, cx| {
-                // An open group's unread mail may be further down.
-                let none = !this.more_older()
-                    && ((listed_empty && !this.seeking_unread())
-                        || (this.unread_here() == 0
-                            && !this.fetching()
-                            && (this.aimless() || this.shown_rows().is_empty())));
-                if this.unread_only && none {
-                    this.set_unread_only(false, cx);
-                }
-            })
-            .ok();
-        });
     }
 
     pub(super) fn list(
@@ -2078,9 +2047,6 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let unread = self.unread_here();
-        if unread == 0 {
-            self.leave_empty_unread(false, cx);
-        }
         // Words only a screen reader needs, looked up only while one listens.
         let listening = window.is_a11y_active();
         let files = self.in_files();
@@ -2094,10 +2060,8 @@ impl Nimbra {
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
         // fixed width, so the active look behind them can slide from one to the other (and
         // nothing shifts when it does).
-        // Nothing unread: the filter has no number, and can't be picked (picked already, it
-        // stays, and All goes back).
+        // Nothing unread: the filter has no number.
         let unread_text = (unread > 0).then(|| unread.to_string());
-        let unread_off = unread == 0 && !self.unread_only;
         let word = |label: &str| text_width(label, 13.5, crate::theme::SANS, cx);
         let (all_text, unread_word) = (t!("list-filter-all"), t!("list-filter-unread"));
         let worded = [
@@ -2141,40 +2105,30 @@ impl Nimbra {
         };
         let labels = fit.labels;
         let hover = t.hover;
-        let segment = |name: &str,
-                       label: &str,
-                       count: Option<(&str, Hsla)>,
-                       active: bool,
-                       off: bool,
-                       width: f32| {
-            let color = if active {
-                t.text
-            } else if off {
-                t.faint
-            } else {
-                t.text2
+        let segment =
+            |name: &str, label: &str, count: Option<(&str, Hsla)>, active: bool, width: f32| {
+                let color = if active { t.text } else { t.text2 };
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(6.))
+                    .w(dp(width))
+                    .h(dp(30.))
+                    .px(dp(9.))
+                    .rounded(dp(8.))
+                    .text_size(dp(13.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(color)
+                    .own_press()
+                    .when(!active, |d| d.hover(move |s| s.bg(hover)))
+                    .when(!labels, |d| d.justify_center())
+                    .child(icon(name, 16., color))
+                    .when(labels, |d| {
+                        d.child(label.to_string())
+                            .children(count.map(|(n, color)| mono(n.to_string(), color)))
+                    })
             };
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(dp(6.))
-                .w(dp(width))
-                .h(dp(30.))
-                .px(dp(9.))
-                .rounded(dp(8.))
-                .text_size(dp(13.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(color)
-                .own_press()
-                .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
-                .when(!labels, |d| d.justify_center())
-                .child(icon(name, 16., color))
-                .when(labels, |d| {
-                    d.child(label.to_string())
-                        .children(count.map(|(n, color)| mono(n.to_string(), color)))
-                })
-        };
         // As icons alone, each says what it is (and how many) when pointed at.
         let named = |label: &str, count: Option<&str>| match count {
             Some(n) => format!("{label} · {n}"),
@@ -2282,7 +2236,7 @@ impl Nimbra {
                     .when(drafts && !files, |d| {
                         let width = if labels { name_w } else { FILTER_ICON_W };
                         d.child(
-                            segment("draft", &name, None, true, false, width)
+                            segment("draft", &name, None, true, width)
                                 .id("list-name")
                                 .role(gpui::Role::Heading)
                                 .aria_level(1)
@@ -2302,27 +2256,18 @@ impl Nimbra {
                                 .gap(dp(2.))
                                 .child(pill)
                                 .child(
-                                    segment(
-                                        "inbox",
-                                        &all_text,
-                                        None,
-                                        !self.unread_only,
-                                        false,
-                                        widths[0],
-                                    )
-                                    .id("filter-all")
-                                    .role(gpui::Role::Tab)
-                                    .aria_label(all_text.clone())
-                                    .aria_selected(!self.unread_only)
-                                    .when(!labels, |d| {
-                                        d.tooltip(tip(t.dark, named(&all_text, None), ""))
-                                    })
-                                    .cursor_pointer()
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| {
+                                    segment("inbox", &all_text, None, !self.unread_only, widths[0])
+                                        .id("filter-all")
+                                        .role(gpui::Role::Tab)
+                                        .aria_label(all_text.clone())
+                                        .aria_selected(!self.unread_only)
+                                        .when(!labels, |d| {
+                                            d.tooltip(tip(t.dark, named(&all_text, None), ""))
+                                        })
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(|this, _, _, cx| {
                                             this.set_unread_only(false, cx)
-                                        }),
-                                    ),
+                                        })),
                                 )
                                 .child(
                                     segment(
@@ -2330,7 +2275,6 @@ impl Nimbra {
                                         &unread_word,
                                         unread_text.as_deref().map(|n| (n, t.faint)),
                                         self.unread_only,
-                                        unread_off,
                                         widths[1],
                                     )
                                     .id("filter-unread")
@@ -2338,8 +2282,6 @@ impl Nimbra {
                                     .aria_label(unread_word.clone())
                                     .when_some(unread_text.clone(), |d, n| d.aria_value(n))
                                     .aria_selected(self.unread_only)
-                                    // Nothing unread: it can't be picked.
-                                    .aria_disabled(unread_off)
                                     .when(!labels, |d| {
                                         d.tooltip(tip(
                                             t.dark,
@@ -2347,11 +2289,12 @@ impl Nimbra {
                                             "",
                                         ))
                                     })
-                                    .when(!unread_off, |d| {
-                                        d.cursor_pointer().on_click(cx.listener(
-                                            |this, _, _, cx| this.set_unread_only(true, cx),
-                                        ))
-                                    }),
+                                    .cursor_pointer()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.set_unread_only(true, cx)
+                                        }),
+                                    ),
                                 )
                                 .when(self.is_demo(), |d| {
                                     d.child(
@@ -2359,7 +2302,6 @@ impl Nimbra {
                                             "reply",
                                             &t!("list-filter-needs-reply"),
                                             Some(("2", t.rose)),
-                                            false,
                                             false,
                                             if labels { 140. } else { FILTER_ICON_W },
                                         )
@@ -2435,6 +2377,8 @@ impl Nimbra {
                 if files {
                     d.children(self.files_find_row(t, cx))
                         .child(self.files_rows(t, window, cx))
+                } else if self.unread_empty() {
+                    d.child(self.nothing_unread(t))
                 } else {
                     d.child(self.rows(t, &slots, window, cx))
                 }
@@ -3168,18 +3112,39 @@ impl Nimbra {
         )
     }
 
+    /// Unread's list with nothing in it, under its filters, as Files' says what it has none of.
+    fn nothing_unread(&self, t: &Theme) -> impl IntoElement {
+        let title = t!("list-empty-unread-title", mailbox = self.inbox_name());
+        let line = t!("list-empty-unread-line");
+        div()
+            // Said to a screen reader as it comes.
+            .id("list-nothing-unread")
+            .role(gpui::Role::Status)
+            .aria_live(gpui::Live::Polite)
+            .aria_label(title.clone())
+            .aria_description(line.clone())
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(dp(6.))
+            .pt(dp(80.))
+            .px(dp(20.))
+            .text_center()
+            .child(icon("mail-dot", 28., t.faint))
+            .child(
+                div()
+                    .text_size(dp(15.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.text)
+                    .child(title),
+            )
+            .child(div().text_size(dp(13.)).text_color(t.text2).child(line))
+    }
+
     /// An empty mailbox other than an inbox (which gets the Inbox Zero screen, see `shows_zero`).
     pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let search = self.mailbox.base() == View::Search;
-        // Not empty at all: filtered, or the rest could not be had.
-        let filtered = self.unread_only && !self.all_cleared();
-        if filtered {
-            // Nothing unread listed under Unread, nor looked for further down
-            // (`seeking_unread`): back to All (`leave_empty_unread`), even if the count
-            // still says otherwise (a count behind).
-            self.leave_empty_unread(true, cx);
-            return div().into_any_element();
-        }
+        // Not empty at all: the rest could not be had.
         let unlisted = match self.mailbox {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),

@@ -22,8 +22,9 @@ pub(super) struct SenderGroup {
     pub more: bool,
 }
 
-/// What the groups' kept mail was read for: the account session, and whether mail is grouped.
-pub(super) type ReadFor = (u64, bool);
+/// What the groups' kept mail was read for: the account session, whether mail is grouped, and
+/// whether messages are listed as conversations.
+pub(super) type ReadFor = (u64, bool, bool);
 
 /// The groups as last worked out, kept from frame to frame. Whom a row is with is worked out
 /// again only for one that changed: a row held here gets a copy of its own when it does.
@@ -382,7 +383,7 @@ impl Nimbra {
         for mail in list.iter_mut() {
             mail.beyond = false;
         }
-        let read = self.group_mail_for == Some((self.account_gen, self.look.group_by_sender));
+        let read = self.group_mail_for == Some(self.groups_read_for());
         let kept = self.group_mail.get(&self.mailbox).filter(|_| read);
         let mut late = kept.cloned().unwrap_or_default();
         late.extend(self.found_mail_now());
@@ -392,25 +393,16 @@ impl Nimbra {
             && !self.reader_waits()
             && (!read || !self.in_kept_group(self.selected, &late))
         {
-            late.push(open.clone());
+            late.extend(open.raw_copies());
         }
-        // Where copies of one email are combined, a copy a row already stands for gets no row.
+        // A copy a row already stands for gets no row. Another account's copy of an email here
+        // does: they are combined after this (`deduplicate_rows`), so that what is done to
+        // the row is done to each.
         let mut copies: HashSet<(String, String)> = list
             .iter()
             .flat_map(|mail| mail.all_copy_keys(&self.account_id))
             .collect();
-        let combined = self.should_dedup(self.mailbox);
-        let mut emails: HashSet<crate::dedup::EmailKey> = list
-            .iter()
-            .filter(|_| combined)
-            .filter_map(|mail| crate::dedup::EmailKey::of_row(mail))
-            .collect();
-        late.retain(|mail| {
-            let email = combined
-                .then(|| crate::dedup::EmailKey::of_row(mail))
-                .flatten();
-            copies.insert(self.thread_key(mail)) && email.is_none_or(|e| emails.insert(e))
-        });
+        late.retain(|mail| copies.insert(self.thread_key(mail)));
         let key = |mail: &Mail| self.thread_key(mail);
         crate::listing::insert_by_date(list, late, key, |mail| mail.timestamp_ms);
     }
@@ -428,11 +420,65 @@ impl Nimbra {
         })
     }
 
-    /// `add_whole_groups` for a list just put on screen.
+    /// `add_whole_groups` for a list just put on screen: with what was changed here since
+    /// the groups' mail was read, and copies combined, as `install` has them.
     pub(super) fn list_whole_groups(&mut self) {
-        let mut mails = std::mem::take(&mut self.mails);
+        if !self.look.group_by_sender {
+            return;
+        }
+        let mut mails = crate::data::flatten_mails(std::mem::take(&mut self.mails));
         self.add_whole_groups(&mut mails);
+        let (view, shown) = (self.mailbox, self.account_id.clone());
+        self.pending.apply(
+            view,
+            &shown,
+            &mut mails,
+            false,
+            |_| false,
+            |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+            |a| spaces::in_shown_space(&self.settings, a),
+        );
+        self.leave_out_gone(&mut mails);
+        let (mails, overlap) = self.deduplicate_rows(view, mails);
+        if view == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        }
         self.mails = mails;
+    }
+
+    fn groups_read_for(&self) -> ReadFor {
+        (
+            self.account_gen,
+            self.look.group_by_sender,
+            self.settings.conversations,
+        )
+    }
+
+    /// The label a label's mailbox is of: mailboxes are told apart by its position, which
+    /// moves as labels come and go. `None` for any other mailbox.
+    fn label_at(&self, view: View) -> Option<String> {
+        let View::Label(index) = view.base() else {
+            return None;
+        };
+        match view.is_every() {
+            true => Some(self.every_labels.get(index)?.name.to_lowercase()),
+            false => Some(self.labels.get(index)?.id.clone()),
+        }
+    }
+
+    /// The labels mail is kept for the groups of, before the labels change.
+    pub(super) fn grouped_labels(&self) -> Vec<(View, Option<String>)> {
+        let views = self.group_mail.keys().copied();
+        views.map(|view| (view, self.label_at(view))).collect()
+    }
+
+    /// After the labels changed: what was kept at a position another label has now goes.
+    pub(super) fn forget_moved_groups(&mut self, before: Vec<(View, Option<String>)>) {
+        for (view, label) in before {
+            if self.label_at(view) != label {
+                self.group_mail.remove(&view);
+            }
+        }
     }
 
     /// A row there for its group alone whose group has no row yet: none of it is loaded, and
@@ -476,7 +522,7 @@ impl Nimbra {
     /// may have changed since: never the network. What is not kept, or not downloaded yet, is
     /// not in.
     fn read_group_mail(&mut self, cx: &mut Context<Self>) {
-        let read_for = (self.account_gen, self.look.group_by_sender);
+        let read_for = self.groups_read_for();
         if self.group_mail_for != Some(read_for) {
             self.group_mail_for = Some(read_for);
             self.group_mail.clear();
@@ -507,6 +553,7 @@ impl Nimbra {
             return;
         }
         self.reading_groups = true;
+        let label = self.label_at(view);
         let messages = self.messages_in(view);
         let known = self.group_mail.get(&view).cloned().unwrap_or_default();
         cx.spawn(async move |this, cx| {
@@ -528,7 +575,8 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 this.reading_groups = false;
                 cx.notify(); // drawing it reads again what changed meanwhile
-                if (this.account_gen, this.look.group_by_sender) != read_for {
+                // The labels moved meanwhile: this may be another one's mailbox now.
+                if this.groups_read_for() != read_for || this.label_at(view) != label {
                     return;
                 }
                 let before = this.group_mail.get(&view).map(Vec::as_slice);
