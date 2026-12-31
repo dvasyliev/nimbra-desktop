@@ -156,7 +156,7 @@ fn a_rows_menu_stars_its_sender_and_then_offers_to_stop() {
         nimbra.read_with(cx, |n, _| n.row_actions.clone())
     };
     let actions = menu(&nimbra, cx);
-    let at = actions.iter().position(|a| *a == RowAction::StarSender);
+    let at = actions.iter().position(|a| *a == RowAction::StarSender(0));
     let at = at.expect("offered");
     nimbra.update(cx, |n, cx| {
         n.close_menu_window(cx);
@@ -164,7 +164,7 @@ fn a_rows_menu_stars_its_sender_and_then_offers_to_stop() {
     });
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
-    assert!(menu(&nimbra, cx).contains(&RowAction::UnstarSender));
+    assert!(menu(&nimbra, cx).contains(&RowAction::UnstarSender(0)));
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn a_rows_menu_acts_on_its_own_row() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = on(&mut app, &fake);
-    nimbra.update(cx, |n, cx| n.row_action(2, RowAction::StarSender, cx));
+    nimbra.update(cx, |n, cx| n.row_action(2, RowAction::StarSender(0), cx));
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["t3@example.com"]);
     assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3+"]);
@@ -218,9 +218,9 @@ fn the_bar_offers_it_by_what_it_will_do() {
                 .collect::<Vec<_>>()
         })
     };
-    assert!(named(&nimbra, cx).contains(&"Star sender".to_string()));
+    assert!(named(&nimbra, cx).contains(&"Star Sender t1".to_string()));
     toggle(&nimbra, cx);
-    assert!(named(&nimbra, cx).contains(&"Stop starring sender".to_string()));
+    assert!(named(&nimbra, cx).contains(&"Stop starring Sender t1".to_string()));
 }
 
 #[test]
@@ -397,7 +397,54 @@ fn a_rows_menu_on_another_row_does_not_scroll_to_the_open_one() {
     let (_one, nimbra, cx) = on(&mut app, &fake);
     nimbra.update(cx, |nimbra, cx| {
         nimbra.reveal_row.set(false);
-        nimbra.row_action(2, RowAction::StarSender, cx);
+        nimbra.row_action(2, RowAction::StarSender(0), cx);
         assert!(!nimbra.reveal_row.get());
     });
+}
+
+#[test]
+fn each_sender_of_a_conversation_is_offered_by_name() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    nimbra.update(cx, |n, _| {
+        n.mails[0].cast.senders.push(mail::Person {
+            name: "Ben Ode".into(),
+            address: "ben@example.com".into(),
+        });
+    });
+    let named = nimbra.read_with(cx, |n, _| {
+        n.starrables(0)
+            .iter()
+            .map(|p| n.star_sender_label(p).to_string())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(named, ["Star Sender t1", "Star Ben Ode"]);
+    nimbra.update(cx, |n, cx| n.row_action(0, RowAction::StarSender(1), cx));
+    cx.run_until_parked();
+    assert_eq!(senders(&nimbra, cx), ["ben@example.com"]);
+}
+
+#[test]
+fn a_groups_menu_offers_to_star_its_sender() {
+    use crate::app::sender_groups_tests::{group, inbox_of};
+    let fake = inbox_of(
+        "me@example.com",
+        &[("a", "ana@x.test"), ("b", "ana@x.test")],
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    group(&nimbra, cx, true);
+    let actions = nimbra.read_with(cx, |n, _| n.group_menu(&[0, 1]));
+    assert!(actions.contains(&RowAction::StarSender(0)), "offered");
+    nimbra.update(cx, |n, cx| {
+        let meant = MeantFor {
+            mailbox: n.mailbox,
+            threads: [0, 1].map(|i| n.thread_key(&n.mails[i])).into(),
+            group: true,
+        };
+        n.group_action(RowAction::StarSender(0), &meant, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(senders(&nimbra, cx), ["ana@x.test"]);
 }

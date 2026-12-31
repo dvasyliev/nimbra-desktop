@@ -474,12 +474,9 @@ impl Nimbra {
                     }
                     "reader-images" => (t!("palette-show-images"), PaletteRun::Command(id)),
                     // Says what it will do, by whether they are on the list.
-                    "star-sender"
-                        if self
-                            .starrable(self.selected, None)
-                            .is_some_and(|s| self.settings.is_starred_sender(&s.address)) =>
-                    {
-                        (t!("actions-menu-unstar-sender"), PaletteRun::Command(id))
+                    "star-sender" => {
+                        let sender = self.starrable(self.selected, None)?;
+                        (self.star_sender_label(&sender), PaletteRun::Command(id))
                     }
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };

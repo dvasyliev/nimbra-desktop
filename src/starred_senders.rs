@@ -96,6 +96,32 @@ impl Nimbra {
             .collect()
     }
 
+    /// Who can be starred from the conversation in row `index`: each sender who is not you,
+    /// the latest first, three at most.
+    pub(super) fn starrables(&self, index: usize) -> Vec<mail::Person> {
+        let Some(mail) = self.mails.get(index) else {
+            return Vec::new();
+        };
+        let mut seen = HashSet::new();
+        Some(&mail.header.from)
+            .into_iter()
+            .chain(&mail.cast.senders)
+            .filter(|person| seen.insert(person.address.trim().to_lowercase()))
+            .filter_map(|person| self.starrable(index, Some(person)))
+            .take(3)
+            .collect()
+    }
+
+    /// "Star Ana", or "Stop starring Ana" when they are on the list.
+    pub(super) fn star_sender_label(&self, person: &mail::Person) -> SharedString {
+        let name = short(person.label(), 32);
+        if self.settings.is_starred_sender(&person.address) {
+            t!("actions-menu-unstar-sender", name = name)
+        } else {
+            t!("actions-menu-star-sender", name = name)
+        }
+    }
+
     /// Whom Star sender is about for the conversation in row `index`: `from` (one message's
     /// sender, from its ⋯), else the latest who is not you. `None` where it is not offered.
     pub(super) fn starrable(
@@ -122,13 +148,9 @@ impl Nimbra {
                 && !nimbra_core::grouping::is_own(&person.address, &own)
         };
         match from {
-            Some(from) => Some(from).filter(theirs),
-            None => Some(&mail.header.from)
-                .into_iter()
-                .chain(&mail.cast.senders)
-                .find(theirs),
+            Some(from) => Some(from).filter(theirs).cloned(),
+            None => self.starrables(index).into_iter().next(),
         }
-        .cloned()
     }
 
     /// Star sender, or Stop starring sender, for the selected conversation (`from`: one of

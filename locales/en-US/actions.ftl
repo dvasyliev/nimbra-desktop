@@ -271,5 +271,5 @@ actions-menu-image-a11y = Image actions
 actions-snooze-previous-month-a11y = Previous month
 actions-snooze-next-month-a11y = Next month
 
-actions-menu-star-sender = Star sender
-actions-menu-unstar-sender = Stop starring sender
+actions-menu-star-sender = Star { $name }
+actions-menu-unstar-sender = Stop starring { $name }
