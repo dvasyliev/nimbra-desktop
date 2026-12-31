@@ -4,6 +4,9 @@
 use super::*;
 use nimbra_core::settings::StarredSender;
 
+/// The Starred section's newest conversations listed, with Starred senders on.
+const SHOWN: usize = 4;
+
 /// What Z takes back after Star sender or Stop starring sender.
 pub(super) enum SenderPut {
     /// Added, with the conversation as it was where it had no star yet.
@@ -15,6 +18,73 @@ pub(super) enum SenderPut {
 }
 
 impl Nimbra {
+    /// The Starred section shows as Starred senders has it: on its own ground, the newest
+    /// only.
+    pub(super) fn starred_marked(&self) -> bool {
+        self.settings.starred_senders_on && self.has_starred_section()
+    }
+
+    /// The Starred section's rows, newest first.
+    fn starred_rows(&self) -> impl Iterator<Item = usize> {
+        let query = self.demo_query();
+        (0..self.mails.len()).filter(move |&i| {
+            self.section_at(i) == list::Section::Starred
+                && self.shows(i, &query)
+                && !self.is_beyond_the_list(i)
+        })
+    }
+
+    /// Takes the Starred section's older rows out of `rows`; the open one stays.
+    pub(super) fn keep_newest_starred(&self, rows: &mut Vec<usize>) {
+        if !self.starred_marked() {
+            return;
+        }
+        let mut listed = 0;
+        rows.retain(|&i| {
+            if self.section_at(i) != list::Section::Starred {
+                return true;
+            }
+            listed += 1;
+            listed <= SHOWN || i == self.selected
+        });
+    }
+
+    /// Row `i` is one `keep_newest_starred` takes out.
+    pub(super) fn past_newest_starred(&self, i: usize) -> bool {
+        i != self.selected
+            && self.section_at(i) == list::Section::Starred
+            && self.starred_marked()
+            && self.starred_rows().take_while(|&row| row != i).count() >= SHOWN
+    }
+
+    /// The section has more than it lists: Show all under it.
+    pub(super) fn starred_has_more(&self) -> bool {
+        self.starred_marked()
+            && !self.folded_away(list::Section::Starred)
+            && self.starred_rows().nth(SHOWN).is_some()
+    }
+
+    /// Whether entry `k` is on the Starred section's ground, and whether the ground starts
+    /// and ends with it. A row's note is part of its row.
+    pub(super) fn starred_ground_at(&self, slots: &[list::Slot], k: usize) -> Option<(bool, bool)> {
+        if !self.starred_marked() {
+            return None;
+        }
+        let within = |slot: &list::Slot| match *slot {
+            list::Slot::Row(i) => self.section_at(i) == list::Section::Starred,
+            list::Slot::ShowStarred => true,
+            _ => false,
+        };
+        let next_within = slots[k + 1..]
+            .iter()
+            .find(|slot| !matches!(slot, list::Slot::Note(..)))
+            .is_some_and(within);
+        if slots[k] == list::Slot::Section(list::Section::Starred) {
+            return next_within.then_some((true, false));
+        }
+        within(&slots[k]).then_some((false, !next_within))
+    }
+
     /// Every address any account sends from, and the shown one's.
     fn all_own_addresses(&self) -> Vec<String> {
         self.settings

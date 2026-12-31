@@ -178,6 +178,12 @@ The row shows how many conversations there are, counting those kept on this comp
 
 An open group also has the sender's older mail that isn't on this computer: it is looked for on the server as you come to the end of the list, in every account under All inboxes, and until all of it is there the number says so, as *12 or more*. Without a connection the end of the list says **You're offline**, and the search goes on by itself once you are back. To clear out a sender, open the group, select all (up to 2,000 conversations, the older ones as they come) and delete.
 
+## Starred senders
+
+**Settings › Appearance › Starred senders**, off until you turn it on, stars the new mail of the people you pick. To add someone, right-click one of their conversations, or choose **Star sender** in a message's ⋯ menu or in the command bar; it stars that conversation too, and one **Undo** takes both back. **Stop starring sender** takes them off the list and leaves the stars. The list is on the same page, one for all your accounts, up to 500, and is kept on this device; blocking someone takes them off it. Switching it off keeps the list and stops the new stars.
+
+With **Starred first** on, the Starred section stands on a ground of its own and lists the four newest conversations (and the one you have open); **Show all** opens Starred.
+
 ## Blocking senders
 
 **Block** (in a message's ⋯ menu, as Block and the sender's name) moves the open thread to a Blocked label, made if the account has none, which is where Spark files blocked mail, and blocks the sender's address for that account. Their new mail goes straight to Blocked, marked read, and never notifies; what they left in the inbox goes too. The first time each account is opened, the senders already in its Blocked label are blocked as well. Undo takes the sender off the list again, and **Unblock sender** (on a thread in Blocked) moves it back to the inbox. The list is kept on this Mac, so mail that arrives while Nimbra is closed is moved when it opens.

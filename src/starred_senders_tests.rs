@@ -238,3 +238,136 @@ fn a_no_in_the_gatekeeper_takes_the_sender_off_and_z_puts_them_back() {
     z(cx);
     assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
 }
+
+/// Six starred conversations, newest first, over an unstarred one.
+fn six_starred() -> Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        fake.add(Fake::thread(
+            &format!("s{n}"),
+            &["INBOX", "STARRED"],
+            10_000 - n * 100,
+        ));
+    }
+    fake.add(Fake::thread("t1", &["INBOX"], 1_000));
+    fake
+}
+
+/// Signed in to `fake`, with Starred first and Starred senders as told.
+fn starred_first<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fake: &Arc<Fake>,
+    senders_on: bool,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    &'a mut VisualTestContext,
+) {
+    let (one, nimbra, cx) = on(app, fake);
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.settings.starred_senders_on = senders_on;
+        nimbra.look.starred_first = true;
+    });
+    (one, nimbra, cx)
+}
+
+fn has_show_all(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> bool {
+    nimbra.read_with(cx, |nimbra, _| {
+        nimbra
+            .list_slots(&nimbra.visible())
+            .contains(&list::Slot::ShowStarred)
+    })
+}
+
+fn listed(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> String {
+    rows(nimbra, cx).join(" ")
+}
+
+#[test]
+fn the_section_lists_the_four_newest_and_show_all_from_the_fifth() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ t1");
+    assert!(has_show_all(&nimbra, cx));
+    // Four left: nothing to show besides.
+    nimbra.update(cx, |nimbra, cx| {
+        let rows = nimbra.visible();
+        nimbra.set_row_starred(rows[0], false, cx);
+        let rows = nimbra.visible();
+        nimbra.set_row_starred(rows[0], false, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), "s3+ s4+ s5+ s6+ s1 s2 t1");
+    assert!(!has_show_all(&nimbra, cx));
+}
+
+#[test]
+fn with_starred_senders_off_the_section_lists_every_starred_one() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, false);
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ s5+ s6+ t1");
+    assert!(!has_show_all(&nimbra, cx));
+}
+
+#[test]
+fn the_open_conversation_stays_listed_past_the_four() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.update(cx, |nimbra, _| {
+        let row = (0..nimbra.mails.len())
+            .find(|&i| nimbra.mails[i].id.as_deref() == Some("s6"))
+            .unwrap();
+        nimbra.open(row);
+    });
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ s6+ t1");
+    nimbra.update(cx, |nimbra, _| assert!(nimbra.is_visible(nimbra.selected)));
+}
+
+#[test]
+fn show_all_opens_the_starred_mailbox() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.update(cx, |nimbra, cx| nimbra.go_to(View::Starred, cx));
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ s5+ s6+");
+    assert!(!has_show_all(&nimbra, cx));
+}
+
+#[test]
+fn all_inboxes_list_four_starred_of_all_the_accounts() {
+    let work = six_starred();
+    let home = Fake::new("me@home.example");
+    home.add(Fake::thread("h1", &["INBOX", "STARRED"], 9_950));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = crate::app::app_tests::launched_with(&mut app, &[work, home]);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.starred_senders_on = true;
+        nimbra.look.starred_first = true;
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), "h1+ s1+ s2+ s3+ t1");
+    assert!(has_show_all(&nimbra, cx));
+}
+
+#[test]
+fn the_keys_and_select_all_go_over_what_the_section_lists() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    // From the fourth starred one down to everything else.
+    for _ in 0..4 {
+        cx.simulate_keystrokes("j");
+        cx.run_until_parked();
+    }
+    nimbra.read_with(cx, |nimbra, _| {
+        assert_eq!(nimbra.mails[nimbra.selected].id.as_deref(), Some("t1"));
+    });
+    cx.simulate_keystrokes("secondary-a");
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |nimbra, _| nimbra.picked.len()), 5);
+}
