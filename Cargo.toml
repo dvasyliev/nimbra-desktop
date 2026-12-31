@@ -240,6 +240,10 @@ codegen-units = 1
 # from third_party/gpui, which is not in the repo: `scripts/gpui-patch.sh sync` makes it from
 # the published crates and the patch (run-dev.sh, bundle-macos.sh and CI do this for you). Drop
 # each once a GPUI, AccessKit or cosmic-text release has its part.
+[patch."https://github.com/nimbra-mail/core"]
+# Until a nimbra-core release has starred senders.
+nimbra-core = { git = "https://github.com/dvasyliev/nimbra-core", branch = "starred-senders" }
+
 [patch.crates-io]
 gpui = { path = "third_party/gpui/gpui" }
 gpui_platform_apple = { path = "third_party/gpui/gpui_platform_apple" }
