@@ -218,9 +218,9 @@ fn the_bar_offers_it_by_what_it_will_do() {
                 .collect::<Vec<_>>()
         })
     };
-    assert!(named(&nimbra, cx).contains(&"Star Sender t1".to_string()));
+    assert!(named(&nimbra, cx).contains(&"Star t1@example.com".to_string()));
     toggle(&nimbra, cx);
-    assert!(named(&nimbra, cx).contains(&"Stop starring Sender t1".to_string()));
+    assert!(named(&nimbra, cx).contains(&"Stop starring t1@example.com".to_string()));
 }
 
 #[test]
@@ -419,7 +419,7 @@ fn each_sender_of_a_conversation_is_offered_by_name() {
             .map(|p| n.star_sender_label(p).to_string())
             .collect::<Vec<_>>()
     });
-    assert_eq!(named, ["Star Sender t1", "Star Ben Ode"]);
+    assert_eq!(named, ["Star t1@example.com", "Star Ben Ode"]);
     nimbra.update(cx, |n, cx| n.row_action(0, RowAction::StarSender(1), cx));
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["ben@example.com"]);

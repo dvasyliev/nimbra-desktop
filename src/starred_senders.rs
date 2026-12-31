@@ -112,9 +112,9 @@ impl Nimbra {
             .collect()
     }
 
-    /// "Star Ana", or "Stop starring Ana" when they are on the list.
+    /// "Star ana@x.test", or "Stop starring ana@x.test" when they are on the list.
     pub(super) fn star_sender_label(&self, person: &mail::Person) -> SharedString {
-        let name = short(person.label(), 32);
+        let name = super::finder::shown_address(&person.address);
         if self.settings.is_starred_sender(&person.address) {
             t!("actions-menu-unstar-sender", name = name)
         } else {
