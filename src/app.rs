@@ -1720,7 +1720,6 @@ pub struct Nimbra {
     undo_star_sender: Option<starred_senders::SenderPut>,
     /// The starred senders Block took off, by the conversation it was blocked from, for
     /// its Undo.
-    blocked_starred: Vec<(ThreadKey, nimbra_core::settings::StarredSender)>,
     /// The scheduled message Change time's menu is open for: (account, draft id).
     rescheduling: Option<(String, String)>,
     schedule_watch: bool,
@@ -3319,7 +3318,6 @@ impl Nimbra {
             undo_answered: None,
             undo_category: None,
             undo_star_sender: None,
-            blocked_starred: Vec::new(),
             row_category: None,
             rescheduling: None,
             schedule_watch: false,
@@ -5586,6 +5584,16 @@ impl Nimbra {
 
     /// The rows listed, in the list's order: `visible` keeps them for the frame.
     fn work_out_visible(&self) -> Vec<usize> {
+        let mut rows = self.every_row();
+        if self.in_sections() {
+            self.keep_newest_starred(&mut rows);
+        }
+        rows
+    }
+
+    /// The list's rows with those the Starred section leaves to Show all: what counts are
+    /// taken from.
+    fn every_row(&self) -> Vec<usize> {
         let query = self.demo_query();
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
@@ -5600,7 +5608,6 @@ impl Nimbra {
         if self.in_sections() {
             rows.retain(|&i| i == self.selected || !self.folded_away(self.section_at(i)));
             rows.sort_by_key(|&i| self.section_at(i) == list::Section::Rest);
-            self.keep_newest_starred(&mut rows);
         }
         rows
     }

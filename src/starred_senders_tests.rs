@@ -448,3 +448,30 @@ fn a_groups_menu_offers_to_star_its_sender() {
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["ana@x.test"]);
 }
+
+#[test]
+fn unread_past_the_newest_starred_is_still_counted() {
+    let fake = six_starred();
+    let mut old = Fake::thread("old", &["INBOX", "STARRED", "UNREAD"], 100);
+    old.sender_address = "old@example.com".into();
+    fake.add(old);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.inbox_unread(), 1));
+}
+
+#[test]
+fn a_block_refused_after_the_account_changed_keeps_the_sender() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    toggle(&nimbra, cx);
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    nimbra.update(cx, |n, cx| {
+        n.toggle_block_from(None, cx);
+        n.account_gen += 1;
+    });
+    cx.run_until_parked();
+    assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
+}

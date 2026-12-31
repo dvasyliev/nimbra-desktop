@@ -259,6 +259,15 @@ impl Nimbra {
         Some(sender)
     }
 
+    /// Unblocked in `account`: the sender the block took off is on the list again.
+    pub(super) fn restar(&mut self, account: &str, address: &str, cx: &mut Context<Self>) {
+        let before = self.settings.starred_senders.len();
+        self.settings.restar_unblocked(account, address);
+        if self.settings.starred_senders.len() != before {
+            self.save_settings(cx);
+        }
+    }
+
     pub(super) fn restore_starred(
         &mut self,
         sender: Option<StarredSender>,

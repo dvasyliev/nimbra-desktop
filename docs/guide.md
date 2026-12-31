@@ -180,7 +180,7 @@ An open group also has the sender's older mail that isn't on this computer: it i
 
 ## Starred senders
 
-**Settings › Appearance › Starred senders**, off until you turn it on, stars the new mail of the people you pick. To add someone, right-click one of their conversations (or their grouped row) and choose **Star *address*** (also in a message's ⋯ menu and in the command bar). A conversation with several senders offers each of the latest three; it stars that conversation too, and one **Undo** takes both back. **Stop starring *address*** takes them off the list and leaves the stars. The list is on the same page, one for all your accounts, up to 500, and is kept on this device; blocking someone takes them off it. Switching it off keeps the list and stops the new stars.
+**Settings › Appearance › Starred senders**, off until you turn it on, stars the new mail of the people you pick. To add someone, right-click one of their conversations (or their grouped row) and choose **Star *address*** (also in a message's ⋯ menu and in the command bar). A conversation with several senders offers each of the latest three; it stars that conversation too, and one **Undo** takes both back. **Stop starring *address*** takes them off the list and leaves the stars. The list is on the same page, one for all your accounts, up to 500, and is kept on this device; blocking someone takes them off it, and unblocking puts them back. Switching it off keeps the list and stops the new stars.
 
 With **Starred first** on, the Starred section stands on a ground of its own and lists the four newest conversations (and the one you have open); **Show all** opens Starred.
 

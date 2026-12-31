@@ -1133,7 +1133,7 @@ impl Nimbra {
             && !self.next_pages.contains_key(&View::Inbox);
         if listed_whole {
             let unread = self
-                .visible()
+                .every_row()
                 .into_iter()
                 .filter(|&i| self.mails[i].unread)
                 .count();

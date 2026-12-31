@@ -3156,14 +3156,13 @@ impl Nimbra {
             return;
         }
         // Off the starred senders too; its Undo, or a refusal, puts them back.
-        let thread = self.thread_key(mail);
-        let starred = self.drop_starred(&address, cx);
-        if let Some(sender) = starred.clone() {
-            self.blocked_starred.push((thread, sender));
-        }
+        let account = self.account_of(mail).to_string();
+        self.settings.unstar_blocked(&account, &address);
+        self.save_settings(cx);
         if let Some(label) = label.clone() {
             self.block_moved(label, &name, cx);
         }
+        let blocked = address.clone();
         let meant = Some(self.meant_for(&[index]));
         let had_label = label.is_some();
         let generation = self.account_gen;
@@ -3177,14 +3176,15 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                // Whatever is shown by now: the list of senders is every account's.
+                if result.is_err() {
+                    this.restar(&account, &blocked, cx);
+                }
                 if this.account_gen != generation {
                     return;
                 }
                 match result {
-                    Err(error) => {
-                        this.restore_starred(starred, cx);
-                        this.fail(error, cx)
-                    }
+                    Err(error) => this.fail(error, cx),
                     Ok((label, moved)) => {
                         if !had_label {
                             // Made just now: list it (the shown account's; another's is
@@ -3385,15 +3385,8 @@ impl Nimbra {
         };
         let address =
             crate::data::latest_writer(mail).map_or_else(String::new, |from| from.address.clone());
-        let thread = self.thread_key(mail);
-        if let Some(at) = self
-            .blocked_starred
-            .iter()
-            .rposition(|(of, _)| *of == thread)
-        {
-            let (_, sender) = self.blocked_starred.remove(at);
-            self.restore_starred(Some(sender), cx);
-        }
+        let account = account.to_string();
+        self.restar(&account, &address, cx);
         let working = self.writes.begin();
         cx.background_executor()
             .spawn(async move {

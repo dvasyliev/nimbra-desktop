@@ -4209,7 +4209,7 @@ impl Nimbra {
         } else {
             Vec::new()
         };
-        let visible = self.visible();
+        let visible = self.every_row();
         let found: Vec<(String, u32)> = whole
             .into_iter()
             .map(|account| {

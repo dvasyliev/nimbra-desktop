@@ -73,7 +73,8 @@ impl SettingsWindow {
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 this.set(cx, |n| {
-                    n.settings.starred_senders_on = !n.settings.starred_senders_on;
+                    let on = !n.settings.starred_senders_on;
+                    n.settings.set_starred_senders_on(on, crate::when::now_ms());
                 })
             }));
         let mut out = vec![group(t, None, vec![row(t, &label, &what, switch)])];
@@ -139,10 +140,11 @@ impl SettingsWindow {
             ));
         }
         if rows.is_empty() {
+            let action = t!("actions-menu-star-sender", name = "name@example.com");
             rows.push(note_row(
                 t,
                 &t!("starred-senders-none"),
-                &t!("starred-senders-how"),
+                &t!("starred-senders-how", action = action.as_ref()),
             ));
         }
         out.push(group(t, None, rows));

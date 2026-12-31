@@ -1328,6 +1328,8 @@ impl SettingsWindow {
                 }
             }
         }
+        self.owner
+            .update(cx, |n, cx| n.restar(&account, &address, cx));
         cx.notify();
         cx.spawn(async move |this, cx| {
             let saved = cx
