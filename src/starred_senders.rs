@@ -58,6 +58,18 @@ impl Nimbra {
             && self.starred_rows().take_while(|&row| row != i).count() >= SHOWN
     }
 
+    /// What opens after row `index` leaves: `next`, or, past the end of the section, the
+    /// starred row that moves up into it.
+    pub(super) fn starred_moving_up(&self, index: usize, next: Option<usize>) -> Option<usize> {
+        let starred = |i| self.section_at(i) == list::Section::Starred;
+        if !starred(index) || next.is_some_and(starred) {
+            return next;
+        }
+        self.starred_rows()
+            .find(|&i| self.past_newest_starred(i))
+            .or(next)
+    }
+
     /// The section has more than it lists: Show all under it.
     pub(super) fn starred_has_more(&self) -> bool {
         self.starred_marked()

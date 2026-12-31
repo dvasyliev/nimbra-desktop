@@ -492,3 +492,21 @@ fn an_arrival_starred_after_the_list_was_read_is_listed_with_its_star() {
         assert!(listed.expect("listed").starred);
     });
 }
+
+#[test]
+fn done_at_the_end_of_the_section_opens_the_starred_one_that_moves_up() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    cx.simulate_keystrokes("j j j");
+    cx.run_until_parked();
+    let open = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.mails[n.selected].id.clone().unwrap_or_default()
+        })
+    };
+    assert_eq!(open(cx), "s4");
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(open(cx), "s5");
+}

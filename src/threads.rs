@@ -2579,7 +2579,7 @@ impl Nimbra {
 
     /// Row `index` off the list, the next one selected in its place.
     fn hide_row(&mut self, index: usize) {
-        let next = self.row_after(index);
+        let next = self.starred_moving_up(index, self.row_after(index));
         self.done[index] = true;
         if index == self.selected
             && let Some(next) = next
