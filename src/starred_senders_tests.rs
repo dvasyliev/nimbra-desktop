@@ -53,6 +53,20 @@ fn star_sender_stars_the_conversation_and_z_takes_both_back() {
     assert_eq!(asked_of(&fake, "t1"), ["Star", "Unstar"]);
 }
 
+// The display name is the sender's to write; what was added is the address.
+#[test]
+fn the_notice_names_the_address_not_the_display_name() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    let said = |n: &Nimbra| n.undo_said.clone().unwrap();
+    for _ in ["added", "removed"] {
+        toggle(&nimbra, cx);
+        let said = nimbra.read_with(cx, |n, _| said(n));
+        assert!(said.contains("t1@example.com"), "{said}");
+    }
+}
+
 #[test]
 fn z_leaves_a_star_the_conversation_already_had() {
     let fake = inbox();

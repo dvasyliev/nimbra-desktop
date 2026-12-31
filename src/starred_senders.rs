@@ -191,7 +191,7 @@ impl Nimbra {
         let Some(person) = self.starrable(index, from.as_ref()) else {
             return;
         };
-        let name = short(person.label(), 40);
+        let name = super::finder::shown_address(&person.address);
         if let Some(removed) = self.settings.forget_starred_sender(&person.address) {
             self.save_settings(cx);
             self.offer_undo(t!("starred-senders-removed", name = name), cx);
