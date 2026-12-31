@@ -255,3 +255,5 @@ actions-menu-image-a11y = Afbeeldingsacties
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Vorige maand
 actions-snooze-next-month-a11y = Volgende maand
+actions-menu-star-sender = Afzender met ster markeren
+actions-menu-unstar-sender = Afzender niet meer met ster markeren

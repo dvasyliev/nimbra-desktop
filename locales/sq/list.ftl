@@ -219,3 +219,6 @@ files-saved = { $n ->
     [one] U ruajt 1 skedar te { $folder }.
    *[other] U ruajtën { $n } skedarë te { $folder }.
 }
+starred-senders-added = { $name } u shtua te dërguesit me yll
+starred-senders-removed = { $name } u hoq nga dërguesit me yll
+starred-senders-full = Mund të kesh jo më shumë se 500 dërgues me yll

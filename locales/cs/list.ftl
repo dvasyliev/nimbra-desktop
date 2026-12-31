@@ -241,3 +241,6 @@ files-saved = { $n ->
     [many] { $n } souboru uloženo do složky { $folder }.
    *[other] { $n } souborů uloženo do složky { $folder }.
 }
+starred-senders-added = Přidáno mezi odesílatele s hvězdičkou: { $name }
+starred-senders-removed = Odebráno z odesílatelů s hvězdičkou: { $name }
+starred-senders-full = Odesílatelů s hvězdičkou může být nejvýše 500

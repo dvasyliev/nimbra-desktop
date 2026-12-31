@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = bármikor, hogy megnyissa ezt az ablakot.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = BILLENTYŰ
 shortcuts-sheet-action = MŰVELET
+shortcuts-action-star-sender = Feladó csillagozása

@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = в любой момент, чтобы откры�
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = КЛАВИША
 shortcuts-sheet-action = ДЕЙСТВИЕ
+shortcuts-action-star-sender = Пометить отправителя

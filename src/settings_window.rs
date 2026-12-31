@@ -61,6 +61,9 @@ mod settings_spaces_intro;
 // Settings › Appearance › Color rules (`crate::color_rules`).
 #[path = "settings_color_rules.rs"]
 mod settings_color_rules;
+// Settings › Appearance › Starred senders (`crate::app::starred_senders`).
+#[path = "settings_starred_senders.rs"]
+mod settings_starred_senders;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;
@@ -366,6 +369,7 @@ pub(super) struct SettingsWindow {
     space_drop: Option<(String, String)>,
     /// Appearance › Color rules: the open menu, the rule asking to be deleted and so on.
     color_rules: settings_color_rules::Pane,
+    starred_senders: settings_starred_senders::Pane,
     /// The chips for the next list opened (`open_list`): the account page's Spaces.
     list_chips: Vec<crate::settings::Space>,
     /// The folder tree for the next list opened (`open_list`, `choice_tree`).
@@ -971,6 +975,7 @@ impl SettingsWindow {
             confirm_space_delete: None,
             space_drop: None,
             color_rules: Default::default(),
+            starred_senders: Default::default(),
             list_chips: Vec::new(),
             list_tree: None,
             nickname,
@@ -1161,6 +1166,7 @@ impl SettingsWindow {
         }
         self.listing = false;
         self.leave_color_rules(cx);
+        self.starred_senders = Default::default();
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
         }
@@ -1910,6 +1916,7 @@ impl Render for SettingsWindow {
             Tab::General => self.general(&t, cx),
             Tab::Accounts => self.accounts(&t, cx),
             Tab::Appearance if self.on_color_rules() => self.color_rules_page(&t, cx),
+            Tab::Appearance if self.on_starred_senders() => self.starred_senders_page(&t, cx),
             Tab::Appearance => self.appearance(&t, cx),
             Tab::Reading => self.reading(&t, cx),
             Tab::Composing => match self.edited_template(cx) {
@@ -1933,6 +1940,9 @@ impl Render for SettingsWindow {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Appearance if self.on_color_rules() => {
                 Some((tab.label(), t!("settings-color-rules")))
+            }
+            Tab::Appearance if self.on_starred_senders() => {
+                Some((tab.label(), t!("settings-starred-senders")))
             }
             Tab::Shortcuts if self.quick.is_some() => {
                 self.quick_title().map(|title| (tab.label(), title))
@@ -3961,8 +3971,10 @@ impl SettingsWindow {
         let quick = self.close_quick(cx);
         let color_rules = self.close_color_rules(cx);
         let template = self.close_template(cx);
+        let starred_senders = self.close_starred_senders(cx);
         let on_page = self.blocked_page
             || color_rules
+            || starred_senders
             || self.activity_page
             || adding
             || editing
@@ -5507,6 +5519,7 @@ impl SettingsWindow {
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
         let presets = self.layout_presets(t, cx);
+        let starred_senders = self.starred_senders_row(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5679,6 +5692,7 @@ impl SettingsWindow {
             ),
         ])
         .chain(color_rules)
+        .chain([starred_senders])
         .chain([
             group(
                 t,

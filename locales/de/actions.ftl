@@ -255,3 +255,5 @@ actions-menu-image-a11y = Aktionen für das Bild
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Vorheriger Monat
 actions-snooze-next-month-a11y = Nächster Monat
+actions-menu-star-sender = Absender mit Stern markieren
+actions-menu-unstar-sender = Absender nicht mehr markieren

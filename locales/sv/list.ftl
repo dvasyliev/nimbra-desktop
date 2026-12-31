@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] Sparade 1 fil i { $folder }.
    *[other] Sparade { $n } filer i { $folder }.
 }
+starred-senders-added = { $name } har lagts till bland stjärnmärkta avsändare
+starred-senders-removed = { $name } har tagits bort från stjärnmärkta avsändare
+starred-senders-full = Du kan ha högst 500 stjärnmärkta avsändare

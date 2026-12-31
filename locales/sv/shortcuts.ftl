@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = när som helst för att öppna det här fönstret.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TANGENT
 shortcuts-sheet-action = ÅTGÄRD
+shortcuts-action-star-sender = Stjärnmärk avsändare

@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = 即可打開此視窗。
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = 按鍵
 shortcuts-sheet-action = 動作
+shortcuts-action-star-sender = 為寄件人加星號

@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = a qualquer momento para abrir esta janela.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TECLA
 shortcuts-sheet-action = AÇÃO
+shortcuts-action-star-sender = Marcar remetente com estrela

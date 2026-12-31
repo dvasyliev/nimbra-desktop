@@ -1190,3 +1190,11 @@ settings-templates-edit = Edit template
 settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo
+
+settings-starred-senders = Starred senders
+settings-starred-senders-what = New mail from these people gets a star.
+starred-senders-none = No one yet
+starred-senders-how = To add someone, right-click one of their emails and choose Star sender.
+starred-senders-first-off = Starred first is off
+starred-senders-first-off-what = Turn it on to see their mail in its own section at the top of the inbox.
+starred-senders-turn-on = Turn on

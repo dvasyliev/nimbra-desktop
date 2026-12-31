@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = w dowolnej chwili, aby otworzyć to okno.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = KLAWISZ
 shortcuts-sheet-action = CZYNNOŚĆ
+shortcuts-action-star-sender = Oznacz nadawcę gwiazdką

@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = у будь-який час, щоб відкрит
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = КЛАВІША
 shortcuts-sheet-action = ДІЯ
+shortcuts-action-star-sender = Позначати відправника зірочкою

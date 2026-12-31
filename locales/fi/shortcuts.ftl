@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = milloin tahansa avataksesi tämän ikkunan.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = NÄPPÄIN
 shortcuts-sheet-action = TOIMINTO
+shortcuts-action-star-sender = Lisää lähettäjälle tähti

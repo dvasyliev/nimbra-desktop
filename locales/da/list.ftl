@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] Gemte 1 fil i { $folder }.
    *[other] Gemte { $n } filer i { $folder }.
 }
+starred-senders-added = { $name } er føjet til stjernemarkerede afsendere
+starred-senders-removed = { $name } er fjernet fra stjernemarkerede afsendere
+starred-senders-full = Du kan højst have 500 stjernemarkerede afsendere

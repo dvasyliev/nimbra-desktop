@@ -230,3 +230,6 @@ files-saved = { $n ->
     [few] { $n } fișiere salvate în { $folder }.
    *[other] { $n } de fișiere salvate în { $folder }.
 }
+starred-senders-added = { $name } a fost adăugat la expeditorii cu stea
+starred-senders-removed = { $name } a fost eliminat dintre expeditorii cu stea
+starred-senders-full = Poți avea cel mult 500 de expeditori cu stea

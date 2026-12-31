@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] Se guardó 1 archivo en { $folder }.
    *[other] Se guardaron { $n } archivos en { $folder }.
 }
+starred-senders-added = { $name } se añadió a los remitentes destacados
+starred-senders-removed = { $name } se quitó de los remitentes destacados
+starred-senders-full = Puedes tener como máximo 500 remitentes destacados

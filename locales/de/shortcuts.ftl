@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = jederzeit, um dieses Fenster zu öffnen.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TASTE
 shortcuts-sheet-action = AKTION
+shortcuts-action-star-sender = Absender mit Stern markieren
