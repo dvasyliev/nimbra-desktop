@@ -32,6 +32,8 @@ pub(super) struct Answered {
     /// Says when it is carried out, and whether it was: Undo waits for it, or a block still
     /// moving their mail would go on after it.
     carried_out: oneshot::Receiver<bool>,
+    /// The starred sender a No took off the list.
+    starred: Option<nimbra_core::settings::StarredSender>,
 }
 
 /// How long what was done here to waiting mail stands over what the store says, which
@@ -488,6 +490,8 @@ impl Nimbra {
         );
         let undone = Rc::new(Cell::new(false));
         let (says, carried_out) = oneshot::channel();
+        let starred = (!let_in).then(|| self.drop_starred(&address, cx)).flatten();
+        let dropped = starred.clone();
         // After the pill: offering it forgets what Z did before.
         self.undo_answered = Some(Answered {
             account: account.clone(),
@@ -496,6 +500,7 @@ impl Nimbra {
             let_in,
             undone: undone.clone(),
             carried_out,
+            starred,
         });
         self.screeners_changed(cx);
         self.hold(anchor);
@@ -536,6 +541,7 @@ impl Nimbra {
                     Err(_) if undone.get() => {}
                     Err(error) => {
                         if !let_in {
+                            this.restore_starred(dropped, cx);
                             this.recount_screened(&account, &rows, 1);
                         }
                         // Something else may be there to undo by now.
@@ -605,8 +611,10 @@ impl Nimbra {
             let_in,
             undone,
             carried_out,
+            starred,
         } = answer;
         undone.set(true);
+        self.restore_starred(starred, cx);
         let (Some(client), Some(store)) =
             (self.client_for(Some(&account)), self.store_of(&account))
         else {

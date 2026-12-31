@@ -33,7 +33,7 @@ use crate::app::{
     PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyWith, ReportSpam,
     SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
     ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleStarSender, ToggleTheme,
     Trash, Undo,
 };
 
@@ -286,6 +286,7 @@ pub static TABLE: &[Shortcut] = {
             boxed::<CopySenderAddress>,
         ),
         s("color-mail", Organising, &[], M, boxed::<ColorMail>),
+        s("star-sender", Organising, &[], M, boxed::<ToggleStarSender>),
         s(
             "reader-images",
             Reading,

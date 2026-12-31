@@ -262,6 +262,11 @@ mod group_row;
 mod grouped_list;
 #[path = "open_group.rs"]
 mod open_group;
+#[path = "starred_senders.rs"]
+mod starred_senders;
+#[cfg(test)]
+#[path = "starred_senders_tests.rs"]
+mod starred_senders_tests;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
@@ -476,6 +481,7 @@ actions!(
         ToggleSidebar,
         ToggleList,
         ToggleStar,
+        ToggleStarSender,
         MarkUnread,
         Trash,
         ReportSpam,
@@ -1711,6 +1717,10 @@ pub struct Nimbra {
     undo_answered: Option<screener::Answered>,
     /// The sender put in an inbox category last, that Z puts back (`put_sender_in`).
     undo_category: Option<menus::CategoryPut>,
+    undo_star_sender: Option<starred_senders::SenderPut>,
+    /// The starred senders Block took off, by the conversation it was blocked from, for
+    /// its Undo.
+    blocked_starred: Vec<(ThreadKey, nimbra_core::settings::StarredSender)>,
     /// The scheduled message Change time's menu is open for: (account, draft id).
     rescheduling: Option<(String, String)>,
     schedule_watch: bool,
@@ -3308,6 +3318,8 @@ impl Nimbra {
             screened_changes: HashMap::new(),
             undo_answered: None,
             undo_category: None,
+            undo_star_sender: None,
+            blocked_starred: Vec::new(),
             row_category: None,
             rescheduling: None,
             schedule_watch: false,
@@ -7618,6 +7630,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &CopySenderAddress, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.copy_sender_address(this.selected, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleStarSender, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.toggle_star_sender(None, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &ColorMail, _, cx| {

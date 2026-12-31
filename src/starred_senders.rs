@@ -1,0 +1,176 @@
+//! Starred senders (Settings › Appearance): Star sender and Stop starring sender, their
+//! Undo, and what Block does to the list. New mail is starred by the engine.
+
+use super::*;
+use nimbra_core::settings::StarredSender;
+
+/// What Z takes back after Star sender or Stop starring sender.
+pub(super) enum SenderPut {
+    /// Added, with the conversation as it was where it had no star yet.
+    Added {
+        address: String,
+        unstarred: Option<Box<Mail>>,
+    },
+    Removed(StarredSender),
+}
+
+impl Nimbra {
+    /// Every address any account sends from, and the shown one's.
+    fn all_own_addresses(&self) -> Vec<String> {
+        self.settings
+            .accounts
+            .iter()
+            .flat_map(|a| self.own_addresses(&a.id))
+            .chain([self.account.to_string()])
+            .collect()
+    }
+
+    /// Whom Star sender is about for the conversation in row `index`: `from` (one message's
+    /// sender, from its ⋯), else the latest who is not you. `None` where it is not offered.
+    pub(super) fn starrable(
+        &self,
+        index: usize,
+        from: Option<&mail::Person>,
+    ) -> Option<mail::Person> {
+        if !self.settings.starred_senders_on
+            || self.in_drafts()
+            || self.in_scheduled()
+            || self.in_screener()
+            || self.picked.len() >= 2
+        {
+            return None;
+        }
+        let mail = self.mails.get(index)?;
+        let account = self.account_of(mail);
+        if mail.id.as_deref().is_some_and(|id| self.waits(account, id)) {
+            return None;
+        }
+        let own = self.all_own_addresses();
+        let theirs = |person: &&mail::Person| {
+            mail::is_address(person.address.trim())
+                && !nimbra_core::grouping::is_own(&person.address, &own)
+        };
+        match from {
+            Some(from) => Some(from).filter(theirs),
+            None => Some(&mail.header.from)
+                .into_iter()
+                .chain(&mail.cast.senders)
+                .find(theirs),
+        }
+        .cloned()
+    }
+
+    /// Star sender, or Stop starring sender, for the selected conversation (`from`: one of
+    /// its messages' sender).
+    pub(super) fn toggle_star_sender(
+        &mut self,
+        from: Option<mail::Person>,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let index = self.selected;
+        // A lit group's row is no conversation's.
+        if self.group_cursor.is_some() || !self.visible().contains(&index) {
+            return;
+        }
+        self.star_sender_at(index, from, cx);
+    }
+
+    /// The same for the conversation in row `index`, as its row's menu does.
+    pub(super) fn star_sender_at(
+        &mut self,
+        index: usize,
+        from: Option<mail::Person>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(person) = self.starrable(index, from.as_ref()) else {
+            return;
+        };
+        let name = short(person.label(), 40);
+        if let Some(removed) = self.settings.forget_starred_sender(&person.address) {
+            self.save_settings(cx);
+            self.offer_undo(t!("starred-senders-removed", name = name), cx);
+            // After the pill: offering it forgets what Z did before.
+            self.undo_star_sender = Some(SenderPut::Removed(removed));
+            cx.notify();
+            return;
+        }
+        let own = self.all_own_addresses();
+        let now = crate::when::now_ms();
+        if self
+            .settings
+            .star_sender(&person.address, now, &own)
+            .is_err()
+        {
+            // Its address was checked (`starrable`): only a full list is refused.
+            self.notice = Some(t!("starred-senders-full"));
+            cx.notify();
+            return;
+        }
+        self.save_settings(cx);
+        let mail = &self.mails[index];
+        let unstarred = (!mail.starred).then(|| {
+            let mut before = mail.clone();
+            before.account = Some(self.account_of(mail).to_string());
+            Box::new(before)
+        });
+        self.offer_undo(t!("starred-senders-added", name = name), cx);
+        self.undo_star_sender = Some(SenderPut::Added {
+            address: person.address,
+            unstarred,
+        });
+        self.set_row_starred(index, true, cx);
+        self.reveal_row.set(true);
+        cx.notify();
+    }
+
+    /// Z after Star sender or Stop starring sender.
+    pub(super) fn undo_star_sender_put(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(put) = self.undo_star_sender.take() else {
+            return false;
+        };
+        match put {
+            SenderPut::Removed(sender) => self.restore_starred(Some(sender), cx),
+            SenderPut::Added { address, unstarred } => {
+                self.drop_starred(&address, cx);
+                if let Some(before) = unstarred {
+                    let (key, account) = self.thread_key(&before);
+                    match self.row_of(&key, &account) {
+                        Some(row) => self.set_row_starred(row, false, cx),
+                        // Another mailbox is open by now: told by its id.
+                        None => {
+                            for copy in std::iter::once(&*before).chain(&before.duplicates) {
+                                self.change_copy(copy, mail::Change::Unstar, cx);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        cx.notify();
+        true
+    }
+
+    /// Takes `address` off the starred senders (Block does too): what was there, to put
+    /// back with `restore_starred`.
+    pub(super) fn drop_starred(
+        &mut self,
+        address: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<StarredSender> {
+        let sender = self.settings.forget_starred_sender(address)?;
+        self.save_settings(cx);
+        Some(sender)
+    }
+
+    pub(super) fn restore_starred(
+        &mut self,
+        sender: Option<StarredSender>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(sender) = sender {
+            self.settings.restore_starred_sender(sender);
+            self.save_settings(cx);
+        }
+    }
+}
