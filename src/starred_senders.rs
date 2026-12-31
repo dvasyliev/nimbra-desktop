@@ -34,7 +34,7 @@ impl Nimbra {
         })
     }
 
-    /// Takes the Starred section's older rows out of `rows`; the open one stays.
+    /// Takes the Starred section's older rows out of `rows`; the open and picked ones stay.
     pub(super) fn keep_newest_starred(&self, rows: &mut Vec<usize>) {
         if !self.starred_marked() {
             return;
@@ -45,13 +45,14 @@ impl Nimbra {
                 return true;
             }
             listed += 1;
-            listed <= SHOWN || i == self.selected
+            listed <= SHOWN || i == self.selected || self.picked.contains(&i)
         });
     }
 
     /// Row `i` is one `keep_newest_starred` takes out.
     pub(super) fn past_newest_starred(&self, i: usize) -> bool {
         i != self.selected
+            && !self.picked.contains(&i)
             && self.section_at(i) == list::Section::Starred
             && self.starred_marked()
             && self.starred_rows().take_while(|&row| row != i).count() >= SHOWN
@@ -190,7 +191,10 @@ impl Nimbra {
             unstarred,
         });
         self.set_row_starred(index, true, cx);
-        self.reveal_row.set(true);
+        // Another row's menu leaves the list where it is scrolled.
+        if index == self.selected {
+            self.reveal_row.set(true);
+        }
         cx.notify();
     }
 

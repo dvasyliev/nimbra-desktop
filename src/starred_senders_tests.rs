@@ -371,3 +371,33 @@ fn the_keys_and_select_all_go_over_what_the_section_lists() {
     cx.run_until_parked();
     assert_eq!(nimbra.read_with(cx, |nimbra, _| nimbra.picked.len()), 5);
 }
+
+#[test]
+fn picked_conversations_stay_listed_past_the_four() {
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        let id = format!("s{n}");
+        fake.add(Fake::thread(&id, &["INBOX"], 10_000 - n * 100));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    cx.simulate_keystrokes("secondary-a");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("s");
+    cx.run_until_parked();
+    // Every one starred is still there for the next action on the pick.
+    nimbra.read_with(cx, |nimbra, _| assert_eq!(nimbra.targets().len(), 6));
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ s5+ s6+");
+}
+
+#[test]
+fn a_rows_menu_on_another_row_does_not_scroll_to_the_open_one() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.reveal_row.set(false);
+        nimbra.row_action(2, RowAction::StarSender, cx);
+        assert!(!nimbra.reveal_row.get());
+    });
+}
