@@ -211,9 +211,9 @@ fn the_bar_offers_it_by_what_it_will_do() {
     let (_one, nimbra, cx) = on(&mut app, &fake);
     let named = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
         nimbra.read_with(cx, |n, _| {
-            n.command_rows("starring sender")
+            n.command_rows("starring")
                 .into_iter()
-                .chain(n.command_rows("star sender"))
+                .chain(n.command_rows("star"))
                 .map(|row| row.label)
                 .collect::<Vec<_>>()
         })
@@ -419,7 +419,7 @@ fn each_sender_of_a_conversation_is_offered_by_name() {
             .map(|p| n.star_sender_label(p).to_string())
             .collect::<Vec<_>>()
     });
-    assert_eq!(named, ["Star t1@example.com", "Star Ben Ode"]);
+    assert_eq!(named, ["Star t1@example.com", "Star ben@example.com"]);
     nimbra.update(cx, |n, cx| n.row_action(0, RowAction::StarSender(1), cx));
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["ben@example.com"]);
