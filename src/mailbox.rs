@@ -2156,6 +2156,7 @@ impl Nimbra {
             })
             .collect();
         self.unsnooze_answered(&theirs);
+        self.star_listed(&theirs);
         // The change feed's arrivals are conversations: a list of messages is never given
         // one; the check that follows the feed lists the new messages instead.
         if self.messages_in(View::Inbox) {

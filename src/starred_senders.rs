@@ -268,6 +268,23 @@ impl Nimbra {
         }
     }
 
+    /// The list may have been read before new mail got its sender's star: the rows already
+    /// listed take it from `arrivals`.
+    pub(super) fn star_listed(&mut self, arrivals: &[Mail]) {
+        if !self.settings.starred_senders_on {
+            return;
+        }
+        for new in arrivals.iter().filter(|m| m.starred) {
+            let account = new.account.as_deref().unwrap_or_default();
+            for i in 0..self.mails.len() {
+                if self.mails[i].id == new.id && self.account_of(&self.mails[i]) == account {
+                    self.mails[i].starred = true;
+                    self.mails[i].labels.clone_from(&new.labels);
+                }
+            }
+        }
+    }
+
     pub(super) fn restore_starred(
         &mut self,
         sender: Option<StarredSender>,

@@ -475,3 +475,20 @@ fn a_block_refused_after_the_account_changed_keeps_the_sender() {
     cx.run_until_parked();
     assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
 }
+
+#[test]
+fn an_arrival_starred_after_the_list_was_read_is_listed_with_its_star() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        let mut row = n.mails[0].clone();
+        assert!(!row.starred);
+        row.starred = true;
+        row.labels.push("STARRED".into());
+        n.arrived(&account, vec![row.clone()], cx);
+        let listed = n.mails.iter().find(|m| m.id == row.id);
+        assert!(listed.expect("listed").starred);
+    });
+}
