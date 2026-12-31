@@ -1718,8 +1718,6 @@ pub struct Nimbra {
     /// The sender put in an inbox category last, that Z puts back (`put_sender_in`).
     undo_category: Option<menus::CategoryPut>,
     undo_star_sender: Option<starred_senders::SenderPut>,
-    /// The starred senders Block took off, by the conversation it was blocked from, for
-    /// its Undo.
     /// The scheduled message Change time's menu is open for: (account, draft id).
     rescheduling: Option<(String, String)>,
     schedule_watch: bool,

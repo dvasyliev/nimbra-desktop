@@ -253,6 +253,93 @@ fn a_no_in_the_gatekeeper_takes_the_sender_off_and_z_puts_them_back() {
     assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
 }
 
+// The unblock from the message itself, not from Settings.
+#[test]
+fn unblocking_from_the_message_puts_the_sender_back_and_z_takes_them_off() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    toggle(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.toggle_block_from(None, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let row = n.mails.iter().position(|m| m.id.as_deref() == Some("t1"));
+        let row = row.expect("the blocked thread's row");
+        let account = n.account_id.clone();
+        let label = n
+            .labels_of(&account)
+            .iter()
+            .find(|l| crate::blocking::is_label(&l.name))
+            .map(|l| l.id.clone())
+            .expect("the Blocked label");
+        n.mails[row].labels = vec![label];
+        n.done[row] = false;
+        n.selected = row;
+        n.toggle_block_from(None, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
+    z(cx);
+    assert_eq!(senders(&nimbra, cx), Vec::<String>::new());
+}
+
+#[test]
+fn a_no_in_the_gatekeeper_then_an_unblock_puts_the_sender_back() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    toggle(&nimbra, cx);
+    let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    nimbra.update(cx, |n, cx| {
+        n.answer(&account, "t1@example.com", "Sender t1", false, cx)
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.restar(&account, "t1@example.com", cx));
+    assert_eq!(senders(&nimbra, cx), ["t1@example.com"]);
+}
+
+// Unstarred mail dated between the starred ones is drawn under the section.
+#[test]
+fn done_opens_the_next_starred_past_unstarred_mail_dated_between() {
+    let fake = six_starred();
+    fake.add(Fake::thread("between", &["INBOX"], 9_750));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    let open = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.mails[n.selected].id.clone().unwrap_or_default()
+        })
+    };
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(open(cx), "s2");
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(open(cx), "s3");
+}
+
+#[test]
+fn an_arrival_star_is_the_listed_rows_own_flag_in_all_inboxes() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    nimbra.update(cx, |n, _| {
+        n.mails[0].primary_flags = Some(crate::data::PrimaryFlags {
+            unread: n.mails[0].unread,
+            starred: false,
+            timestamp_ms: n.mails[0].timestamp_ms,
+            has_attachments: None,
+            has_invite: None,
+            beyond: false,
+        });
+        let mut new = n.mails[0].clone();
+        new.starred = true;
+        new.account = Some(n.account_of(&n.mails[0]).to_string());
+        n.star_listed(&[new]);
+        assert!(n.mails[0].raw_starred());
+    });
+}
+
 /// Six starred conversations, newest first, over an unstarred one.
 fn six_starred() -> Arc<Fake> {
     let fake = Fake::new("me@example.com");

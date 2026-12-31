@@ -2942,7 +2942,12 @@ impl Nimbra {
                     }
                     Ok(unblocked) => {
                         match this.left_label.get_mut(&(id.clone(), account.clone())) {
-                            Some(left) => left.1 = unblocked,
+                            Some(left) => {
+                                left.1.clone_from(&unblocked);
+                                if let Some(address) = unblocked {
+                                    this.restar(&account, &address, cx);
+                                }
+                            }
                             // Undone while it was on its way: back now, blocked again.
                             None => {
                                 this.send_back(&account, id, label, cx);
@@ -3065,7 +3070,12 @@ impl Nimbra {
 
     /// Undo of a move out of Blocked: its sender goes back on the account's block list
     /// (and off the senders unblocked here).
-    pub(super) fn block_again(&self, account: &str, address: String, cx: &mut Context<Self>) {
+    pub(super) fn block_again(&mut self, account: &str, address: String, cx: &mut Context<Self>) {
+        // Only one still listed: taking off one that is not would forget what Block took.
+        if self.settings.is_starred_sender(&address) {
+            self.settings.unstar_blocked(account, &address);
+            self.save_settings(cx);
+        }
         let Some(store) = self.store_of(account) else {
             return;
         };

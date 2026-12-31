@@ -32,8 +32,8 @@ pub(super) struct Answered {
     /// Says when it is carried out, and whether it was: Undo waits for it, or a block still
     /// moving their mail would go on after it.
     carried_out: oneshot::Receiver<bool>,
-    /// The starred sender a No took off the list.
-    starred: Option<nimbra_core::settings::StarredSender>,
+    /// A No took a starred sender off the list.
+    starred: bool,
 }
 
 /// How long what was done here to waiting mail stands over what the store says, which
@@ -490,8 +490,12 @@ impl Nimbra {
         );
         let undone = Rc::new(Cell::new(false));
         let (says, carried_out) = oneshot::channel();
-        let starred = (!let_in).then(|| self.drop_starred(&address, cx)).flatten();
-        let dropped = starred.clone();
+        let starred = !let_in && self.settings.is_starred_sender(&address);
+        if starred {
+            // Kept, so a later Unblock in Settings puts them back too.
+            self.settings.unstar_blocked(&account, &address);
+            self.save_settings(cx);
+        }
         // After the pill: offering it forgets what Z did before.
         self.undo_answered = Some(Answered {
             account: account.clone(),
@@ -506,6 +510,7 @@ impl Nimbra {
         self.hold(anchor);
         let working = self.writes.begin();
         let waited = rows.clone();
+        let refused = address.clone();
         cx.spawn(async move |this, cx| {
             let done = cx
                 .background_executor()
@@ -541,7 +546,9 @@ impl Nimbra {
                     Err(_) if undone.get() => {}
                     Err(error) => {
                         if !let_in {
-                            this.restore_starred(dropped, cx);
+                            if starred {
+                                this.restar(&account, &refused, cx);
+                            }
                             this.recount_screened(&account, &rows, 1);
                         }
                         // Something else may be there to undo by now.
@@ -614,7 +621,9 @@ impl Nimbra {
             starred,
         } = answer;
         undone.set(true);
-        self.restore_starred(starred, cx);
+        if starred {
+            self.restar(&account, &address, cx);
+        }
         let (Some(client), Some(store)) =
             (self.client_for(Some(&account)), self.store_of(&account))
         else {

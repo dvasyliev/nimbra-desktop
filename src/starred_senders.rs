@@ -290,7 +290,7 @@ impl Nimbra {
             let account = new.account.as_deref().unwrap_or_default();
             for i in 0..self.mails.len() {
                 if self.mails[i].id == new.id && self.account_of(&self.mails[i]) == account {
-                    self.mails[i].starred = true;
+                    self.mails[i].set_primary_starred(true);
                     self.mails[i].labels.clone_from(&new.labels);
                 }
             }

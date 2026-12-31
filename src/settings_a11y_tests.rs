@@ -755,7 +755,7 @@ fn unblocking_in_settings_puts_a_starred_sender_back() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let account = nimbra.update(cx, |n, _| {
         let account = n.account_id.clone();
-        n.settings.star_sender("sam@studio.example", 1, &[]);
+        let _ = n.settings.star_sender("sam@studio.example", 1, &[]);
         n.settings.unstar_blocked(&account, "sam@studio.example");
         account
     });
