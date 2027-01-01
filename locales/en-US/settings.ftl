@@ -1193,6 +1193,8 @@ settings-templates-undo = Undo
 
 settings-starred-senders = Starred senders
 settings-starred-senders-what = New mail from these people gets a star.
+settings-starred-senders-list = Starred sender list
+settings-starred-senders-list-what = See who is on the list and remove them.
 starred-senders-none = No one yet
 starred-senders-how = To add someone, right-click one of their emails and choose { $action }.
 starred-senders-first-off = Starred first is off

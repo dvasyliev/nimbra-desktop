@@ -5521,7 +5521,7 @@ impl SettingsWindow {
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
         let presets = self.layout_presets(t, cx);
-        let starred_senders = self.starred_senders_row(t, cx);
+        let starred_senders = self.starred_senders_rows(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5694,7 +5694,7 @@ impl SettingsWindow {
             ),
         ])
         .chain(color_rules)
-        .chain([starred_senders])
+        .chain(starred_senders)
         .chain([
             group(
                 t,

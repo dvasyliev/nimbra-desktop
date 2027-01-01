@@ -611,3 +611,29 @@ fn done_at_the_end_of_the_section_opens_the_starred_one_that_moves_up() {
     cx.run_until_parked();
     assert_eq!(open(cx), "s5");
 }
+
+#[test]
+fn a_messages_menu_offers_star_sender_after_filter_like_this() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = on(&mut app, &fake);
+    let actions: Vec<MessageAction> = nimbra.read_with(cx, |n, _| {
+        n.message_menu(0).iter().map(|item| item.0).collect()
+    });
+    let at = |wanted| actions.iter().position(|a| *a == wanted).expect("offered");
+    assert_eq!(at(MessageAction::StarSender), at(MessageAction::Filter) + 1);
+}
+
+#[test]
+fn show_all_is_in_the_middle_of_the_section() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    let row = cx.debug_bounds("list-starred-show-all").expect("the row");
+    let words = cx.debug_bounds("list-starred-show-all-button");
+    let words = words.expect("its button");
+    let off = (words.center().x - row.center().x).abs();
+    assert!(off < px(1.), "{words:?} in {row:?}");
+}

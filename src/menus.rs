@@ -4882,10 +4882,12 @@ impl Nimbra {
         }
         // Someone else's: no blocking yourself.
         let address = header.from.address.trim().to_lowercase();
-        if let Some(sender) = self.starrable(self.selected, Some(&header.from)) {
-            let label = self.star_sender_label(&sender);
-            items.push((MessageAction::StarSender, "user", label));
-        }
+        let star_sender = self
+            .starrable(self.selected, Some(&header.from))
+            .map(|sender| {
+                let label = self.star_sender_label(&sender);
+                (MessageAction::StarSender, "user", label)
+            });
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
             let name = short(header.from.label(), 32);
             let blocked = self.sender_blocked(self.selected)
@@ -4906,9 +4908,11 @@ impl Nimbra {
                 "funnel",
                 t!("actions-menu-filter-like-this"),
             ));
+            items.extend(star_sender);
             items.extend(person);
             items.push((MessageAction::Block, "user-x", label));
         } else {
+            items.extend(star_sender);
             items.extend(person);
         }
         // Last. With others beside it, this one alone, out of a bin (there the conversation

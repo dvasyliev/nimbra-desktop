@@ -1,11 +1,11 @@
-//! Settings › Appearance › Starred senders, a page of its own: the switch, the senders with
-//! Remove and its Undo, and Starred first where it is off.
+//! Settings › Appearance › Starred senders: the switch and Starred first where it is off, and a
+//! page of its own for the senders, with Remove and its Undo.
 
 use super::*;
 use nimbra_core::settings::StarredSender;
 
 /// The stop of the row on Appearance that opens the page.
-const ROW: &str = "starred-senders";
+const ROW: &str = "starred-senders-list";
 
 /// What the page holds besides the senders.
 #[derive(Default)]
@@ -17,17 +17,72 @@ pub(super) struct Pane {
 }
 
 impl SettingsWindow {
-    /// Appearance's row that opens the page, how many senders there are as its value.
-    pub(super) fn starred_senders_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let setting = setting!(
-            Appearance,
-            "starred-senders",
-            "settings-starred-senders",
-            "settings-starred-senders-what",
-            keywords = ["vip", "star", "important", "people"]
+    /// Appearance's switch; while on, the row that opens the page (how many senders there are
+    /// as its value) and what Starred first being off means for them.
+    pub(super) fn starred_senders_rows(
+        &self,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let n = self.owner.read(cx);
+        let on = n.settings.starred_senders_on;
+        let starred_first = n.look.starred_first;
+        let count = n.settings.starred_senders.len();
+        let switch = self.toggle(
+            t,
+            setting!(
+                Appearance,
+                "starred-senders",
+                "settings-starred-senders",
+                "settings-starred-senders-what",
+                keywords = ["vip", "star", "important", "people"]
+            ),
+            on,
+            cx,
+            |n| {
+                let on = !n.settings.starred_senders_on;
+                n.settings.set_starred_senders_on(on, crate::when::now_ms());
+            },
         );
-        let count = self.owner.read(cx).settings.starred_senders.len();
-        self.page_row(t, ROW, setting, count, Self::open_starred_senders, cx)
+        let mut out = vec![group(t, None, vec![switch])];
+        if !on {
+            return out;
+        }
+        let list = setting!(
+            Appearance,
+            "starred-senders-list",
+            "settings-starred-senders-list",
+            "settings-starred-senders-list-what",
+            keywords = ["vip", "remove"],
+            available = |n| n.settings.starred_senders_on
+        );
+        out.push(self.page_row(t, ROW, list, count, Self::open_starred_senders, cx));
+
+        if !starred_first {
+            let turn_on = t!("starred-senders-turn-on");
+            let button = button(t, ButtonKind::Secondary, &turn_on, None)
+                .id("starred-senders-first")
+                .a11y_button(turn_on.clone())
+                .stop(self.stops.get("starred-senders-first", cx).round(9.), t)
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.owner.update(cx, |n, cx| {
+                        let look = crate::list_look::ListLook {
+                            starred_first: true,
+                            ..n.look
+                        };
+                        n.set_look(look, cx);
+                    })
+                }));
+            let off = row(
+                t,
+                &t!("starred-senders-first-off"),
+                &t!("starred-senders-first-off-what"),
+                button,
+            );
+            out.push(group(t, None, vec![off]));
+        }
+        out
     }
 
     pub(super) fn open_starred_senders(&mut self, cx: &mut Context<Self>) {
@@ -55,54 +110,8 @@ impl SettingsWindow {
         t: &Theme,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let n = self.owner.read(cx);
-        let on = n.settings.starred_senders_on;
-        let starred_first = n.look.starred_first;
-        let senders = n.settings.starred_senders.clone();
-
-        let label = t!("settings-starred-senders");
-        let what = t!("settings-starred-senders-what");
-        let switch = switch(t, "starred-senders-on", on)
-            .spoken(label.clone(), what.clone())
-            .stop(
-                self.stops
-                    .get("starred-senders-on", cx)
-                    .tab_stop(true)
-                    .round(10.5),
-                t,
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.set(cx, |n| {
-                    let on = !n.settings.starred_senders_on;
-                    n.settings.set_starred_senders_on(on, crate::when::now_ms());
-                })
-            }));
-        let mut out = vec![group(t, None, vec![row(t, &label, &what, switch)])];
-
-        if on && !starred_first {
-            let turn_on = t!("starred-senders-turn-on");
-            let button = button(t, ButtonKind::Secondary, &turn_on, None)
-                .id("starred-senders-first")
-                .a11y_button(turn_on.clone())
-                .stop(self.stops.get("starred-senders-first", cx).round(9.), t)
-                .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.owner.update(cx, |n, cx| {
-                        let look = crate::list_look::ListLook {
-                            starred_first: true,
-                            ..n.look
-                        };
-                        n.set_look(look, cx);
-                    })
-                }));
-            let off = row(
-                t,
-                &t!("starred-senders-first-off"),
-                &t!("starred-senders-first-off-what"),
-                button,
-            );
-            out.push(group(t, None, vec![off]));
-        }
+        let senders = self.owner.read(cx).settings.starred_senders.clone();
+        let mut out = Vec::new();
 
         let mut rows = Vec::new();
         if let Some(gone) = &self.starred_senders.removed {

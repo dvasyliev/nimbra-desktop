@@ -4408,6 +4408,8 @@ impl RowText {
     }
 }
 pub(super) const HEADER_H: f32 = 14. + 12. + 6.;
+/// The row of "Show all" under the Starred section.
+const SHOW_ALL_H: f32 = 36.;
 const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
 /// The row that says an open group's older mail waits for a connection.
 const OFFLINE_H: f32 = 44.;
@@ -4443,7 +4445,8 @@ impl Slot {
     /// Its height, with thread rows `row_h` tall (`RowText::height`).
     fn height(self, row_h: f32) -> f32 {
         match self {
-            Slot::Section(_) | Slot::Header(_) | Slot::ShowStarred => HEADER_H,
+            Slot::Section(_) | Slot::Header(_) => HEADER_H,
+            Slot::ShowStarred => SHOW_ALL_H,
             Slot::Row(_) | Slot::Group(_) => row_h,
             Slot::Senders(height) | Slot::Note(_, height) => height,
             Slot::Waiting(_) => WAITING_H,
@@ -4988,25 +4991,27 @@ fn offline_row(t: &Theme) -> AnyElement {
         .into_any_element()
 }
 
-/// "Show all" under the Starred section's newest: the Starred mailbox.
+/// "Show all" under the Starred section's newest: the Starred mailbox. As the sidebar's own
+/// Show all under the people waiting.
 fn show_starred_row(t: &Theme, cx: &mut Context<Nimbra>) -> AnyElement {
     let words = t!("reading-person-show-all");
-    let bright = t.text;
     div()
         .id("list-starred-show-all")
         .debug_selector(|| "list-starred-show-all".into())
-        .role(gpui::Role::Button)
-        .aria_label(words.clone())
         .flex()
         .flex_none()
         .items_center()
-        .h(dp(HEADER_H))
-        .pl(dp(14.))
-        .cursor_pointer()
-        .text_color(t.text2)
-        .hover(move |s| s.text_color(bright))
-        .child(words)
-        .on_click(cx.listener(|this, _, _, cx| this.go_to(View::Starred, cx)))
+        .justify_center()
+        .h(dp(SHOW_ALL_H))
+        .child(
+            button(t, ButtonKind::Ghost, &words, None)
+                .id("list-starred-show-all-button")
+                .debug_selector(|| "list-starred-show-all-button".into())
+                .a11y_button(words.clone())
+                .own_press()
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.go_to(View::Starred, cx))),
+        )
         .into_any_element()
 }
 
