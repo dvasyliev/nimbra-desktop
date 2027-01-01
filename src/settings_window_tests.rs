@@ -4284,10 +4284,7 @@ fn with_no_starred_senders_the_page_says_where_to_add_one() {
     take_drawn_titles();
     let (_settings, _scx) = starred_senders_page(&nimbra, cx);
     let drawn = take_drawn_titles();
-    assert!(
-        drawn.contains(t!("starred-senders-none").as_ref()),
-        "{drawn:?}"
-    );
+    assert!(drawn.contains(t!("sender-list-none").as_ref()), "{drawn:?}");
 }
 
 #[test]

@@ -33,8 +33,8 @@ use crate::app::{
     PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyWith, ReportSpam,
     SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
     ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleStarSender, ToggleTheme,
-    Trash, Undo,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
+    ToggleStarSender, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform

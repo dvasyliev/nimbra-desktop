@@ -52,14 +52,14 @@ impl SettingsWindow {
             Appearance,
             "starred-senders-list",
             "settings-starred-senders-list",
-            "settings-starred-senders-list-what",
+            "settings-sender-list-what",
             keywords = ["vip", "remove"],
             available = |n| n.settings.starred_senders_on
         );
         out.push(self.page_row(t, ROW, list, count, Self::open_starred_senders, cx));
 
         if !starred_first {
-            let turn_on = t!("starred-senders-turn-on");
+            let turn_on = t!("sender-list-turn-on");
             let button = button(t, ButtonKind::Secondary, &turn_on, None)
                 .id("starred-senders-first")
                 .a11y_button(turn_on.clone())
@@ -77,7 +77,7 @@ impl SettingsWindow {
             let off = row(
                 t,
                 &t!("starred-senders-first-off"),
-                &t!("starred-senders-first-off-what"),
+                &t!("sender-list-first-off-what"),
                 button,
             );
             out.push(group(t, None, vec![off]));
@@ -152,8 +152,8 @@ impl SettingsWindow {
             let action = t!("actions-menu-star-sender", name = "name@example.com");
             rows.push(note_row(
                 t,
-                &t!("starred-senders-none"),
-                &t!("starred-senders-how", action = action.as_ref()),
+                &t!("sender-list-none"),
+                &t!("sender-list-how", action = action.as_ref()),
             ));
         }
         out.push(group(t, None, rows));

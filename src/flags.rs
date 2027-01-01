@@ -49,7 +49,9 @@ pub fn said(key: &str) -> &str {
 /// Every message that says star, and the one that says flag.
 const WORDS: &[(&str, &str)] = &[
     ("actions-menu-star", "flag-it"),
+    ("actions-menu-star-sender", "flag-sender"),
     ("actions-menu-unstar", "flag-clear"),
+    ("actions-menu-unstar-sender", "flag-sender-stop"),
     ("actions-swipe-button-star", "flag-it"),
     ("actions-swipe-button-star-tip", "flag-it"),
     ("actions-swipe-button-unstar", "flag-unflag"),
@@ -75,10 +77,18 @@ const WORDS: &[(&str, &str)] = &[
     ("settings-filter-star", "flag-filter"),
     ("settings-inbox-starred-first", "flag-first"),
     ("settings-row-button-star", "flag-it"),
+    ("settings-starred-senders", "flag-senders"),
+    ("settings-starred-senders-list", "flag-senders-list"),
+    ("settings-starred-senders-what", "flag-senders-what"),
     ("shortcuts-action-go-starred", "flag-go-to"),
+    ("shortcuts-action-star-sender", "flag-sender-action"),
     ("shortcuts-action-toggle-star", "flag-it"),
     ("smart-field-flagged", "flag-field-flagged"),
     ("smart-field-unflagged", "flag-field-unflagged"),
+    ("starred-senders-added", "flag-senders-added"),
+    ("starred-senders-first-off", "flag-senders-first-off"),
+    ("starred-senders-full", "flag-senders-full"),
+    ("starred-senders-removed", "flag-senders-removed"),
 ];
 
 #[cfg(test)]

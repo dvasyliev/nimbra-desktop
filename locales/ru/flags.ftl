@@ -29,3 +29,15 @@ flag-filter-does = поставить флажок
 # A smart mailbox's conditions.
 flag-field-flagged = Письмо с флажком
 flag-field-unflagged = Письмо без флажка
+
+# Starred senders, said with a flag.
+flag-sender = Поставить флажок: { $name }
+flag-sender-stop = Больше не ставить флажок: { $name }
+flag-sender-action = Ставить флажок отправителю
+flag-senders-added = { $name } добавлен в отправители с флажком
+flag-senders-removed = { $name } удалён из отправителей с флажком
+flag-senders-full = Отправителей с флажком может быть не больше 500
+flag-senders = Отправители с флажком
+flag-senders-what = Новые письма от этих людей получают флажок.
+flag-senders-list = Список отправителей с флажком
+flag-senders-first-off = «Сначала с флажком» выключено

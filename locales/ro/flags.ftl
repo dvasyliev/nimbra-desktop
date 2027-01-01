@@ -29,3 +29,15 @@ flag-filter-does = marchează cu steag
 # A smart mailbox's conditions.
 flag-field-flagged = Mesajul are steag
 flag-field-unflagged = Mesajul nu are steag
+
+# Starred senders, said with a flag.
+flag-sender = Marchează cu steag: { $name }
+flag-sender-stop = Nu mai marca cu steag: { $name }
+flag-sender-action = Marchează expeditorul cu steag
+flag-senders-added = { $name } a fost adăugat la expeditorii cu steag
+flag-senders-removed = { $name } a fost eliminat dintre expeditorii cu steag
+flag-senders-full = Poți avea cel mult 500 de expeditori cu steag
+flag-senders = Expeditori cu steag
+flag-senders-what = E-mailurile noi de la aceste persoane primesc un steag.
+flag-senders-list = Lista expeditorilor cu steag
+flag-senders-first-off = Întâi cele cu steag este dezactivat

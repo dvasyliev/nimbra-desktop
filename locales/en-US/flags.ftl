@@ -33,3 +33,15 @@ flag-filter-does = flag it
 # A smart mailbox's conditions.
 flag-field-flagged = Message is flagged
 flag-field-unflagged = Message is not flagged
+
+# Starred senders, said with a flag.
+flag-sender = Flag { $name }
+flag-sender-stop = Stop flagging { $name }
+flag-sender-action = Flag sender
+flag-senders-added = { $name } added to flagged senders
+flag-senders-removed = { $name } removed from flagged senders
+flag-senders-full = You can have at most 500 flagged senders
+flag-senders = Flagged senders
+flag-senders-what = New mail from these people gets a flag.
+flag-senders-list = Flagged sender list
+flag-senders-first-off = Flagged first is off

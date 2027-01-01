@@ -29,3 +29,15 @@ flag-filter-does = oznacz flagą
 # A smart mailbox's conditions.
 flag-field-flagged = Wiadomość z flagą
 flag-field-unflagged = Wiadomość bez flagi
+
+# Starred senders, said with a flag.
+flag-sender = Oflaguj: { $name }
+flag-sender-stop = Przestań oflagowywać: { $name }
+flag-sender-action = Oflaguj nadawcę
+flag-senders-added = { $name } dodano do oflagowanych nadawców
+flag-senders-removed = { $name } usunięto z oflagowanych nadawców
+flag-senders-full = Możesz mieć najwyżej 500 oflagowanych nadawców
+flag-senders = Oflagowani nadawcy
+flag-senders-what = Nowa poczta od tych osób dostaje flagę.
+flag-senders-list = Lista oflagowanych nadawców
+flag-senders-first-off = Opcja Najpierw oflagowane jest wyłączona
