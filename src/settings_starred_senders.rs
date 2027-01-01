@@ -44,7 +44,7 @@ impl SettingsWindow {
                 n.settings.set_starred_senders_on(on, crate::when::now_ms());
             },
         );
-        let mut out = vec![group(t, None, vec![switch])];
+        let mut out = vec![switch];
         if !on {
             return out;
         }
@@ -80,7 +80,7 @@ impl SettingsWindow {
                 &t!("sender-list-first-off-what"),
                 button,
             );
-            out.push(group(t, None, vec![off]));
+            out.push(off);
         }
         out
     }

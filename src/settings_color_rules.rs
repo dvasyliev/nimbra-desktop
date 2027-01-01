@@ -346,10 +346,11 @@ impl SettingsWindow {
             available = |_| color_rules_kept::read(|_| ()).is_some()
         );
         let count = color_rules_kept::read(|kept| kept.rules.len())?;
-        Some(self.page_row(t, ROW, setting, count, Self::open_color_rules, cx))
+        let row = self.page_row(t, ROW, setting, count, Self::open_color_rules, cx);
+        Some(group(t, None, vec![row]))
     }
 
-    /// A row that opens a page under its section, `count` of what the page lists as its value.
+    /// A row that opens a page, `count` of what the page lists as its value.
     pub(super) fn page_row(
         &self,
         t: &Theme,
@@ -363,6 +364,7 @@ impl SettingsWindow {
         let hover = t.hover;
         let opens = div()
             .id(stop)
+            .debug_selector(move || stop.to_string())
             .role(Role::Button)
             .spoken(setting.label(), setting.detail())
             .when_some(shown.clone(), |d, shown| d.aria_value(shown))
@@ -383,7 +385,7 @@ impl SettingsWindow {
                     .child(icon("next", 14., t.text3)),
             ))
             .on_click(cx.listener(move |this, _, _, cx| open(this, cx)));
-        group(t, None, vec![opens.into_any_element()])
+        opens.into_any_element()
     }
 
     /// The page, the keys on its way back.

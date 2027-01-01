@@ -5521,7 +5521,25 @@ impl SettingsWindow {
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
         let presets = self.layout_presets(t, cx);
-        let starred_senders = self.starred_senders_rows(t, cx);
+        let mark_rows = std::iter::once(mark_row)
+            .chain(self.starred_senders_rows(t, cx))
+            .collect();
+        // The section is named by the mark chosen, and found in search by that name.
+        let mark_section = match look.mark {
+            Mark::Star => setting!(
+                Appearance,
+                "star-section",
+                "settings-mark-star",
+                available = |n| n.look.mark == Mark::Star
+            ),
+            Mark::Flag => setting!(
+                Appearance,
+                "flag-section",
+                "settings-mark-flag",
+                available = |n| n.look.mark == Mark::Flag
+            ),
+        };
+        let mark_section = self.setting_group(t, mark_section, group(t, None, mark_rows), cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5674,7 +5692,7 @@ impl SettingsWindow {
                     .into_iter()
                     .chain(preview_row)
                     .chain(columns_row)
-                    .chain([checkboxes_row, worded_row, mark_row, unread_row])
+                    .chain([checkboxes_row, worded_row, unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
@@ -5694,7 +5712,7 @@ impl SettingsWindow {
             ),
         ])
         .chain(color_rules)
-        .chain(starred_senders)
+        .chain([mark_section])
         .chain([
             group(
                 t,
