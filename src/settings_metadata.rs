@@ -226,6 +226,17 @@ mod tests {
     }
 
     #[test]
+    fn the_starred_settings_are_found_by_flag_too() {
+        for id in [
+            "starred-senders",
+            "starred-senders-list",
+            "collapse-starred",
+        ] {
+            assert!(search("flagged").iter().any(|hit| hit.id == id), "{id}");
+        }
+    }
+
+    #[test]
     fn words_can_span_the_title_detail_section_and_keywords() {
         let query = format!(
             "  THRÉADS  {} {} {}",

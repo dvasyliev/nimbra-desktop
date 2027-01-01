@@ -72,6 +72,7 @@ const WORDS: &[(&str, &str)] = &[
     ("quick-step-star", "flag-it"),
     ("reading-remove-star", "flag-clear"),
     ("reading-star", "flag-it"),
+    ("settings-collapse-starred", "flag-collapse"),
     ("settings-custom-star", "flag-colors"),
     ("settings-filter-does-star", "flag-filter-does"),
     ("settings-filter-star", "flag-filter"),

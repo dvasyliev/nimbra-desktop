@@ -41,6 +41,7 @@ flag-sender-action = Flag sender
 flag-senders-added = { $name } added to flagged senders
 flag-senders-removed = { $name } removed from flagged senders
 flag-senders-full = You can have at most 500 flagged senders
+flag-collapse = Collapse flagged emails
 flag-senders = Flagged senders
 flag-senders-what = New mail from these people gets a flag.
 flag-senders-list = Flagged sender list

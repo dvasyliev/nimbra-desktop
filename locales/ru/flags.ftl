@@ -37,6 +37,7 @@ flag-sender-action = Ставить флажок отправителю
 flag-senders-added = { $name } добавлен в отправители с флажком
 flag-senders-removed = { $name } удалён из отправителей с флажком
 flag-senders-full = Отправителей с флажком может быть не больше 500
+flag-collapse = Сворачивать письма с флажком
 flag-senders = Отправители с флажком
 flag-senders-what = Новые письма от этих людей получают флажок.
 flag-senders-list = Список отправителей с флажком

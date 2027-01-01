@@ -41,6 +41,7 @@ flag-sender-action = Sinalizar remetente
 flag-senders-added = { $name } foi adicionado aos remetentes sinalizados
 flag-senders-removed = { $name } foi removido dos remetentes sinalizados
 flag-senders-full = Pode ter no máximo 500 remetentes sinalizados
+flag-collapse = Recolher e-mails sinalizados
 flag-senders = Remetentes sinalizados
 flag-senders-what = O novo correio destas pessoas é sinalizado.
 flag-senders-list = Lista de remetentes sinalizados

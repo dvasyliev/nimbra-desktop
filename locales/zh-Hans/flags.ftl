@@ -37,6 +37,7 @@ flag-sender-action = 为发件人加旗标
 flag-senders-added = 已将 { $name } 添加到旗标发件人
 flag-senders-removed = 已将 { $name } 从旗标发件人中移除
 flag-senders-full = 旗标发件人最多 500 个
+flag-collapse = 折叠旗标邮件
 flag-senders = 旗标发件人
 flag-senders-what = 这些人发来的新邮件会加上旗标。
 flag-senders-list = 旗标发件人列表

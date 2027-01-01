@@ -37,6 +37,7 @@ flag-sender-action = Marchează expeditorul cu steag
 flag-senders-added = { $name } a fost adăugat la expeditorii cu steag
 flag-senders-removed = { $name } a fost eliminat dintre expeditorii cu steag
 flag-senders-full = Poți avea cel mult 500 de expeditori cu steag
+flag-collapse = Restrânge e-mailurile cu steag
 flag-senders = Expeditori cu steag
 flag-senders-what = E-mailurile noi de la aceste persoane primesc un steag.
 flag-senders-list = Lista expeditorilor cu steag

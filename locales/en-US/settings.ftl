@@ -1191,6 +1191,8 @@ settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo
 
+settings-collapse-starred = Collapse starred emails
+settings-collapse-what = Only the newest show, with Show all for the rest. Off, the section lists every one.
 settings-starred-senders = Starred senders
 settings-starred-senders-what = New mail from these people gets a star.
 settings-starred-senders-list = Starred sender list

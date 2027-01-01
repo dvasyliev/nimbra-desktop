@@ -2528,7 +2528,7 @@ impl Nimbra {
         }
         // Nothing open to page through.
         if self.space_lights() {
-            if down && let Some(row) = self.space_start() {
+            if down && let Some(row) = self.space_unlisted().or_else(|| self.space_start()) {
                 self.show_list(false, cx);
                 self.open_unread(row, cx);
             } else if down && self.aim_at_group() {

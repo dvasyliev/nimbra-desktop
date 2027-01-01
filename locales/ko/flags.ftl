@@ -37,6 +37,7 @@ flag-sender-action = 보낸 사람에 플래그 지정
 flag-senders-added = { $name }님을 플래그 지정된 보낸 사람에 추가했습니다
 flag-senders-removed = { $name }님을 플래그 지정된 보낸 사람에서 제거했습니다
 flag-senders-full = 플래그 지정된 보낸 사람은 최대 500명입니다
+flag-collapse = 플래그가 있는 메일 접기
 flag-senders = 플래그 지정된 보낸 사람
 flag-senders-what = 이 사람들이 보낸 새 메일에는 플래그가 지정됩니다.
 flag-senders-list = 플래그 지정된 보낸 사람 목록

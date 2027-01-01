@@ -354,7 +354,8 @@ fn six_starred() -> Arc<Fake> {
     fake
 }
 
-/// Signed in to `fake`, with Starred first and Starred senders as told.
+/// Signed in to `fake`, with Starred first, and Starred senders and the collapsed section as
+/// told.
 fn starred_first<'a>(
     app: &'a mut gpui::TestAppContext,
     fake: &Arc<Fake>,
@@ -367,6 +368,7 @@ fn starred_first<'a>(
     let (one, nimbra, cx) = on(app, fake);
     nimbra.update(cx, |nimbra, _| {
         nimbra.settings.starred_senders_on = senders_on;
+        nimbra.settings.collapse_starred = senders_on;
         nimbra.look.starred_first = true;
     });
     (one, nimbra, cx)
@@ -404,7 +406,7 @@ fn the_section_lists_the_four_newest_and_show_all_from_the_fifth() {
 }
 
 #[test]
-fn with_starred_senders_off_the_section_lists_every_starred_one() {
+fn with_the_section_not_collapsed_it_lists_every_starred_one() {
     let fake = six_starred();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = starred_first(&mut app, &fake, false);
@@ -446,7 +448,7 @@ fn all_inboxes_list_four_starred_of_all_the_accounts() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = crate::app::app_tests::launched_with(&mut app, &[work, home]);
     nimbra.update(cx, |nimbra, cx| {
-        nimbra.settings.starred_senders_on = true;
+        nimbra.settings.collapse_starred = true;
         nimbra.look.starred_first = true;
         nimbra.select_mailbox(View::ALL_INBOXES, cx);
     });
@@ -636,4 +638,123 @@ fn show_all_is_in_the_middle_of_the_section() {
     let words = words.expect("its button");
     let off = (words.center().x - row.center().x).abs();
     assert!(off < px(1.), "{words:?} in {row:?}");
+}
+
+#[test]
+fn collapsing_the_section_does_not_ask_for_starred_senders() {
+    let fake = six_starred();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, false);
+    nimbra.update(cx, |nimbra, _| nimbra.settings.collapse_starred = true);
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ t1");
+    assert!(has_show_all(&nimbra, cx));
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.settings.collapse_starred = false;
+        nimbra.settings.starred_senders_on = true;
+    });
+    assert_eq!(listed(&nimbra, cx), "s1+ s2+ s3+ s4+ s5+ s6+ t1");
+    assert!(!has_show_all(&nimbra, cx));
+}
+
+#[test]
+fn under_unread_the_section_stays_collapsed_and_show_all_keeps_the_filter() {
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        fake.add(Fake::thread(
+            &format!("s{n}"),
+            &["INBOX", "STARRED", "UNREAD"],
+            10_000 - n * 100,
+        ));
+    }
+    fake.add(Fake::thread("s7", &["INBOX", "STARRED"], 100));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(true, cx));
+    cx.run_until_parked();
+    assert!(has_show_all(&nimbra, cx));
+    nimbra.update(cx, |nimbra, cx| nimbra.go_to(View::Starred, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.unread_only));
+    // s1 was read on the way in; s7 is read.
+    assert_eq!(listed(&nimbra, cx), "s2*+ s3*+ s4*+ s5*+ s6*+");
+}
+
+#[test]
+fn space_reaches_the_unread_starred_ones_past_the_newest() {
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        fake.add(Fake::thread(
+            &format!("s{n}"),
+            &["INBOX", "STARRED", "UNREAD"],
+            10_000 - n * 100,
+        ));
+    }
+    fake.add(Fake::thread("t1", &["INBOX", "UNREAD"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    let mut opened = Vec::new();
+    for _ in 0..8 {
+        nimbra.update(cx, |nimbra, cx| nimbra.open_next_unread(cx));
+        cx.run_until_parked();
+        let id = nimbra.read_with(cx, |nimbra, _| nimbra.mails[nimbra.selected].id.clone());
+        if opened.last() != Some(&id) {
+            opened.push(id);
+        }
+    }
+    let opened: Vec<String> = opened.into_iter().flatten().collect();
+    assert!(
+        ["s5", "s6", "t1"]
+            .iter()
+            .all(|id| opened.iter().any(|o| o == id)),
+        "{opened:?}"
+    );
+}
+
+#[test]
+fn with_conversations_off_a_snooze_takes_the_messages_past_the_newest_too() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        fake.add_message(
+            "t",
+            &format!("m{n}"),
+            &["INBOX", "STARRED"],
+            now - n * 1_000,
+        );
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = starred_first(&mut app, &fake, true);
+    nimbra.update(cx, |nimbra, cx| nimbra.set_conversations(false, cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |nimbra, _| {
+        let rows = nimbra.visible();
+        assert_eq!(nimbra.with_their_conversations(vec![rows[0]]).len(), 6);
+    });
+}
+
+#[test]
+fn space_with_nothing_open_starts_at_an_unread_starred_one_past_the_newest() {
+    let fake = Fake::new("me@example.com");
+    for n in 1..=6i64 {
+        let labels: &[&str] = if n > 4 {
+            &["INBOX", "STARRED", "UNREAD"]
+        } else {
+            &["INBOX", "STARRED"]
+        };
+        fake.add(Fake::thread(&format!("s{n}"), labels, 10_000 - n * 100));
+    }
+    fake.add(Fake::thread("t1", &["INBOX", "UNREAD"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.collapse_starred = true;
+        nimbra.settings.space_next_unread = true;
+        nimbra.look.starred_first = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("space");
+    cx.run_until_parked();
+    let opened = nimbra.read_with(cx, |nimbra, _| nimbra.mails[nimbra.selected].id.clone());
+    assert_eq!(opened.as_deref(), Some("s5"));
 }

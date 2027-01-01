@@ -17,6 +17,32 @@ pub(super) struct Pane {
 }
 
 impl SettingsWindow {
+    /// Appearance's Collapse starred emails switch, there with Starred first.
+    pub(super) fn collapse_starred_row(
+        &self,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let n = self.owner.read(cx);
+        let on = n.settings.collapse_starred;
+        n.look.starred_first.then(|| {
+            self.toggle(
+                t,
+                setting!(
+                    Appearance,
+                    "collapse-starred",
+                    "settings-collapse-starred",
+                    "settings-collapse-what",
+                    keywords = ["star", "flag", "flagged", "show all", "fewer"],
+                    available = |n| n.look.starred_first
+                ),
+                on,
+                cx,
+                |n| n.settings.collapse_starred = !n.settings.collapse_starred,
+            )
+        })
+    }
+
     /// Appearance's switch and, while on, the row that opens the page (how many senders there
     /// are as its value).
     pub(super) fn starred_senders_rows(
@@ -34,7 +60,7 @@ impl SettingsWindow {
                 "starred-senders",
                 "settings-starred-senders",
                 "settings-starred-senders-what",
-                keywords = ["vip", "star", "important", "people"]
+                keywords = ["vip", "star", "flag", "flagged", "important", "people"]
             ),
             on,
             cx,
@@ -52,7 +78,7 @@ impl SettingsWindow {
             "starred-senders-list",
             "settings-starred-senders-list",
             "settings-sender-list-what",
-            keywords = ["vip", "remove"],
+            keywords = ["vip", "flag", "flagged", "remove"],
             available = |n| n.settings.starred_senders_on
         );
         out.push(self.page_row(t, ROW, list, count, Self::open_starred_senders, cx));

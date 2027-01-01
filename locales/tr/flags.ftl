@@ -37,6 +37,7 @@ flag-sender-action = Göndereni bayrakla
 flag-senders-added = { $name } bayraklı gönderenlere eklendi
 flag-senders-removed = { $name } bayraklı gönderenlerden kaldırıldı
 flag-senders-full = En fazla 500 bayraklı göndereniniz olabilir
+flag-collapse = Bayraklı e-postaları daralt
 flag-senders = Bayraklı gönderenler
 flag-senders-what = Bu kişilerden gelen yeni e-postalar bayrak alır.
 flag-senders-list = Bayraklı gönderen listesi

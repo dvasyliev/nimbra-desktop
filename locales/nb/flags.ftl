@@ -37,6 +37,7 @@ flag-sender-action = Flagg avsender
 flag-senders-added = { $name } er lagt til i flaggede avsendere
 flag-senders-removed = { $name } er fjernet fra flaggede avsendere
 flag-senders-full = Du kan ha høyst 500 flaggede avsendere
+flag-collapse = Slå sammen e-poster med flagg
 flag-senders = Flaggede avsendere
 flag-senders-what = Ny e-post fra disse personene får et flagg.
 flag-senders-list = Liste over flaggede avsendere

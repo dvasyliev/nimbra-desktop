@@ -432,7 +432,7 @@ impl Nimbra {
     /// `space_start` among `slots`, the list as shown: the list builds them each frame
     /// anyway, so it is found from them rather than listed again.
     pub(super) fn space_start_in(&self, slots: &[super::list::Slot]) -> Option<usize> {
-        if !self.space_lights() {
+        if !self.space_lights() || self.space_unlisted().is_some() {
             return None;
         }
         let row = slots.iter().find_map(|slot| match *slot {
@@ -2247,7 +2247,7 @@ impl Nimbra {
     }
 
     /// These rows, and for each message listed on its own (`mail::message_row_id`) the other
-    /// visible rows of its conversation, of its account, in the list's order.
+    /// rows of its conversation in the list, of its account, in the list's order.
     pub(super) fn with_their_conversations(&self, rows: Vec<usize>) -> Vec<usize> {
         let threads: Vec<(String, String)> = rows
             .iter()
@@ -2263,7 +2263,7 @@ impl Nimbra {
         if threads.is_empty() {
             return rows;
         }
-        self.visible()
+        self.every_row()
             .into_iter()
             .filter(|i| {
                 rows.contains(i) || {

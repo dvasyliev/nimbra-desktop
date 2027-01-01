@@ -5536,6 +5536,7 @@ impl SettingsWindow {
             .into_any_element();
         let mark_rows = [inbox_row, mark_row]
             .into_iter()
+            .chain(self.collapse_starred_row(t, cx))
             .chain(self.starred_senders_rows(t, cx))
             .collect();
         // The section is named by the mark chosen, and found in search by that name.

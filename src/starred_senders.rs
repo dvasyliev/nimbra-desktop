@@ -4,7 +4,7 @@
 use super::*;
 use nimbra_core::settings::StarredSender;
 
-/// The Starred section's newest conversations listed, with Starred senders on.
+/// The Starred section's newest conversations listed, collapsed.
 const SHOWN: usize = 4;
 
 /// What Z takes back after Star sender or Stop starring sender.
@@ -18,10 +18,14 @@ pub(super) enum SenderPut {
 }
 
 impl Nimbra {
-    /// The Starred section shows as Starred senders has it: on its own ground, the newest
-    /// only.
+    /// The Starred section shows on its own ground, as Starred senders has it.
     pub(super) fn starred_marked(&self) -> bool {
         self.settings.starred_senders_on && self.has_starred_section()
+    }
+
+    /// The Starred section lists its newest only (Collapse starred emails).
+    fn starred_collapsed(&self) -> bool {
+        self.settings.collapse_starred && self.has_starred_section()
     }
 
     /// The Starred section's rows, newest first.
@@ -36,7 +40,7 @@ impl Nimbra {
 
     /// Takes the Starred section's older rows out of `rows`; the open and picked ones stay.
     pub(super) fn keep_newest_starred(&self, rows: &mut Vec<usize>) {
-        if !self.starred_marked() {
+        if !self.starred_collapsed() {
             return;
         }
         let mut listed = 0;
@@ -54,7 +58,7 @@ impl Nimbra {
         i != self.selected
             && !self.picked.contains(&i)
             && self.section_at(i) == list::Section::Starred
-            && self.starred_marked()
+            && self.starred_collapsed()
             && self.starred_rows().take_while(|&row| row != i).count() >= SHOWN
     }
 
@@ -72,7 +76,7 @@ impl Nimbra {
 
     /// The section has more than it lists: Show all under it.
     pub(super) fn starred_has_more(&self) -> bool {
-        self.starred_marked()
+        self.starred_collapsed()
             && !self.folded_away(list::Section::Starred)
             && self.starred_rows().nth(SHOWN).is_some()
     }

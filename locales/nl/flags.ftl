@@ -41,6 +41,7 @@ flag-sender-action = Afzender met vlag markeren
 flag-senders-added = { $name } toegevoegd aan afzenders met vlag
 flag-senders-removed = { $name } verwijderd uit afzenders met vlag
 flag-senders-full = Je kunt maximaal 500 afzenders met vlag hebben
+flag-collapse = E-mails met vlag samenvouwen
 flag-senders = Afzenders met vlag
 flag-senders-what = Nieuwe e-mail van deze mensen krijgt een vlag.
 flag-senders-list = Lijst van afzenders met vlag

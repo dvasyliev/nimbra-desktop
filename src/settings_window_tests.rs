@@ -4280,20 +4280,25 @@ fn starred_senders_is_switched_on_on_appearance_and_then_offers_its_list() {
 fn the_mark_and_the_starred_senders_share_a_section() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
-    nimbra.update(cx, |n, _| n.settings.starred_senders_on = true);
+    nimbra.update(cx, |n, _| {
+        n.settings.starred_senders_on = true;
+        n.look.starred_first = true;
+    });
     let (_settings, mut scx) = appearance(&nimbra, cx);
     let mut at = |name: &'static str| scx.debug_bounds(name).expect(name);
     let tiles = at("inbox-type");
     let mark = at("star-or-flag");
+    let collapse = at("collapse-starred");
     let switch = at("starred-senders");
     let list = at("starred-senders-list");
     // One card: each row's title a row below the one above it, the inbox's type on top.
     assert!(tiles.bottom() <= mark.top(), "{tiles:?} {mark:?}");
     assert!(mark.top() - tiles.bottom() < px(80.), "{tiles:?} {mark:?}");
-    assert!(mark.bottom() <= switch.top(), "{mark:?} {switch:?}");
+    assert!(mark.bottom() <= collapse.top(), "{mark:?} {collapse:?}");
+    assert!(collapse.bottom() <= switch.top(), "{collapse:?} {switch:?}");
     assert!(
-        switch.top() - mark.bottom() < px(80.),
-        "{mark:?} {switch:?}"
+        switch.top() - collapse.bottom() < px(80.),
+        "{collapse:?} {switch:?}"
     );
     assert!(
         list.top() - switch.bottom() < px(80.),

@@ -37,6 +37,7 @@ flag-sender-action = Merkitse lähettäjä lipulla
 flag-senders-added = { $name } lisättiin liputettuihin lähettäjiin
 flag-senders-removed = { $name } poistettiin liputetuista lähettäjistä
 flag-senders-full = Liputettuja lähettäjiä voi olla enintään 500
+flag-collapse = Tiivistä liputetut viestit
 flag-senders = Liputetut lähettäjät
 flag-senders-what = Näiden ihmisten uudet viestit saavat lipun.
 flag-senders-list = Liputettujen lähettäjien luettelo

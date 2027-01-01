@@ -37,6 +37,7 @@ flag-sender-action = Σημαία στον αποστολέα
 flag-senders-added = Προστέθηκε στους αποστολείς με σημαία: { $name }
 flag-senders-removed = Αφαιρέθηκε από τους αποστολείς με σημαία: { $name }
 flag-senders-full = Μπορείτε να έχετε το πολύ 500 αποστολείς με σημαία
+flag-collapse = Σύμπτυξη μηνυμάτων με σημαία
 flag-senders = Αποστολείς με σημαία
 flag-senders-what = Τα νέα μηνύματα από αυτά τα άτομα παίρνουν σημαία.
 flag-senders-list = Λίστα αποστολέων με σημαία

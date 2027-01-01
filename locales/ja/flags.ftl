@@ -37,6 +37,7 @@ flag-sender-action = 差出人にフラグを付ける
 flag-senders-added = { $name } をフラグ付き差出人に追加しました
 flag-senders-removed = { $name } をフラグ付き差出人から削除しました
 flag-senders-full = フラグ付き差出人は 500 件までです
+flag-collapse = フラグ付きメールを折りたたむ
 flag-senders = フラグ付き差出人
 flag-senders-what = この人たちからの新着メールにはフラグが付きます。
 flag-senders-list = フラグ付き差出人の一覧

@@ -5813,7 +5813,7 @@ impl Nimbra {
         if self.picked.len() > 1 {
             return;
         }
-        let stops = self.stops();
+        let stops = self.space_stops();
         match self.next_unread_in(&stops) {
             Some(list::Slot::Row(row)) => self.open_unread(row, cx),
             Some(group) => {

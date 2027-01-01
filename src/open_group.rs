@@ -25,7 +25,11 @@ impl Nimbra {
 
     /// The conversations the list shows: `visible`, or with a group open only its own.
     pub(super) fn shown_rows(&self) -> Vec<usize> {
-        let mut rows = self.visible();
+        self.shown_of(self.visible())
+    }
+
+    /// `shown_rows`, of the rows given.
+    pub(super) fn shown_of(&self, mut rows: Vec<usize>) -> Vec<usize> {
         match self.open_entry() {
             Some(entry) => self.rows_of(entry, &rows),
             None => {
