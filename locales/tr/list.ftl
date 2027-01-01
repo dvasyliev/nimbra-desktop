@@ -211,3 +211,6 @@ files-saved = { $n ->
     [one] 1 dosya { $folder } klasörüne kaydedildi.
    *[other] { $n } dosya { $folder } klasörüne kaydedildi.
 }
+starred-senders-added = { $name } yıldızlı gönderenlere eklendi
+starred-senders-removed = { $name } yıldızlı gönderenlerden kaldırıldı
+starred-senders-full = En fazla 500 yıldızlı göndereniniz olabilir

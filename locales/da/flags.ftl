@@ -33,3 +33,15 @@ flag-filter-does = sæt flag
 # A smart mailbox's conditions.
 flag-field-flagged = Beskeden har flag
 flag-field-unflagged = Beskeden har ikke flag
+
+# Starred senders, said with a flag.
+flag-sender = Sæt flag på { $name }
+flag-sender-stop = Hold op med at sætte flag på { $name }
+flag-sender-action = Sæt flag på afsender
+flag-senders-added = { $name } er føjet til afsendere med flag
+flag-senders-removed = { $name } er fjernet fra afsendere med flag
+flag-senders-full = Du kan højst have 500 afsendere med flag
+flag-collapse = Fold mails med flag sammen
+flag-senders = Sæt automatisk flag på valgte afsendere
+flag-senders-what = Ny post fra disse personer får et flag.
+flag-senders-list = Liste over afsendere med flag

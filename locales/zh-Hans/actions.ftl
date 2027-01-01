@@ -251,3 +251,5 @@ actions-menu-image-a11y = 图片操作
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = 上个月
 actions-snooze-next-month-a11y = 下个月
+actions-menu-star-sender = 为{ $name }加星标
+actions-menu-unstar-sender = 停止为{ $name }加星标

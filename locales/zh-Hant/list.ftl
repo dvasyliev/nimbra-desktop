@@ -202,3 +202,6 @@ files-picked = { $n ->
 files-saved = { $n ->
    *[other] 已將 { $n } 個檔案儲存到「{ $folder }」。
 }
+starred-senders-added = 已將 { $name } 加入星號寄件人
+starred-senders-removed = 已將 { $name } 從星號寄件人移除
+starred-senders-full = 星號寄件人最多 500 位

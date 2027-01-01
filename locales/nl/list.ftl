@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] 1 bestand bewaard in { $folder }.
    *[other] { $n } bestanden bewaard in { $folder }.
 }
+starred-senders-added = { $name } toegevoegd aan afzenders met ster
+starred-senders-removed = { $name } verwijderd uit afzenders met ster
+starred-senders-full = Je kunt maximaal 500 afzenders met ster hebben

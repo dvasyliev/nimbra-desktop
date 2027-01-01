@@ -263,3 +263,5 @@ actions-menu-image-a11y = Działania na obrazie
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Poprzedni miesiąc
 actions-snooze-next-month-a11y = Następny miesiąc
+actions-menu-star-sender = Oznacz gwiazdką: { $name }
+actions-menu-unstar-sender = Przestań oznaczać gwiazdką: { $name }

@@ -255,3 +255,5 @@ actions-menu-image-a11y = Veprime për imazhin
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Muaji i mëparshëm
 actions-snooze-next-month-a11y = Muaji tjetër
+actions-menu-star-sender = Vendos yll: { $name }
+actions-menu-unstar-sender = Mos i vendos më yll: { $name }

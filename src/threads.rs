@@ -432,7 +432,7 @@ impl Nimbra {
     /// `space_start` among `slots`, the list as shown: the list builds them each frame
     /// anyway, so it is found from them rather than listed again.
     pub(super) fn space_start_in(&self, slots: &[super::list::Slot]) -> Option<usize> {
-        if !self.space_lights() {
+        if !self.space_lights() || self.space_unlisted().is_some() {
             return None;
         }
         let row = slots.iter().find_map(|slot| match *slot {
@@ -2247,7 +2247,7 @@ impl Nimbra {
     }
 
     /// These rows, and for each message listed on its own (`mail::message_row_id`) the other
-    /// visible rows of its conversation, of its account, in the list's order.
+    /// rows of its conversation in the list, of its account, in the list's order.
     pub(super) fn with_their_conversations(&self, rows: Vec<usize>) -> Vec<usize> {
         let threads: Vec<(String, String)> = rows
             .iter()
@@ -2263,7 +2263,7 @@ impl Nimbra {
         if threads.is_empty() {
             return rows;
         }
-        self.visible()
+        self.every_row()
             .into_iter()
             .filter(|i| {
                 rows.contains(i) || {
@@ -2579,7 +2579,7 @@ impl Nimbra {
 
     /// Row `index` off the list, the next one selected in its place.
     fn hide_row(&mut self, index: usize) {
-        let next = self.row_after(index);
+        let next = self.starred_moving_up(index, self.row_after(index));
         self.done[index] = true;
         if index == self.selected
             && let Some(next) = next
@@ -2627,6 +2627,7 @@ impl Nimbra {
             || self.undo_unscheduled.is_some()
             || self.undo_answered.is_some()
             || self.undo_category.is_some()
+            || self.undo_star_sender.is_some()
             || self.undo_in_place.is_some()
             || self.undo_quick.is_some()
             || self.undo_nested.is_some()
@@ -2672,6 +2673,10 @@ impl Nimbra {
             return;
         }
         if held.is_none() && self.undo_answer(cx) {
+            self.close_undo(cx);
+            return;
+        }
+        if held.is_none() && self.undo_star_sender_put(cx) {
             self.close_undo(cx);
             return;
         }

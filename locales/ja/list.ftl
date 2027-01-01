@@ -202,3 +202,6 @@ files-picked = { $n ->
 files-saved = { $n ->
    *[other] { $n }個のファイルを{ $folder }に保存しました。
 }
+starred-senders-added = { $name } をスター付き差出人に追加しました
+starred-senders-removed = { $name } をスター付き差出人から削除しました
+starred-senders-full = スター付き差出人は 500 件までです

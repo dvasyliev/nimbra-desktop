@@ -255,3 +255,5 @@ actions-menu-image-a11y = Kép műveletei
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Előző hónap
 actions-snooze-next-month-a11y = Következő hónap
+actions-menu-star-sender = { $name } csillagozása
+actions-menu-unstar-sender = { $name } csillagozásának leállítása

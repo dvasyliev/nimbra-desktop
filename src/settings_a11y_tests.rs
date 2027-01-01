@@ -748,3 +748,25 @@ fn template_recipients_fields_and_errors_are_accessible_by_keyboard_and_screen_r
         Some(t!("compose-subject").to_string())
     );
 }
+
+#[test]
+fn unblocking_in_settings_puts_a_starred_sender_back() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let account = nimbra.update(cx, |n, _| {
+        let account = n.account_id.clone();
+        let _ = n.settings.star_sender("sam@studio.example", 1, &[]);
+        n.settings.unstar_blocked(&account, "sam@studio.example");
+        account
+    });
+    let (settings, mut scx) = open_settings(&nimbra, cx);
+    settings
+        .update(&mut scx, |s, _, cx| {
+            s.unblock(account, "sam@studio.example".into(), cx)
+        })
+        .expect("the Settings window is open");
+    scx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.settings.is_starred_sender("sam@studio.example"))
+    });
+}

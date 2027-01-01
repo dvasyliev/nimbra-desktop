@@ -32,6 +32,8 @@ pub(super) struct Answered {
     /// Says when it is carried out, and whether it was: Undo waits for it, or a block still
     /// moving their mail would go on after it.
     carried_out: oneshot::Receiver<bool>,
+    /// A No took a starred sender off the list.
+    starred: bool,
 }
 
 /// How long what was done here to waiting mail stands over what the store says, which
@@ -488,6 +490,12 @@ impl Nimbra {
         );
         let undone = Rc::new(Cell::new(false));
         let (says, carried_out) = oneshot::channel();
+        let starred = !let_in && self.settings.is_starred_sender(&address);
+        if starred {
+            // Kept, so a later Unblock in Settings puts them back too.
+            self.settings.unstar_blocked(&account, &address);
+            self.save_settings(cx);
+        }
         // After the pill: offering it forgets what Z did before.
         self.undo_answered = Some(Answered {
             account: account.clone(),
@@ -496,11 +504,13 @@ impl Nimbra {
             let_in,
             undone: undone.clone(),
             carried_out,
+            starred,
         });
         self.screeners_changed(cx);
         self.hold(anchor);
         let working = self.writes.begin();
         let waited = rows.clone();
+        let refused = address.clone();
         cx.spawn(async move |this, cx| {
             let done = cx
                 .background_executor()
@@ -536,6 +546,9 @@ impl Nimbra {
                     Err(_) if undone.get() => {}
                     Err(error) => {
                         if !let_in {
+                            if starred {
+                                this.restar(&account, &refused, cx);
+                            }
                             this.recount_screened(&account, &rows, 1);
                         }
                         // Something else may be there to undo by now.
@@ -605,8 +618,12 @@ impl Nimbra {
             let_in,
             undone,
             carried_out,
+            starred,
         } = answer;
         undone.set(true);
+        if starred {
+            self.restar(&account, &address, cx);
+        }
         let (Some(client), Some(store)) =
             (self.client_for(Some(&account)), self.store_of(&account))
         else {

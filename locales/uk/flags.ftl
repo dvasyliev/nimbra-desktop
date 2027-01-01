@@ -29,3 +29,15 @@ flag-filter-does = позначити прапорцем
 # A smart mailbox's conditions.
 flag-field-flagged = Лист із прапорцем
 flag-field-unflagged = Лист без прапорця
+
+# Starred senders, said with a flag.
+flag-sender = Позначати прапорцем { $name }
+flag-sender-stop = Не позначати прапорцем { $name }
+flag-sender-action = Позначати прапорцем відправника
+flag-senders-added = { $name } додано до відправників із прапорцем
+flag-senders-removed = { $name } прибрано з відправників із прапорцем
+flag-senders-full = Можна додати щонайбільше 500 відправників із прапорцем
+flag-collapse = Згортати листи з прапорцем
+flag-senders = Автоматичний прапорець для вибраних відправників
+flag-senders-what = Нові листи від вибраних вами людей отримують прапорець.
+flag-senders-list = Список відправників із прапорцем

@@ -219,3 +219,6 @@ files-saved = { $n ->
     [one] Αποθηκεύτηκε 1 αρχείο στο { $folder }.
    *[other] Αποθηκεύτηκαν { $n } αρχεία στο { $folder }.
 }
+starred-senders-added = Προστέθηκε στους αποστολείς με αστέρι: { $name }
+starred-senders-removed = Αφαιρέθηκε από τους αποστολείς με αστέρι: { $name }
+starred-senders-full = Μπορείτε να έχετε το πολύ 500 αποστολείς με αστέρι

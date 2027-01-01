@@ -2156,6 +2156,7 @@ impl Nimbra {
             })
             .collect();
         self.unsnooze_answered(&theirs);
+        self.star_listed(&theirs);
         // The change feed's arrivals are conversations: a list of messages is never given
         // one; the check that follows the feed lists the new messages instead.
         if self.messages_in(View::Inbox) {
@@ -4209,7 +4210,7 @@ impl Nimbra {
         } else {
             Vec::new()
         };
-        let visible = self.visible();
+        let visible = self.every_row();
         let found: Vec<(String, u32)> = whole
             .into_iter()
             .map(|account| {

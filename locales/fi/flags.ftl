@@ -29,3 +29,15 @@ flag-filter-does = merkitse lipulla
 # A smart mailbox's conditions.
 flag-field-flagged = Viesti on liputettu
 flag-field-unflagged = Viestiä ei ole liputettu
+
+# Starred senders, said with a flag.
+flag-sender = Merkitse lipulla: { $name }
+flag-sender-stop = Lopeta liputtaminen: { $name }
+flag-sender-action = Merkitse lähettäjä lipulla
+flag-senders-added = { $name } lisättiin liputettuihin lähettäjiin
+flag-senders-removed = { $name } poistettiin liputetuista lähettäjistä
+flag-senders-full = Liputettuja lähettäjiä voi olla enintään 500
+flag-collapse = Tiivistä liputetut viestit
+flag-senders = Liputa valitut lähettäjät automaattisesti
+flag-senders-what = Näiden ihmisten uudet viestit saavat lipun.
+flag-senders-list = Liputettujen lähettäjien luettelo

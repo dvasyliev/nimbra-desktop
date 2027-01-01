@@ -251,3 +251,5 @@ actions-menu-image-a11y = 이미지 동작
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = 이전 달
 actions-snooze-next-month-a11y = 다음 달
+actions-menu-star-sender = { $name }에게 별표 표시
+actions-menu-unstar-sender = { $name } 별표 해제

@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = 키를 누르면 이 윈도우가 열립니다.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = 키
 shortcuts-sheet-action = 동작
+shortcuts-action-star-sender = 보낸 사람에 별표 표시

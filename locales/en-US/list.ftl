@@ -252,3 +252,8 @@ files-saved = { $n ->
     [one] Saved 1 file to { $folder }.
    *[other] Saved { $n } files to { $folder }.
 }
+
+# The pill after Star sender and after Stop starring sender, with Undo.
+starred-senders-added = { $name } added to starred senders
+starred-senders-removed = { $name } removed from starred senders
+starred-senders-full = You can have at most 500 starred senders

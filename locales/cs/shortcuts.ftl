@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = kdykoli a otevře se toto okno.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = KLÁVESA
 shortcuts-sheet-action = AKCE
+shortcuts-action-star-sender = Označit odesílatele hvězdičkou

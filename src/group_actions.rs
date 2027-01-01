@@ -43,6 +43,14 @@ impl Nimbra {
         groups.iter().find(|g| g.rows.contains(&index)).cloned()
     }
 
+    /// Whom the group's row at `index` is of, where they can be starred.
+    pub(super) fn group_sender(&self, index: usize) -> Option<mail::Person> {
+        let entry = self.group_at(index)?.entry;
+        self.starrables(index)
+            .into_iter()
+            .find(|p| p.address.trim().to_lowercase() == entry)
+    }
+
     /// What the menu of a group's row offers for these conversations of its.
     pub(super) fn group_menu(&self, rows: &[usize]) -> Vec<RowAction> {
         let mails = || rows.iter().map(|&i| &self.mails[i]);
@@ -59,6 +67,13 @@ impl Nimbra {
         if !matches!(base, View::Trash | View::Spam) && mails().all(|m| self.account_of(m) == first)
         {
             actions.push(RowAction::MoveTo);
+        }
+        if let Some(sender) = self.group_sender(rows[0]) {
+            actions.push(if self.settings.is_starred_sender(&sender.address) {
+                RowAction::UnstarSender(0)
+            } else {
+                RowAction::StarSender(0)
+            });
         }
         actions.push(match base {
             View::Trash => RowAction::DeleteForever,
@@ -88,6 +103,15 @@ impl Nimbra {
         let rows = self.still_listed(&meant.threads);
         if rows.is_empty() {
             return self.list_changed(cx);
+        }
+        if matches!(
+            action,
+            RowAction::StarSender(_) | RowAction::UnstarSender(_)
+        ) {
+            if let Some(sender) = self.group_sender(rows[0]) {
+                self.star_sender_at(rows[0], Some(sender), cx);
+            }
+            return;
         }
         let ask = GroupAsk {
             mailbox: self.mailbox,

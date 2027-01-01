@@ -138,3 +138,4 @@ shortcuts-sheet-press-after = を押すとこのウインドウを開けます�
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = キー
 shortcuts-sheet-action = アクション
+shortcuts-action-star-sender = 差出人にスターを付ける

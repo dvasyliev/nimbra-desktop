@@ -29,3 +29,15 @@ flag-filter-does = フラグを付ける
 # A smart mailbox's conditions.
 flag-field-flagged = フラグ付きのメッセージ
 flag-field-unflagged = フラグなしのメッセージ
+
+# Starred senders, said with a flag.
+flag-sender = { $name }にフラグを付ける
+flag-sender-stop = { $name }のフラグ指定を解除
+flag-sender-action = 差出人にフラグを付ける
+flag-senders-added = { $name } をフラグ付き差出人に追加しました
+flag-senders-removed = { $name } をフラグ付き差出人から削除しました
+flag-senders-full = フラグ付き差出人は 500 件までです
+flag-collapse = フラグ付きメールを折りたたむ
+flag-senders = 選択した差出人に自動でフラグを付ける
+flag-senders-what = この人たちからの新着メールにはフラグが付きます。
+flag-senders-list = フラグ付き差出人の一覧

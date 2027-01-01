@@ -33,3 +33,15 @@ flag-filter-does = kennzeichnen
 # A smart mailbox's conditions.
 flag-field-flagged = Nachricht ist gekennzeichnet
 flag-field-unflagged = Nachricht ist nicht gekennzeichnet
+
+# Starred senders, said with a flag.
+flag-sender = { $name } kennzeichnen
+flag-sender-stop = { $name } nicht mehr kennzeichnen
+flag-sender-action = Absender kennzeichnen
+flag-senders-added = { $name } zu gekennzeichneten Absendern hinzugefügt
+flag-senders-removed = { $name } aus gekennzeichneten Absendern entfernt
+flag-senders-full = Du kannst höchstens 500 gekennzeichnete Absender haben
+flag-collapse = Gekennzeichnete E-Mails einklappen
+flag-senders = Ausgewählte Absender automatisch kennzeichnen
+flag-senders-what = Neue E-Mails dieser Personen werden gekennzeichnet.
+flag-senders-list = Liste der gekennzeichneten Absender

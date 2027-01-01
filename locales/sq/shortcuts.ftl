@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = në çdo kohë për të hapur këtë dritare.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TASTI
 shortcuts-sheet-action = VEPRIMI
+shortcuts-action-star-sender = Vendos yll dërguesit

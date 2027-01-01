@@ -346,14 +346,29 @@ impl SettingsWindow {
             available = |_| color_rules_kept::read(|_| ()).is_some()
         );
         let count = color_rules_kept::read(|kept| kept.rules.len())?;
+        let row = self.page_row(t, ROW, setting, count, Self::open_color_rules, cx);
+        Some(group(t, None, vec![row]))
+    }
+
+    /// A row that opens a page, `count` of what the page lists as its value.
+    pub(super) fn page_row(
+        &self,
+        t: &Theme,
+        stop: &'static str,
+        setting: &'static settings_metadata::SettingMeta,
+        count: usize,
+        open: fn(&mut Self, &mut Context<Self>),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let shown = (count > 0).then(|| count.to_string());
         let hover = t.hover;
-        let row = div()
-            .id(ROW)
+        let opens = div()
+            .id(stop)
+            .debug_selector(move || stop.to_string())
             .role(Role::Button)
             .spoken(setting.label(), setting.detail())
             .when_some(shown.clone(), |d, shown| d.aria_value(shown))
-            .stop(self.stops.get(ROW, cx), t)
+            .stop(self.stops.get(stop, cx), t)
             .rounded(dp(14.))
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
@@ -369,8 +384,8 @@ impl SettingsWindow {
                     .children(shown)
                     .child(icon("next", 14., t.text3)),
             ))
-            .on_click(cx.listener(|this, _, _, cx| this.open_color_rules(cx)));
-        Some(group(t, None, vec![row.into_any_element()]))
+            .on_click(cx.listener(move |this, _, _, cx| open(this, cx)));
+        opens.into_any_element()
     }
 
     /// The page, the keys on its way back.
@@ -398,7 +413,11 @@ impl SettingsWindow {
 
     /// The keys to the control `stop`, scrolled into view. Return may be what moved them
     /// there, and still be down.
-    fn focus_on_page(&mut self, stop: impl Into<gpui::ElementId>, cx: &mut Context<Self>) {
+    pub(super) fn focus_on_page(
+        &mut self,
+        stop: impl Into<gpui::ElementId>,
+        cx: &mut Context<Self>,
+    ) {
         let target = self.stops.handle(stop.into(), cx);
         self.stops.reveal();
         self.held_target = Some(target.clone());

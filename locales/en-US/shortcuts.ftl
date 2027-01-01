@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = anytime to open this window.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = KEY
 shortcuts-sheet-action = ACTION
+shortcuts-action-star-sender = Star sender

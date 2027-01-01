@@ -29,3 +29,15 @@ flag-filter-does = označit vlaječkou
 # A smart mailbox's conditions.
 flag-field-flagged = Zpráva má vlaječku
 flag-field-unflagged = Zpráva nemá vlaječku
+
+# Starred senders, said with a flag.
+flag-sender = Označit vlaječkou: { $name }
+flag-sender-stop = Přestat označovat vlaječkou: { $name }
+flag-sender-action = Označit odesílatele vlaječkou
+flag-senders-added = Přidáno mezi odesílatele s vlaječkou: { $name }
+flag-senders-removed = Odebráno z odesílatelů s vlaječkou: { $name }
+flag-senders-full = Odesílatelů s vlaječkou může být nejvýše 500
+flag-collapse = Sbalit zprávy s vlaječkou
+flag-senders = Vybraným odesílatelům automaticky vlaječku
+flag-senders-what = Nová pošta od těchto lidí dostane vlaječku.
+flag-senders-list = Seznam odesílatelů s vlaječkou

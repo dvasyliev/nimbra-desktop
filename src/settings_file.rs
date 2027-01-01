@@ -52,12 +52,15 @@ struct Known {
 
 /// What of a backup the file never holds, and is passed over in one that has it: what is an
 /// account's, and what may name someone or a server.
-const LEFT_OUT: [&[&str]; 10] = [
+const LEFT_OUT: [&[&str]; 12] = [
     &["accounts"],
     &["spaces"],
     &["templates"],
     // The senders whose pictures load.
     &["preferences", "images_from"],
+    // The starred senders, and those a block took off.
+    &["preferences", "starred_senders"],
+    &["preferences", "starred_blocked"],
     // The sections folded, by account and label.
     &["preferences", "collapsed"],
     &["preferences", "sidebar_order", "labels:every"],
@@ -484,6 +487,9 @@ mod tests {
         let id = nimbra.update(cx, |n, _| {
             let id = n.settings.accounts[0].id.clone();
             n.settings.images_from = vec!["zoe@example.com".into()];
+            n.settings
+                .star_sender("zoe.starred@example.com", 1, &[])
+                .unwrap();
             n.settings.collapsed = vec![format!("labels:{id}")];
             let order = vec!["zoe".to_string()];
             n.settings
@@ -495,6 +501,7 @@ mod tests {
         let written = file.to_string().to_lowercase();
         // Written in it by hand, they are passed over.
         let edited = br#"{"preferences": {"undo_send": 20, "images_from": [], "collapsed": [],
+                "starred_senders": [],
                 "sidebar_order": {"mailbox": ["sent", "drafts"], "labels:every": []}},
             "app": {"smart_mailboxes": [], "notes": {}, "color_rules": [],
                 "ai": {"limit": 20000, "custom_base": "https://other.example/v1"}}}"#;
@@ -514,6 +521,7 @@ mod tests {
         nimbra.read_with(cx, |n, _| {
             assert_eq!(n.settings.undo_send, 20);
             assert_eq!(n.settings.images_from, ["zoe@example.com"]);
+            assert_eq!(n.settings.starred_senders.len(), 1);
             assert_eq!(n.settings.collapsed, [format!("labels:{id}")]);
             assert_eq!(n.settings.sidebar_order["mailbox"], ["sent", "drafts"]);
             assert_eq!(n.settings.sidebar_order["labels:every"], ["zoe"]);

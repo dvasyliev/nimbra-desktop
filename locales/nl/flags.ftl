@@ -33,3 +33,15 @@ flag-filter-does = vlag toevoegen
 # A smart mailbox's conditions.
 flag-field-flagged = Bericht heeft vlag
 flag-field-unflagged = Bericht heeft geen vlag
+
+# Starred senders, said with a flag.
+flag-sender = { $name } met vlag markeren
+flag-sender-stop = { $name } niet meer met vlag markeren
+flag-sender-action = Afzender met vlag markeren
+flag-senders-added = { $name } toegevoegd aan afzenders met vlag
+flag-senders-removed = { $name } verwijderd uit afzenders met vlag
+flag-senders-full = Je kunt maximaal 500 afzenders met vlag hebben
+flag-collapse = E-mails met vlag samenvouwen
+flag-senders = Gekozen afzenders automatisch met vlag markeren
+flag-senders-what = Nieuwe e-mail van deze mensen krijgt een vlag.
+flag-senders-list = Lijst van afzenders met vlag

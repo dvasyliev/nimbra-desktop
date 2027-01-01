@@ -1675,6 +1675,9 @@ impl Nimbra {
         // The row's own colour, solid: what parts two stacked faces (`row_faces`).
         let ground = if self.in_screener() && tint.is_none() {
             t.surface.blend(senders_tint(t))
+        } else if tint.is_none() && self.section_at(i) == Section::Starred && self.starred_marked()
+        {
+            t.surface.blend(t.starred_ground())
         } else {
             t.surface
         };
@@ -2777,6 +2780,7 @@ impl Nimbra {
                             // page loads (it starts on its own as the end of the list comes near).
                             // Drawn in its row, which is taller by its gap and height.
                             Slot::Note(..) => div().into_any_element(),
+                            Slot::ShowStarred => show_starred_row(t, cx),
                             Slot::Waiting(n) => waiting_row(t, n),
                             Slot::Offline => offline_row(t),
                         };
@@ -2800,13 +2804,18 @@ impl Nimbra {
                         } else {
                             senders_ground(slots, first + n)
                         }
-                        .map(|(starts, ends)| {
+                        .map(|at| ("senders-ground", senders_tint(t), at))
+                        .or_else(|| {
+                            let at = self.starred_ground_at(slots, first + n)?;
+                            Some(("starred-ground", t.starred_ground(), at))
+                        })
+                        .map(|(name, tint, (starts, ends))| {
                             let round = dp(ROW_RADIUS);
                             div()
-                                .debug_selector(|| "senders-ground".into())
+                                .debug_selector(move || name.into())
                                 .absolute()
                                 .inset_0()
-                                .bg(senders_tint(t))
+                                .bg(tint)
                                 .when(starts, |d| d.rounded_t(round))
                                 .when(ends, |d| d.rounded_b(round))
                         })
@@ -2911,7 +2920,7 @@ impl Nimbra {
         }
     }
 
-    fn has_starred_section(&self) -> bool {
+    pub(super) fn has_starred_section(&self) -> bool {
         if !self.look.starred_first || !inbox_like(self.mailbox) || self.open_entry().is_some() {
             return false;
         }
@@ -3041,7 +3050,7 @@ impl Nimbra {
             let senders = self
                 .shows_new_senders()
                 .then(|| super::new_senders::height(self.new_sender_count()));
-            return sectioned(
+            let mut slots = sectioned(
                 visible
                     .iter()
                     .map(|&i| (i, self.section_at(i), self.mails[i].age)),
@@ -3050,6 +3059,14 @@ impl Nimbra {
                 |section| self.folded_away(section),
                 self.more_to_list(),
             );
+            if self.starred_has_more()
+                && let Some(at) = slots
+                    .iter()
+                    .position(|&s| s == Slot::Section(Section::Rest))
+            {
+                slots.insert(at, Slot::ShowStarred);
+            }
+            return slots;
         }
         let mut slots = slots(
             visible.iter().map(|&i| (i, self.mails[i].age)),
@@ -4391,6 +4408,8 @@ impl RowText {
     }
 }
 pub(super) const HEADER_H: f32 = 14. + 12. + 6.;
+/// The row of "Show all" under the Starred section.
+const SHOW_ALL_H: f32 = 36.;
 const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
 /// The row that says an open group's older mail waits for a connection.
 const OFFLINE_H: f32 = 44.;
@@ -4411,6 +4430,8 @@ pub(super) enum Slot {
     Section(Section),
     Header(Age),
     Row(usize),
+    /// Under the Starred section's newest, with Starred senders on: the way to the rest.
+    ShowStarred,
     /// A grouped sender's conversations, by the newest one's row (`grouped_list.rs`).
     Group(usize),
     /// The row's note, under it (`note_card.rs`), and its height.
@@ -4425,6 +4446,7 @@ impl Slot {
     fn height(self, row_h: f32) -> f32 {
         match self {
             Slot::Section(_) | Slot::Header(_) => HEADER_H,
+            Slot::ShowStarred => SHOW_ALL_H,
             Slot::Row(_) | Slot::Group(_) => row_h,
             Slot::Senders(height) | Slot::Note(_, height) => height,
             Slot::Waiting(_) => WAITING_H,
@@ -4966,6 +4988,30 @@ fn offline_row(t: &Theme) -> AnyElement {
         .justify_center()
         .h(dp(OFFLINE_H))
         .child(meta(words, t.text3))
+        .into_any_element()
+}
+
+/// "Show all" under the Starred section's newest: the Starred mailbox. As the sidebar's own
+/// Show all under the people waiting.
+fn show_starred_row(t: &Theme, cx: &mut Context<Nimbra>) -> AnyElement {
+    let words = t!("reading-person-show-all");
+    div()
+        .id("list-starred-show-all")
+        .debug_selector(|| "list-starred-show-all".into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(dp(SHOW_ALL_H))
+        .child(
+            button(t, ButtonKind::Ghost, &words, None)
+                .id("list-starred-show-all-button")
+                .debug_selector(|| "list-starred-show-all-button".into())
+                .a11y_button(words.clone())
+                .own_press()
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.go_to(View::Starred, cx))),
+        )
         .into_any_element()
 }
 

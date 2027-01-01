@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = οποιαδήποτε στιγμή για να α
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = ΠΛΗΚΤΡΟ
 shortcuts-sheet-action = ΕΝΕΡΓΕΙΑ
+shortcuts-action-star-sender = Αστέρι στον αποστολέα

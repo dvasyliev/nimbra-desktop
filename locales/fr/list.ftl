@@ -233,3 +233,6 @@ files-saved = { $n ->
     [one] 1 fichier enregistré dans { $folder }.
    *[other] { $n } fichiers enregistrés dans { $folder }.
 }
+starred-senders-added = { $name } ajouté aux expéditeurs suivis
+starred-senders-removed = { $name } retiré des expéditeurs suivis
+starred-senders-full = Vous pouvez avoir au plus 500 expéditeurs suivis

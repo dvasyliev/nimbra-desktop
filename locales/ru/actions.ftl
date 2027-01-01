@@ -261,3 +261,5 @@ actions-menu-image-a11y = Действия с изображением
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Предыдущий месяц
 actions-snooze-next-month-a11y = Следующий месяц
+actions-menu-star-sender = Пометить: { $name }
+actions-menu-unstar-sender = Больше не помечать: { $name }

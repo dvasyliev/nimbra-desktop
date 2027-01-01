@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = tuşuna basın.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TUŞ
 shortcuts-sheet-action = EYLEM
+shortcuts-action-star-sender = Göndereni yıldızla

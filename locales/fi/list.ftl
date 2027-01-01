@@ -219,3 +219,6 @@ files-saved = { $n ->
     [one] 1 tiedosto tallennettiin kansioon { $folder }.
    *[other] { $n } tiedostoa tallennettiin kansioon { $folder }.
 }
+starred-senders-added = { $name } lisättiin tähdellisiin lähettäjiin
+starred-senders-removed = { $name } poistettiin tähdellisistä lähettäjistä
+starred-senders-full = Tähdellisiä lähettäjiä voi olla enintään 500

@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] 1 file salvato in { $folder }.
    *[other] { $n } file salvati in { $folder }.
 }
+starred-senders-added = { $name } aggiunto ai mittenti Speciali
+starred-senders-removed = { $name } rimosso dai mittenti Speciali
+starred-senders-full = Puoi avere al massimo 500 mittenti Speciali

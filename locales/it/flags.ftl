@@ -33,3 +33,15 @@ flag-filter-does = contrassegna
 # A smart mailbox's conditions.
 flag-field-flagged = Messaggio contrassegnato
 flag-field-unflagged = Messaggio non contrassegnato
+
+# Starred senders, said with a flag.
+flag-sender = Contrassegna { $name }
+flag-sender-stop = Non contrassegnare più { $name }
+flag-sender-action = Contrassegna mittente
+flag-senders-added = { $name } aggiunto ai mittenti contrassegnati
+flag-senders-removed = { $name } rimosso dai mittenti contrassegnati
+flag-senders-full = Puoi avere al massimo 500 mittenti contrassegnati
+flag-collapse = Comprimi le email contrassegnate
+flag-senders = Contrassegna in automatico i mittenti scelti
+flag-senders-what = La nuova posta di queste persone viene contrassegnata.
+flag-senders-list = Elenco dei mittenti contrassegnati

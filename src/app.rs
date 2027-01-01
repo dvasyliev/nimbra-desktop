@@ -262,6 +262,11 @@ mod group_row;
 mod grouped_list;
 #[path = "open_group.rs"]
 mod open_group;
+#[path = "starred_senders.rs"]
+mod starred_senders;
+#[cfg(test)]
+#[path = "starred_senders_tests.rs"]
+mod starred_senders_tests;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
@@ -476,6 +481,7 @@ actions!(
         ToggleSidebar,
         ToggleList,
         ToggleStar,
+        ToggleStarSender,
         MarkUnread,
         Trash,
         ReportSpam,
@@ -1711,6 +1717,7 @@ pub struct Nimbra {
     undo_answered: Option<screener::Answered>,
     /// The sender put in an inbox category last, that Z puts back (`put_sender_in`).
     undo_category: Option<menus::CategoryPut>,
+    undo_star_sender: Option<starred_senders::SenderPut>,
     /// The scheduled message Change time's menu is open for: (account, draft id).
     rescheduling: Option<(String, String)>,
     schedule_watch: bool,
@@ -3308,6 +3315,7 @@ impl Nimbra {
             screened_changes: HashMap::new(),
             undo_answered: None,
             undo_category: None,
+            undo_star_sender: None,
             row_category: None,
             rescheduling: None,
             schedule_watch: false,
@@ -5574,6 +5582,16 @@ impl Nimbra {
 
     /// The rows listed, in the list's order: `visible` keeps them for the frame.
     fn work_out_visible(&self) -> Vec<usize> {
+        let mut rows = self.every_row();
+        if self.in_sections() {
+            self.keep_newest_starred(&mut rows);
+        }
+        rows
+    }
+
+    /// The list's rows with those the Starred section leaves to Show all: what counts are
+    /// taken from.
+    fn every_row(&self) -> Vec<usize> {
         let query = self.demo_query();
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
@@ -5610,6 +5628,7 @@ impl Nimbra {
         i < self.mails.len()
             && self.shows(i, &self.demo_query())
             && !self.is_beyond_the_list(i)
+            && !self.past_newest_starred(i)
             && (i == self.selected || !self.folded_away(self.section_at(i)) || !self.in_sections())
     }
 
@@ -5794,7 +5813,7 @@ impl Nimbra {
         if self.picked.len() > 1 {
             return;
         }
-        let stops = self.stops();
+        let stops = self.space_stops();
         match self.next_unread_in(&stops) {
             Some(list::Slot::Row(row)) => self.open_unread(row, cx),
             Some(group) => {
@@ -7618,6 +7637,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &CopySenderAddress, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.copy_sender_address(this.selected, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ToggleStarSender, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.toggle_star_sender(None, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &ColorMail, _, cx| {

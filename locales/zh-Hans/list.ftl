@@ -202,3 +202,6 @@ files-picked = { $n ->
 files-saved = { $n ->
    *[other] 已将 { $n } 个文件存储到“{ $folder }”。
 }
+starred-senders-added = 已将 { $name } 添加到星标发件人
+starred-senders-removed = 已将 { $name } 从星标发件人中移除
+starred-senders-full = 星标发件人最多 500 个

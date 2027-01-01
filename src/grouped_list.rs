@@ -276,7 +276,10 @@ impl Nimbra {
     }
 
     pub(super) fn stops(&self) -> Stops {
-        let visible = self.shown_rows();
+        self.stops_over(self.shown_rows())
+    }
+
+    fn stops_over(&self, visible: Vec<usize>) -> Stops {
         let groups = self.sender_groups_in(&visible);
         Stops {
             slots: stops_of(&visible, &groups),
@@ -358,6 +361,24 @@ impl Nimbra {
             .iter()
             .copied()
             .find(|&slot| self.unread_at(slot, stops))
+    }
+
+    /// The stops Space goes over: the conversations a collapsed Starred section leaves to
+    /// Show all too.
+    pub(super) fn space_stops(&self) -> Stops {
+        if !self.in_sections() {
+            return self.stops();
+        }
+        self.stops_over(self.shown_of(self.every_row()))
+    }
+
+    /// The unread starred row Space with nothing open goes to first, where the collapsed
+    /// section does not list it: no row is lit for it.
+    pub(super) fn space_unlisted(&self) -> Option<usize> {
+        match self.first_unread_in(&self.space_stops())? {
+            Slot::Row(row) if self.past_newest_starred(row) => Some(row),
+            _ => None,
+        }
     }
 
     /// The first stop with unread mail, for Space with nothing open.

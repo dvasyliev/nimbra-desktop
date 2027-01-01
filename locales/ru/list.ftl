@@ -241,3 +241,6 @@ files-saved = { $n ->
     [many] { $n } файлов сохранено в { $folder }.
    *[other] { $n } файла сохранено в { $folder }.
 }
+starred-senders-added = { $name } добавлен в помеченные отправители
+starred-senders-removed = { $name } удалён из помеченных отправителей
+starred-senders-full = Помеченных отправителей может быть не больше 500

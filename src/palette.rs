@@ -90,6 +90,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("reply-with", "file-text", true),
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
+    ("star-sender", "user", true),
     ("mark-unread", "mail", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),
@@ -402,7 +403,7 @@ impl Nimbra {
     /// The commands, mailboxes and labels `query` finds, and a search of mail for it. With
     /// nothing typed, where to go is what the sidebar shows; words find what is folded away
     /// or hidden there too.
-    fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
+    pub(super) fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
         let words = query.trim();
         // As in the menu bar, not with a conversation only first in line, none open or lit,
         // nor with a lit group's row, which is no conversation's.
@@ -444,6 +445,7 @@ impl Nimbra {
                     "copy-sender" | "person" => {
                         return self.sender_address_at(self.selected).is_some();
                     }
+                    "star-sender" => return self.starrable(self.selected, None).is_some(),
                     // For one conversation, not several picked.
                     "color-mail" => {
                         return self
@@ -471,6 +473,11 @@ impl Nimbra {
                         (t!("palette-hide-images"), PaletteRun::Command(id))
                     }
                     "reader-images" => (t!("palette-show-images"), PaletteRun::Command(id)),
+                    // Says what it will do, by whether they are on the list.
+                    "star-sender" => {
+                        let sender = self.starrable(self.selected, None)?;
+                        (self.star_sender_label(&sender), PaletteRun::Command(id))
+                    }
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = crate::shortcuts::label(id);

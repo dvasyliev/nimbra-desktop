@@ -241,3 +241,6 @@ files-saved = { $n ->
     [many] { $n } файлів збережено в { $folder }.
    *[other] { $n } файлу збережено в { $folder }.
 }
+starred-senders-added = { $name } додано до відправників із зірочкою
+starred-senders-removed = { $name } вилучено з відправників із зірочкою
+starred-senders-full = Відправників із зірочкою може бути щонайбільше 500

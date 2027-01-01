@@ -29,3 +29,15 @@ flag-filter-does = 加旗标
 # A smart mailbox's conditions.
 flag-field-flagged = 邮件已加旗标
 flag-field-unflagged = 邮件未加旗标
+
+# Starred senders, said with a flag.
+flag-sender = 为{ $name }加旗标
+flag-sender-stop = 停止为{ $name }加旗标
+flag-sender-action = 为发件人加旗标
+flag-senders-added = 已将 { $name } 添加到旗标发件人
+flag-senders-removed = 已将 { $name } 从旗标发件人中移除
+flag-senders-full = 旗标发件人最多 500 个
+flag-collapse = 折叠旗标邮件
+flag-senders = 自动为所选发件人加旗标
+flag-senders-what = 这些人发来的新邮件会加上旗标。
+flag-senders-list = 旗标发件人列表

@@ -255,3 +255,5 @@ actions-menu-image-a11y = Åtgärder för bild
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Föregående månad
 actions-snooze-next-month-a11y = Nästa månad
+actions-menu-star-sender = Stjärnmärk { $name }
+actions-menu-unstar-sender = Sluta stjärnmärka { $name }

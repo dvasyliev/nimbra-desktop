@@ -2942,7 +2942,12 @@ impl Nimbra {
                     }
                     Ok(unblocked) => {
                         match this.left_label.get_mut(&(id.clone(), account.clone())) {
-                            Some(left) => left.1 = unblocked,
+                            Some(left) => {
+                                left.1.clone_from(&unblocked);
+                                if let Some(address) = unblocked {
+                                    this.restar(&account, &address, cx);
+                                }
+                            }
                             // Undone while it was on its way: back now, blocked again.
                             None => {
                                 this.send_back(&account, id, label, cx);
@@ -3065,7 +3070,12 @@ impl Nimbra {
 
     /// Undo of a move out of Blocked: its sender goes back on the account's block list
     /// (and off the senders unblocked here).
-    pub(super) fn block_again(&self, account: &str, address: String, cx: &mut Context<Self>) {
+    pub(super) fn block_again(&mut self, account: &str, address: String, cx: &mut Context<Self>) {
+        // Only one still listed: taking off one that is not would forget what Block took.
+        if self.settings.is_starred_sender(&address) {
+            self.settings.unstar_blocked(account, &address);
+            self.save_settings(cx);
+        }
         let Some(store) = self.store_of(account) else {
             return;
         };
@@ -3155,9 +3165,14 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        // Off the starred senders too; its Undo, or a refusal, puts them back.
+        let account = self.account_of(mail).to_string();
+        self.settings.unstar_blocked(&account, &address);
+        self.save_settings(cx);
         if let Some(label) = label.clone() {
             self.block_moved(label, &name, cx);
         }
+        let blocked = address.clone();
         let meant = Some(self.meant_for(&[index]));
         let had_label = label.is_some();
         let generation = self.account_gen;
@@ -3171,6 +3186,10 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                // Whatever is shown by now: the list of senders is every account's.
+                if result.is_err() {
+                    this.restar(&account, &blocked, cx);
+                }
                 if this.account_gen != generation {
                     return;
                 }
@@ -3376,6 +3395,8 @@ impl Nimbra {
         };
         let address =
             crate::data::latest_writer(mail).map_or_else(String::new, |from| from.address.clone());
+        let account = account.to_string();
+        self.restar(&account, &address, cx);
         let working = self.writes.begin();
         cx.background_executor()
             .spawn(async move {

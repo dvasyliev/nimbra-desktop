@@ -49,6 +49,8 @@ pub(super) enum MessageAction {
     MarkUnreadFromHere,
     /// A new filter for mail from its sender (Settings › Filters, `open_new_filter`).
     Filter,
+    /// Star sender, or Stop starring sender, for its sender (`starred_senders.rs`).
+    StarSender,
     /// Its sender, by name (`toggle_block_from`); unblocks one whose thread is in Blocked.
     Block,
     /// The emails' text size (`text_size.rs`), from under the ⋯.
@@ -87,6 +89,7 @@ impl MessageAction {
             Self::Person
             | Self::Category
             | Self::Filter
+            | Self::StarSender
             | Self::Block
             | Self::Delete
             | Self::DiscardDraft
@@ -117,6 +120,10 @@ pub(super) enum RowAction {
     MarkUnread,
     Star,
     Unstar,
+    /// Star sender, or Stop starring sender (`starred_senders.rs`).
+    /// By their place among the row's senders (`Nimbra::starrables`).
+    StarSender(u8),
+    UnstarSender(u8),
     Done,
     MoveToInbox,
     Trash,
@@ -161,6 +168,10 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => (crate::flags::icon("star"), t!("actions-menu-star")),
             RowAction::Unstar => (crate::flags::icon("star-minus"), t!("actions-menu-unstar")),
+            // The menu names them (`Nimbra::star_sender_label`).
+            RowAction::StarSender(_) | RowAction::UnstarSender(_) => {
+                ("user", SharedString::default())
+            }
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -198,6 +209,7 @@ impl RowAction {
         let id = match self {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
+            RowAction::StarSender(_) | RowAction::UnstarSender(_) => "star-sender",
             RowAction::Done => "mark-done",
             RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
@@ -3626,10 +3638,19 @@ impl Nimbra {
                 let items = actions
                     .iter()
                     .map(|action| {
-                        let (name, label) = match action {
+                        let (name, mut label) = match action {
                             RowAction::Label => ("tag", label_menu_words(tags)),
                             _ => action.label(),
                         };
+                        if matches!(
+                            action,
+                            RowAction::StarSender(_) | RowAction::UnstarSender(_)
+                        ) {
+                            let sender = self.group_sender(index);
+                            label = sender
+                                .map(|s| self.star_sender_label(&s))
+                                .unwrap_or_default();
+                        }
                         (name, label, t.text2)
                     })
                     .collect();
@@ -3670,6 +3691,15 @@ impl Nimbra {
                 } else {
                     RowAction::Star
                 });
+                if !many {
+                    for (nth, sender) in (0u8..).zip(self.starrables(index)) {
+                        actions.push(if self.settings.is_starred_sender(&sender.address) {
+                            RowAction::UnstarSender(nth)
+                        } else {
+                            RowAction::StarSender(nth)
+                        });
+                    }
+                }
                 if archivable && !self.in_drafts() {
                     actions.push(RowAction::Done);
                 }
@@ -3755,6 +3785,12 @@ impl Nimbra {
                                 ),
                             ),
                             (RowAction::Label, _) => ("tag", label_menu_words(tags)),
+                            (RowAction::StarSender(nth) | RowAction::UnstarSender(nth), _) => {
+                                let sender =
+                                    self.starrables(index).into_iter().nth(usize::from(*nth));
+                                let named = sender.map(|s| self.star_sender_label(&s));
+                                (action.label().0, named.unwrap_or_default())
+                            }
                             _ => action.label(),
                         };
                         (name, label, t.text2)
@@ -4846,6 +4882,12 @@ impl Nimbra {
         }
         // Someone else's: no blocking yourself.
         let address = header.from.address.trim().to_lowercase();
+        let star_sender = self
+            .starrable(self.selected, Some(&header.from))
+            .map(|sender| {
+                let label = self.star_sender_label(&sender);
+                (MessageAction::StarSender, "user", label)
+            });
         if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
             let name = short(header.from.label(), 32);
             let blocked = self.sender_blocked(self.selected)
@@ -4866,9 +4908,11 @@ impl Nimbra {
                 "funnel",
                 t!("actions-menu-filter-like-this"),
             ));
+            items.extend(star_sender);
             items.extend(person);
             items.push((MessageAction::Block, "user-x", label));
         } else {
+            items.extend(star_sender);
             items.extend(person);
         }
         // Last. With others beside it, this one alone, out of a bin (there the conversation
@@ -5432,6 +5476,10 @@ impl Nimbra {
                         self.open_new_filter(account, format!("from:{address}"), cx);
                     }
                 }
+                Some(MessageAction::StarSender) => {
+                    let from = self.message_header_at(at).map(|h| h.from);
+                    self.toggle_star_sender(from, cx)
+                }
                 Some(MessageAction::Block) => {
                     let from = self.message_header_at(at).map(|h| h.from);
                     self.toggle_block_from(from, cx)
@@ -5723,6 +5771,8 @@ impl Nimbra {
         match action {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
+            // Offered for one conversation only.
+            RowAction::StarSender(_) | RowAction::UnstarSender(_) => {}
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
@@ -5747,6 +5797,12 @@ impl Nimbra {
             RowAction::Star | RowAction::Unstar => {
                 let starred = action == RowAction::Star;
                 self.set_row_starred(row, starred, cx);
+            }
+            RowAction::StarSender(nth) | RowAction::UnstarSender(nth) => {
+                let from = self.starrables(row).into_iter().nth(nth.into());
+                if from.is_some() {
+                    self.star_sender_at(row, from, cx);
+                }
             }
             RowAction::Done
             | RowAction::MoveToInbox
@@ -5858,6 +5914,7 @@ impl Nimbra {
         self.undo_unscheduled = None;
         self.undo_answered = None;
         self.undo_category = None;
+        self.undo_star_sender = None;
         // A message being sent stays until it is sent (`show_sent`); this is in case it
         // never says.
         // An action's stays while it runs, and a few seconds after (`keep_undo`).

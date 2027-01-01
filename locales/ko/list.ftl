@@ -202,3 +202,6 @@ files-picked = { $n ->
 files-saved = { $n ->
    *[other] 파일 { $n }개를 { $folder }에 저장했습니다.
 }
+starred-senders-added = { $name }님을 별표 보낸 사람에 추가했습니다
+starred-senders-removed = { $name }님을 별표 보낸 사람에서 제거했습니다
+starred-senders-full = 별표 보낸 사람은 최대 500명입니다

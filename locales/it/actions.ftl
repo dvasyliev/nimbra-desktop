@@ -255,3 +255,5 @@ actions-menu-image-a11y = Azioni dell’immagine
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Mese precedente
 actions-snooze-next-month-a11y = Mese successivo
+actions-menu-star-sender = Aggiungi { $name } a Speciali
+actions-menu-unstar-sender = Rimuovi { $name } da Speciali

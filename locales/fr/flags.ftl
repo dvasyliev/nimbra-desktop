@@ -33,3 +33,15 @@ flag-filter-does = marquer d’un drapeau
 # A smart mailbox's conditions.
 flag-field-flagged = Message avec drapeau
 flag-field-unflagged = Message sans drapeau
+
+# Starred senders, said with a flag.
+flag-sender = Marquer { $name } d’un drapeau
+flag-sender-stop = Ne plus marquer { $name } d’un drapeau
+flag-sender-action = Marquer l’expéditeur d’un drapeau
+flag-senders-added = { $name } ajouté aux expéditeurs avec drapeau
+flag-senders-removed = { $name } retiré des expéditeurs avec drapeau
+flag-senders-full = Vous pouvez avoir au plus 500 expéditeurs avec drapeau
+flag-collapse = Réduire les messages avec drapeau
+flag-senders = Drapeau automatique pour les expéditeurs choisis
+flag-senders-what = Les nouveaux messages de ces personnes sont marqués d’un drapeau.
+flag-senders-list = Liste des expéditeurs avec drapeau

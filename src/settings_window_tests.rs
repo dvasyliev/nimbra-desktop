@@ -698,6 +698,10 @@ fn every_titled_row_drawn_is_in_search() {
         s.open_color_rules(cx);
     });
     look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.open_starred_senders(cx);
+    });
+    look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
         s.activity_page = true;
     });
@@ -4231,4 +4235,115 @@ fn every_setting_a_preset_sets_is_changed_with_the_keyboard() {
     assert_eq!(look(cx).names, MailboxNames::Outlook);
     press(settings, cx, "mailbox-names", "left");
     assert_eq!(look(cx).names, MailboxNames::AppleMail);
+}
+
+/// Settings › Appearance.
+fn appearance(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> (WindowHandle<SettingsWindow>, VisualTestContext) {
+    let settings = open_settings(nimbra, cx);
+    keys(settings, cx, "secondary-3");
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    settle(&mut scx, 2);
+    (settings, scx)
+}
+
+/// The list of starred senders, opened from its row on Appearance.
+fn starred_senders_page(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> (WindowHandle<SettingsWindow>, VisualTestContext) {
+    let (settings, mut scx) = appearance(nimbra, cx);
+    press(settings, cx, "starred-senders-list", "space");
+    settle(&mut scx, 2);
+    (settings, scx)
+}
+
+#[test]
+fn starred_senders_is_switched_on_on_appearance_and_then_offers_its_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let list = t!("settings-starred-senders-list");
+    take_drawn_titles();
+    let (settings, mut scx) = appearance(&nimbra, cx);
+    let drawn = take_drawn_titles();
+    assert!(!drawn.contains(list.as_ref()), "off: {drawn:?}");
+    press(settings, cx, "starred-senders", "space");
+    assert!(saved().starred_senders_on);
+    settle(&mut scx, 2);
+    let drawn = take_drawn_titles();
+    assert!(drawn.contains(list.as_ref()), "on: {drawn:?}");
+}
+
+#[test]
+fn the_mark_and_the_starred_senders_share_a_section() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, _| {
+        n.settings.starred_senders_on = true;
+        n.look.starred_first = true;
+    });
+    let (_settings, mut scx) = appearance(&nimbra, cx);
+    let mut at = |name: &'static str| scx.debug_bounds(name).expect(name);
+    let tiles = at("inbox-type");
+    let mark = at("star-or-flag");
+    let collapse = at("collapse-starred");
+    let switch = at("starred-senders");
+    let list = at("starred-senders-list");
+    // One card: each row's title a row below the one above it, the inbox's type on top.
+    assert!(tiles.bottom() <= mark.top(), "{tiles:?} {mark:?}");
+    assert!(mark.top() - tiles.bottom() < px(80.), "{tiles:?} {mark:?}");
+    assert!(mark.bottom() <= collapse.top(), "{mark:?} {collapse:?}");
+    assert!(collapse.bottom() <= switch.top(), "{collapse:?} {switch:?}");
+    assert!(
+        switch.top() - collapse.bottom() < px(80.),
+        "{collapse:?} {switch:?}"
+    );
+    assert!(
+        list.top() - switch.bottom() < px(80.),
+        "{switch:?} {list:?}"
+    );
+}
+
+#[test]
+fn with_no_starred_senders_the_page_says_where_to_add_one() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, _| n.settings.starred_senders_on = true);
+    take_drawn_titles();
+    let (_settings, _scx) = starred_senders_page(&nimbra, cx);
+    let drawn = take_drawn_titles();
+    assert!(drawn.contains(t!("sender-list-none").as_ref()), "{drawn:?}");
+}
+
+#[test]
+fn switching_starred_senders_off_keeps_the_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, _| {
+        n.settings.starred_senders_on = true;
+        n.settings.star_sender("anna@example.com", 7, &[]).unwrap();
+    });
+    let (settings, _scx) = appearance(&nimbra, cx);
+    press(settings, cx, "starred-senders", "space");
+    let stored = saved();
+    assert!(!stored.starred_senders_on);
+    assert!(stored.is_starred_sender("anna@example.com"));
+}
+
+#[test]
+fn a_starred_sender_removed_in_settings_comes_back_with_undo() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, _| {
+        n.settings.starred_senders_on = true;
+        n.settings.star_sender("anna@example.com", 7, &[]).unwrap();
+    });
+    let (settings, mut scx) = starred_senders_page(&nimbra, cx);
+    press(settings, cx, ("starred-sender-remove", 0usize), "space");
+    assert!(saved().starred_senders.is_empty());
+    settle(&mut scx, 2);
+    press(settings, cx, "starred-sender-undo", "space");
+    assert_eq!(saved().starred_senders[0].since_ms, 7);
 }

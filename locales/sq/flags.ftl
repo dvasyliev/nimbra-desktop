@@ -29,3 +29,15 @@ flag-filter-does = shëno me flamur
 # A smart mailbox's conditions.
 flag-field-flagged = Mesazhi ka flamur
 flag-field-unflagged = Mesazhi nuk ka flamur
+
+# Starred senders, said with a flag.
+flag-sender = Vendos flamur: { $name }
+flag-sender-stop = Mos i vendos më flamur: { $name }
+flag-sender-action = Vendos flamur dërguesit
+flag-senders-added = { $name } u shtua te dërguesit me flamur
+flag-senders-removed = { $name } u hoq nga dërguesit me flamur
+flag-senders-full = Mund të kesh jo më shumë se 500 dërgues me flamur
+flag-collapse = Palos email-et me flamur
+flag-senders = Flamur automatik për dërguesit e zgjedhur
+flag-senders-what = Email-et e reja nga këta persona marrin një flamur.
+flag-senders-list = Lista e dërguesve me flamur

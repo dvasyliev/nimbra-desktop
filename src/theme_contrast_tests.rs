@@ -589,3 +589,35 @@ fn a_flashed_attachments_words_read_in_every_theme() {
         assert!(contrast(flashed, card) > 1.05, "{name}: it shows");
     }
 }
+
+/// The Starred section's ground keeps every theme's words readable at rest, and the text
+/// under the pointer and selected too. Custom palettes are the user's own colours, some
+/// at the threshold on the plain list already.
+#[test]
+fn words_on_the_starred_ground_read_in_every_theme() {
+    let mut failures = Vec::new();
+    let presets = every_theme()
+        .into_iter()
+        .filter(|(name, _)| !name.starts_with("Custom"));
+    for (name, t) in presets {
+        let ground = over(t.starred_ground(), t.surface);
+        for (role, ink) in [("text2", t.text2), ("text3", t.text3), ("faint", t.faint)] {
+            let ratio = contrast(ink, ground);
+            if ratio < TEXT_CONTRAST - 0.005 {
+                failures.push(format!("{name} {role}: {ratio:.2}"));
+            }
+        }
+        for on in [
+            ground,
+            over(t.hover, ground),
+            over(t.selected, ground),
+            over(t.hover, over(t.selected, ground)),
+        ] {
+            let ratio = contrast(t.text, on);
+            if ratio < TEXT_CONTRAST - 0.005 {
+                failures.push(format!("{name} text: {ratio:.2}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

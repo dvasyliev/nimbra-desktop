@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = in qualsiasi momento per aprire questa finestra.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TASTO
 shortcuts-sheet-action = AZIONE
+shortcuts-action-star-sender = Aggiungi mittente a Speciali

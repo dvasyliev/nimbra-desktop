@@ -211,3 +211,6 @@ files-saved = { $n ->
     [one] 1 fájl mentve ide: { $folder }.
    *[other] { $n } fájl mentve ide: { $folder }.
 }
+starred-senders-added = { $name } hozzáadva a csillagozott feladókhoz
+starred-senders-removed = { $name } eltávolítva a csillagozott feladók közül
+starred-senders-full = Legfeljebb 500 csillagozott feladója lehet

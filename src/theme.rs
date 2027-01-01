@@ -1266,6 +1266,11 @@ impl Theme {
         Some(tinted_once(*self, tint))
     }
 
+    /// The Starred section's ground, over the list's own, with Starred senders on.
+    pub fn starred_ground(&self) -> Hsla {
+        self.amber.opacity(if self.dark { 0.09 } else { 0.06 })
+    }
+
     /// A snooze chip's fill, and its icon and words.
     pub fn snooze(&self) -> (Hsla, Hsla) {
         match self.on_tint {

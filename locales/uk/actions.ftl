@@ -261,3 +261,5 @@ actions-menu-image-a11y = Дії із зображенням
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Попередній місяць
 actions-snooze-next-month-a11y = Наступний місяць
+actions-menu-star-sender = Позначати зірочкою: { $name }
+actions-menu-unstar-sender = Не позначати зірочкою: { $name }

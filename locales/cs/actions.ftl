@@ -263,3 +263,5 @@ actions-menu-image-a11y = Akce obrázku
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Předchozí měsíc
 actions-snooze-next-month-a11y = Další měsíc
+actions-menu-star-sender = Označit hvězdičkou: { $name }
+actions-menu-unstar-sender = Přestat dávat hvězdičku: { $name }

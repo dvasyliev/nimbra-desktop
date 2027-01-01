@@ -251,3 +251,5 @@ actions-menu-image-a11y = 画像の操作
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = 前の月
 actions-snooze-next-month-a11y = 次の月
+actions-menu-star-sender = { $name }にスターを付ける
+actions-menu-unstar-sender = { $name }のスター指定を解除

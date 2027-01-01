@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = når som helst for at åbne dette vindue.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TAST
 shortcuts-sheet-action = HANDLING
+shortcuts-action-star-sender = Stjernemarker afsender

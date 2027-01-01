@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = oricând pentru a deschide această fereastră.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TASTĂ
 shortcuts-sheet-action = ACȚIUNE
+shortcuts-action-star-sender = Adaugă stea expeditorului

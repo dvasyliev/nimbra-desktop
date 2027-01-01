@@ -255,3 +255,5 @@ actions-menu-image-a11y = Resim eylemleri
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Önceki ay
 actions-snooze-next-month-a11y = Sonraki ay
+actions-menu-star-sender = Yıldızla: { $name }
+actions-menu-unstar-sender = Yıldızlamayı bırak: { $name }

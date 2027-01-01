@@ -227,3 +227,6 @@ files-saved = { $n ->
     [one] 1 ficheiro guardado em { $folder }.
    *[other] { $n } ficheiros guardados em { $folder }.
 }
+starred-senders-added = { $name } foi adicionado aos remetentes com estrela
+starred-senders-removed = { $name } foi removido dos remetentes com estrela
+starred-senders-full = Pode ter no máximo 500 remetentes com estrela

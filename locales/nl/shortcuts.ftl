@@ -132,3 +132,4 @@ shortcuts-sheet-press-after = om dit venster op elk moment te openen.
 # The table's column headings, shown in capitals.
 shortcuts-sheet-key = TOETS
 shortcuts-sheet-action = ACTIE
+shortcuts-action-star-sender = Afzender met ster markeren

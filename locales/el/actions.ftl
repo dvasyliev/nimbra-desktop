@@ -255,3 +255,5 @@ actions-menu-image-a11y = Ενέργειες εικόνας
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Προηγούμενος μήνας
 actions-snooze-next-month-a11y = Επόμενος μήνας
+actions-menu-star-sender = Αστέρι: { $name }
+actions-menu-unstar-sender = Διακοπή αστεριού: { $name }

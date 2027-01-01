@@ -61,6 +61,9 @@ mod settings_spaces_intro;
 // Settings › Appearance › Color rules (`crate::color_rules`).
 #[path = "settings_color_rules.rs"]
 mod settings_color_rules;
+// Settings › Appearance › Starred senders (`crate::app::starred_senders`).
+#[path = "settings_starred_senders.rs"]
+mod settings_starred_senders;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;
@@ -366,6 +369,7 @@ pub(super) struct SettingsWindow {
     space_drop: Option<(String, String)>,
     /// Appearance › Color rules: the open menu, the rule asking to be deleted and so on.
     color_rules: settings_color_rules::Pane,
+    starred_senders: settings_starred_senders::Pane,
     /// The chips for the next list opened (`open_list`): the account page's Spaces.
     list_chips: Vec<crate::settings::Space>,
     /// The folder tree for the next list opened (`open_list`, `choice_tree`).
@@ -971,6 +975,7 @@ impl SettingsWindow {
             confirm_space_delete: None,
             space_drop: None,
             color_rules: Default::default(),
+            starred_senders: Default::default(),
             list_chips: Vec::new(),
             list_tree: None,
             nickname,
@@ -1161,6 +1166,7 @@ impl SettingsWindow {
         }
         self.listing = false;
         self.leave_color_rules(cx);
+        self.starred_senders = Default::default();
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
         }
@@ -1322,6 +1328,8 @@ impl SettingsWindow {
                 }
             }
         }
+        self.owner
+            .update(cx, |n, cx| n.restar(&account, &address, cx));
         cx.notify();
         cx.spawn(async move |this, cx| {
             let saved = cx
@@ -1910,6 +1918,7 @@ impl Render for SettingsWindow {
             Tab::General => self.general(&t, cx),
             Tab::Accounts => self.accounts(&t, cx),
             Tab::Appearance if self.on_color_rules() => self.color_rules_page(&t, cx),
+            Tab::Appearance if self.on_starred_senders() => self.starred_senders_page(&t, cx),
             Tab::Appearance => self.appearance(&t, cx),
             Tab::Reading => self.reading(&t, cx),
             Tab::Composing => match self.edited_template(cx) {
@@ -1933,6 +1942,9 @@ impl Render for SettingsWindow {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
             Tab::Appearance if self.on_color_rules() => {
                 Some((tab.label(), t!("settings-color-rules")))
+            }
+            Tab::Appearance if self.on_starred_senders() => {
+                Some((tab.label(), t!("settings-starred-senders")))
             }
             Tab::Shortcuts if self.quick.is_some() => {
                 self.quick_title().map(|title| (tab.label(), title))
@@ -3961,8 +3973,10 @@ impl SettingsWindow {
         let quick = self.close_quick(cx);
         let color_rules = self.close_color_rules(cx);
         let template = self.close_template(cx);
+        let starred_senders = self.close_starred_senders(cx);
         let on_page = self.blocked_page
             || color_rules
+            || starred_senders
             || self.activity_page
             || adding
             || editing
@@ -5507,6 +5521,40 @@ impl SettingsWindow {
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
         let presets = self.layout_presets(t, cx);
+        // The inbox's type heads the section: Starred first is where starred mail goes. Its
+        // declaration is only for search, the tiles say what they are.
+        let _ = setting!(
+            Appearance,
+            "inbox-type",
+            "settings-inbox-type",
+            keywords = ["starred first"],
+            target_id = |_| ("inbox-type", 0usize).into()
+        );
+        let inbox_row = div()
+            .debug_selector(|| "inbox-type".into())
+            .child(inbox_tiles)
+            .into_any_element();
+        let mark_rows = [inbox_row, mark_row]
+            .into_iter()
+            .chain(self.collapse_starred_row(t, cx))
+            .chain(self.starred_senders_rows(t, cx))
+            .collect();
+        // The section is named by the mark chosen, and found in search by that name.
+        let mark_section = match look.mark {
+            Mark::Star => setting!(
+                Appearance,
+                "star-section",
+                "settings-mark-star",
+                available = |n| n.look.mark == Mark::Star
+            ),
+            Mark::Flag => setting!(
+                Appearance,
+                "flag-section",
+                "settings-mark-flag",
+                available = |n| n.look.mark == Mark::Flag
+            ),
+        };
+        let mark_section = self.setting_group(t, mark_section, group(t, None, mark_rows), cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5595,20 +5643,6 @@ impl SettingsWindow {
         .into_iter()
         .chain(icons)
         .chain([
-            group(
-                t,
-                Some(
-                    &setting!(
-                        Appearance,
-                        "inbox-type",
-                        "settings-inbox-type",
-                        keywords = ["starred first"],
-                        target_id = |_| ("inbox-type", 0usize).into()
-                    )
-                    .label(),
-                ),
-                vec![inbox_tiles],
-            ),
             presets,
             group(
                 t,
@@ -5659,7 +5693,7 @@ impl SettingsWindow {
                     .into_iter()
                     .chain(preview_row)
                     .chain(columns_row)
-                    .chain([checkboxes_row, worded_row, mark_row, unread_row])
+                    .chain([checkboxes_row, worded_row, unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
@@ -5679,6 +5713,7 @@ impl SettingsWindow {
             ),
         ])
         .chain(color_rules)
+        .chain([mark_section])
         .chain([
             group(
                 t,

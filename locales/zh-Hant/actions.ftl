@@ -252,3 +252,5 @@ actions-menu-image-a11y = 圖片動作
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = 上個月
 actions-snooze-next-month-a11y = 下個月
+actions-menu-star-sender = 為{ $name }加星號
+actions-menu-unstar-sender = 停止為{ $name }加星號

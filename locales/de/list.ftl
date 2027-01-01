@@ -223,3 +223,6 @@ files-saved = { $n ->
     [one] 1 Datei in { $folder } gesichert.
    *[other] { $n } Dateien in { $folder } gesichert.
 }
+starred-senders-added = { $name } zu markierten Absendern hinzugefügt
+starred-senders-removed = { $name } aus markierten Absendern entfernt
+starred-senders-full = Du kannst höchstens 500 markierte Absender haben

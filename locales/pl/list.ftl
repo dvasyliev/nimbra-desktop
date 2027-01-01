@@ -241,3 +241,6 @@ files-saved = { $n ->
     [many] Zapisano { $n } plików w { $folder }.
    *[other] Zapisano { $n } pliku w { $folder }.
 }
+starred-senders-added = Dodano do nadawców z gwiazdką: { $name }
+starred-senders-removed = Usunięto z nadawców z gwiazdką: { $name }
+starred-senders-full = Możesz mieć najwyżej 500 nadawców z gwiazdką

@@ -259,3 +259,5 @@ actions-menu-image-a11y = Acțiuni pentru imagine
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Luna anterioară
 actions-snooze-next-month-a11y = Luna următoare
+actions-menu-star-sender = Adaugă stea: { $name }
+actions-menu-unstar-sender = Nu mai adăuga stea: { $name }

@@ -270,3 +270,6 @@ actions-menu-image-a11y = Image actions
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Previous month
 actions-snooze-next-month-a11y = Next month
+
+actions-menu-star-sender = Star { $name }
+actions-menu-unstar-sender = Stop starring { $name }

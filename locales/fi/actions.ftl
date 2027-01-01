@@ -255,3 +255,5 @@ actions-menu-image-a11y = Kuvan toiminnot
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Edellinen kuukausi
 actions-snooze-next-month-a11y = Seuraava kuukausi
+actions-menu-star-sender = Lisää tähti: { $name }
+actions-menu-unstar-sender = Lopeta tähdittäminen: { $name }
