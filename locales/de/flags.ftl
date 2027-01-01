@@ -42,6 +42,6 @@ flag-senders-added = { $name } zu gekennzeichneten Absendern hinzugefügt
 flag-senders-removed = { $name } aus gekennzeichneten Absendern entfernt
 flag-senders-full = Du kannst höchstens 500 gekennzeichnete Absender haben
 flag-collapse = Gekennzeichnete E-Mails einklappen
-flag-senders = Gekennzeichnete Absender
+flag-senders = Ausgewählte Absender automatisch kennzeichnen
 flag-senders-what = Neue E-Mails dieser Personen werden gekennzeichnet.
 flag-senders-list = Liste der gekennzeichneten Absender

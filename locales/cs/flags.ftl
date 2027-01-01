@@ -38,6 +38,6 @@ flag-senders-added = Přidáno mezi odesílatele s vlaječkou: { $name }
 flag-senders-removed = Odebráno z odesílatelů s vlaječkou: { $name }
 flag-senders-full = Odesílatelů s vlaječkou může být nejvýše 500
 flag-collapse = Sbalit zprávy s vlaječkou
-flag-senders = Odesílatelé s vlaječkou
+flag-senders = Vybraným odesílatelům automaticky vlaječku
 flag-senders-what = Nová pošta od těchto lidí dostane vlaječku.
 flag-senders-list = Seznam odesílatelů s vlaječkou

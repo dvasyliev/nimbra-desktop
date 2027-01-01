@@ -42,6 +42,6 @@ flag-senders-added = { $name } har lagts till bland flaggade avsändare
 flag-senders-removed = { $name } har tagits bort från flaggade avsändare
 flag-senders-full = Du kan ha högst 500 flaggade avsändare
 flag-collapse = Fäll ihop flaggade mejl
-flag-senders = Flaggade avsändare
+flag-senders = Flagga valda avsändare automatiskt
 flag-senders-what = Ny e-post från de här personerna får en flagga.
 flag-senders-list = Lista över flaggade avsändare

@@ -38,6 +38,6 @@ flag-senders-added = { $name } hozzáadva a zászlós feladókhoz
 flag-senders-removed = { $name } eltávolítva a zászlós feladók közül
 flag-senders-full = Legfeljebb 500 zászlós feladója lehet
 flag-collapse = Zászlós levelek összecsukása
-flag-senders = Zászlós feladók
+flag-senders = Kiválasztott feladók automatikus megjelölése zászlóval
 flag-senders-what = Az ő új leveleik zászlót kapnak.
 flag-senders-list = Zászlós feladók listája

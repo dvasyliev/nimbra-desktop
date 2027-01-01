@@ -42,6 +42,6 @@ flag-senders-added = { $name } aggiunto ai mittenti contrassegnati
 flag-senders-removed = { $name } rimosso dai mittenti contrassegnati
 flag-senders-full = Puoi avere al massimo 500 mittenti contrassegnati
 flag-collapse = Comprimi le email contrassegnate
-flag-senders = Mittenti contrassegnati
+flag-senders = Contrassegna in automatico i mittenti scelti
 flag-senders-what = La nuova posta di queste persone viene contrassegnata.
 flag-senders-list = Elenco dei mittenti contrassegnati

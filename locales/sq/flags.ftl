@@ -38,6 +38,6 @@ flag-senders-added = { $name } u shtua te dërguesit me flamur
 flag-senders-removed = { $name } u hoq nga dërguesit me flamur
 flag-senders-full = Mund të kesh jo më shumë se 500 dërgues me flamur
 flag-collapse = Palos email-et me flamur
-flag-senders = Dërguesit me flamur
+flag-senders = Flamur automatik për dërguesit e zgjedhur
 flag-senders-what = Email-et e reja nga këta persona marrin një flamur.
 flag-senders-list = Lista e dërguesve me flamur

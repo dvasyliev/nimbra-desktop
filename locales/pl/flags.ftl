@@ -38,6 +38,6 @@ flag-senders-added = { $name } dodano do oflagowanych nadawców
 flag-senders-removed = { $name } usunięto z oflagowanych nadawców
 flag-senders-full = Możesz mieć najwyżej 500 oflagowanych nadawców
 flag-collapse = Zwijaj wiadomości z flagą
-flag-senders = Oflagowani nadawcy
+flag-senders = Automatyczna flaga dla wybranych nadawców
 flag-senders-what = Nowa poczta od tych osób dostaje flagę.
 flag-senders-list = Lista oflagowanych nadawców

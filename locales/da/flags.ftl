@@ -42,6 +42,6 @@ flag-senders-added = { $name } er føjet til afsendere med flag
 flag-senders-removed = { $name } er fjernet fra afsendere med flag
 flag-senders-full = Du kan højst have 500 afsendere med flag
 flag-collapse = Fold mails med flag sammen
-flag-senders = Afsendere med flag
+flag-senders = Sæt automatisk flag på valgte afsendere
 flag-senders-what = Ny post fra disse personer får et flag.
 flag-senders-list = Liste over afsendere med flag

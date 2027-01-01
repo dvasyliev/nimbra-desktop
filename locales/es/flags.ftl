@@ -42,6 +42,6 @@ flag-senders-added = { $name } se añadió a los remitentes con bandera
 flag-senders-removed = { $name } se quitó de los remitentes con bandera
 flag-senders-full = Puedes tener como máximo 500 remitentes con bandera
 flag-collapse = Contraer los correos con bandera
-flag-senders = Remitentes con bandera
+flag-senders = Poner bandera automáticamente a remitentes elegidos
 flag-senders-what = El correo nuevo de estas personas recibe una bandera.
 flag-senders-list = Lista de remitentes con bandera
