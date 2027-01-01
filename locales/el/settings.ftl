@@ -1162,6 +1162,3 @@ settings-starred-senders-list = Λίστα αποστολέων με αστέρ�
 settings-sender-list-what = Δείτε ποιοι είναι στη λίστα και αφαιρέστε τους.
 sender-list-none = Κανένας ακόμη
 sender-list-how = Για να προσθέσετε κάποιον, κάντε δεξί κλικ σε ένα μήνυμά του και επιλέξτε «{ $action }».
-starred-senders-first-off = Το «Πρώτα με αστέρι» είναι ανενεργό
-sender-list-first-off-what = Ενεργοποιήστε το για να βλέπετε τα μηνύματά τους σε δική τους ενότητα στην κορυφή των εισερχομένων.
-sender-list-turn-on = Ενεργοποίηση

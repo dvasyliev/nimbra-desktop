@@ -1149,6 +1149,3 @@ settings-starred-senders-list = Lista e dërguesve me yll
 settings-sender-list-what = Shihni kush është në listë dhe hiqini.
 sender-list-none = Ende askush
 sender-list-how = Për të shtuar dikë, kliko me të djathtën një email të tij dhe zgjidh { $action }.
-starred-senders-first-off = Të preferuarat në krye është joaktive
-sender-list-first-off-what = Aktivizoje që t’i shohësh email-et e tyre në një seksion më vete në krye të hyrjeve.
-sender-list-turn-on = Aktivizo

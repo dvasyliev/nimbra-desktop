@@ -86,7 +86,6 @@ const WORDS: &[(&str, &str)] = &[
     ("smart-field-flagged", "flag-field-flagged"),
     ("smart-field-unflagged", "flag-field-unflagged"),
     ("starred-senders-added", "flag-senders-added"),
-    ("starred-senders-first-off", "flag-senders-first-off"),
     ("starred-senders-full", "flag-senders-full"),
     ("starred-senders-removed", "flag-senders-removed"),
 ];

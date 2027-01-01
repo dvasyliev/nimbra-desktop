@@ -44,4 +44,3 @@ flag-senders-full = Du kannst höchstens 500 gekennzeichnete Absender haben
 flag-senders = Gekennzeichnete Absender
 flag-senders-what = Neue E-Mails dieser Personen werden gekennzeichnet.
 flag-senders-list = Liste der gekennzeichneten Absender
-flag-senders-first-off = „Gekennzeichnete zuerst“ ist aus

@@ -1150,6 +1150,3 @@ settings-starred-senders-list = Csillagozott feladók listája
 settings-sender-list-what = Nézze meg, kik vannak a listán, és távolítsa el őket.
 sender-list-none = Még senki
 sender-list-how = Hozzáadáshoz kattintson jobb gombbal az illető egyik levelére, és válassza a { $action } lehetőséget.
-starred-senders-first-off = A Csillagozottak elöl ki van kapcsolva
-sender-list-first-off-what = Kapcsolja be, hogy a leveleik külön részben jelenjenek meg a beérkező levelek tetején.
-sender-list-turn-on = Bekapcsolás

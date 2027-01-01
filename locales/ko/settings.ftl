@@ -1113,6 +1113,3 @@ settings-starred-senders-list = 별표 보낸 사람 목록
 settings-sender-list-what = 목록에 있는 사람을 확인하고 삭제합니다.
 sender-list-none = 아직 아무도 없음
 sender-list-how = 추가하려면 그 사람의 메일을 마우스 오른쪽 버튼으로 클릭하고 ‘{ $action }’를 선택하세요.
-starred-senders-first-off = ‘별표 표시 우선’이 꺼져 있습니다
-sender-list-first-off-what = 켜면 이 사람들의 메일이 받은편지함 맨 위의 별도 구역에 표시됩니다.
-sender-list-turn-on = 켜기

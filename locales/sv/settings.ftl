@@ -1146,6 +1146,3 @@ settings-starred-senders-list = Lista över stjärnmärkta avsändare
 settings-sender-list-what = Se vilka som finns på listan och ta bort dem.
 sender-list-none = Ingen ännu
 sender-list-how = Lägg till någon genom att högerklicka på ett av personens mejl och välja { $action }.
-starred-senders-first-off = Stjärnmärkt först är avstängt
-sender-list-first-off-what = Slå på det för att se deras e-post i en egen del överst i inkorgen.
-sender-list-turn-on = Slå på

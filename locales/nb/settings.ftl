@@ -1146,6 +1146,3 @@ settings-starred-senders-list = Liste over avsendere med stjerne
 settings-sender-list-what = Se hvem som står på listen, og fjern dem.
 sender-list-none = Ingen ennå
 sender-list-how = For å legge til noen, høyreklikk på en av e-postene deres og velg { $action }.
-starred-senders-first-off = Stjernemerket først er av
-sender-list-first-off-what = Slå det på for å se e-posten deres i en egen del øverst i innboksen.
-sender-list-turn-on = Slå på

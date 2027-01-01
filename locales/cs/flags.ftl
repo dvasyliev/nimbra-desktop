@@ -40,4 +40,3 @@ flag-senders-full = Odesílatelů s vlaječkou může být nejvýše 500
 flag-senders = Odesílatelé s vlaječkou
 flag-senders-what = Nová pošta od těchto lidí dostane vlaječku.
 flag-senders-list = Seznam odesílatelů s vlaječkou
-flag-senders-first-off = Nejdřív s vlaječkou je vypnuto

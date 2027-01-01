@@ -1197,6 +1197,3 @@ settings-starred-senders-list = Starred sender list
 settings-sender-list-what = See who is on the list and remove them.
 sender-list-none = No one yet
 sender-list-how = To add someone, right-click one of their emails and choose { $action }.
-starred-senders-first-off = Starred first is off
-sender-list-first-off-what = Turn it on to see their mail in its own section at the top of the inbox.
-sender-list-turn-on = Turn on

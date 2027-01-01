@@ -40,4 +40,3 @@ flag-senders-full = Możesz mieć najwyżej 500 oflagowanych nadawców
 flag-senders = Oflagowani nadawcy
 flag-senders-what = Nowa poczta od tych osób dostaje flagę.
 flag-senders-list = Lista oflagowanych nadawców
-flag-senders-first-off = Opcja Najpierw oflagowane jest wyłączona

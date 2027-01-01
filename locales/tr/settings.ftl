@@ -1134,6 +1134,3 @@ settings-starred-senders-list = Yıldızlı gönderen listesi
 settings-sender-list-what = Listede kimlerin olduğunu görün ve kaldırın.
 sender-list-none = Henüz kimse yok
 sender-list-how = Birini eklemek için e-postalarından birine sağ tıklayıp { $action }’yı seçin.
-starred-senders-first-off = Önce yıldızlılar kapalı
-sender-list-first-off-what = E-postalarını gelen kutusunun üstünde ayrı bir bölümde görmek için açın.
-sender-list-turn-on = Aç

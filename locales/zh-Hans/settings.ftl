@@ -1119,6 +1119,3 @@ settings-starred-senders-list = 星标发件人列表
 settings-sender-list-what = 查看列表中的人员并将其移除。
 sender-list-none = 暂无发件人
 sender-list-how = 要添加某人，请右键点按对方的一封邮件，然后选择“{ $action }”。
-starred-senders-first-off = “星标优先”已关闭
-sender-list-first-off-what = 打开后，这些人的邮件会显示在收件箱顶部的单独分区中。
-sender-list-turn-on = 打开

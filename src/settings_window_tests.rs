@@ -4283,10 +4283,13 @@ fn the_mark_and_the_starred_senders_share_a_section() {
     nimbra.update(cx, |n, _| n.settings.starred_senders_on = true);
     let (_settings, mut scx) = appearance(&nimbra, cx);
     let mut at = |name: &'static str| scx.debug_bounds(name).expect(name);
+    let tiles = at("inbox-type");
     let mark = at("star-or-flag");
     let switch = at("starred-senders");
     let list = at("starred-senders-list");
-    // One card: each row's title a row below the one above it.
+    // One card: each row's title a row below the one above it, the inbox's type on top.
+    assert!(tiles.bottom() <= mark.top(), "{tiles:?} {mark:?}");
+    assert!(mark.top() - tiles.bottom() < px(80.), "{tiles:?} {mark:?}");
     assert!(mark.bottom() <= switch.top(), "{mark:?} {switch:?}");
     assert!(
         switch.top() - mark.bottom() < px(80.),
@@ -4338,17 +4341,4 @@ fn a_starred_sender_removed_in_settings_comes_back_with_undo() {
     settle(&mut scx, 2);
     press(settings, cx, "starred-sender-undo", "space");
     assert_eq!(saved().starred_senders[0].since_ms, 7);
-}
-
-#[test]
-fn starred_first_off_is_said_and_can_be_turned_on_there() {
-    let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
-    nimbra.update(cx, |n, _| {
-        n.settings.starred_senders_on = true;
-        n.look.starred_first = false;
-    });
-    let (settings, _scx) = appearance(&nimbra, cx);
-    press(settings, cx, "starred-senders-first", "space");
-    assert!(nimbra.read_with(cx, |n, _| n.look.starred_first));
 }

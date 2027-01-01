@@ -1148,6 +1148,3 @@ settings-starred-senders-list = Liste des expéditeurs suivis
 settings-sender-list-what = Voir qui figure dans la liste et les retirer.
 sender-list-none = Personne pour l’instant
 sender-list-how = Pour ajouter quelqu’un, faites un clic droit sur l’un de ses e-mails et choisissez { $action }.
-starred-senders-first-off = Suivis en premier est désactivé
-sender-list-first-off-what = Activez-le pour voir leurs messages dans une section à part en haut de la boîte de réception.
-sender-list-turn-on = Activer

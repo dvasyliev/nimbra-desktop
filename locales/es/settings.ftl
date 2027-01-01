@@ -1146,6 +1146,3 @@ settings-starred-senders-list = Lista de remitentes destacados
 settings-sender-list-what = Consulta quién está en la lista y quítalos.
 sender-list-none = Todavía nadie
 sender-list-how = Para añadir a alguien, haz clic derecho en uno de sus correos y elige { $action }.
-starred-senders-first-off = Destacados primero está desactivado
-sender-list-first-off-what = Actívalo para ver su correo en una sección propia en la parte superior de la bandeja de entrada.
-sender-list-turn-on = Activar

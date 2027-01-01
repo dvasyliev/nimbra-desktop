@@ -1268,6 +1268,3 @@ settings-starred-senders-list = Seznam odesílatelů s hvězdičkou
 settings-sender-list-what = Podívejte se, kdo v seznamu je, a odeberte ho.
 sender-list-none = Zatím nikdo
 sender-list-how = Člověka přidáte tak, že kliknete pravým tlačítkem na některý jeho e-mail a zvolíte { $action }.
-starred-senders-first-off = Nejdřív s hvězdičkou je vypnuto
-sender-list-first-off-what = Zapněte to a jejich pošta bude v samostatné části nahoře v doručené poště.
-sender-list-turn-on = Zapnout

@@ -40,4 +40,3 @@ flag-senders-full = En fazla 500 bayraklı göndereniniz olabilir
 flag-senders = Bayraklı gönderenler
 flag-senders-what = Bu kişilerden gelen yeni e-postalar bayrak alır.
 flag-senders-list = Bayraklı gönderen listesi
-flag-senders-first-off = Önce bayraklılar kapalı

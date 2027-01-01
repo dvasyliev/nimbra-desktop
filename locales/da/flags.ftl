@@ -44,4 +44,3 @@ flag-senders-full = Du kan højst have 500 afsendere med flag
 flag-senders = Afsendere med flag
 flag-senders-what = Ny post fra disse personer får et flag.
 flag-senders-list = Liste over afsendere med flag
-flag-senders-first-off = Med flag først er slået fra

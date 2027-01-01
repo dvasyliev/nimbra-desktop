@@ -1170,6 +1170,3 @@ settings-starred-senders-list = Lista expeditorilor cu stea
 settings-sender-list-what = Vedeți cine este pe listă și eliminați-i.
 sender-list-none = Încă nimeni
 sender-list-how = Pentru a adăuga pe cineva, fă clic dreapta pe unul dintre e-mailurile sale și alege { $action }.
-starred-senders-first-off = Întâi cele cu stea este dezactivat
-sender-list-first-off-what = Activează-l ca să vezi e-mailurile lor într-o secțiune separată în partea de sus a mesajelor primite.
-sender-list-turn-on = Activează

@@ -1,5 +1,5 @@
-//! Settings › Appearance › Starred senders: the switch and Starred first where it is off, and a
-//! page of its own for the senders, with Remove and its Undo.
+//! Settings › Appearance › Starred senders: the switch, and a page of its own for the senders,
+//! with Remove and its Undo.
 
 use super::*;
 use nimbra_core::settings::StarredSender;
@@ -17,8 +17,8 @@ pub(super) struct Pane {
 }
 
 impl SettingsWindow {
-    /// Appearance's switch; while on, the row that opens the page (how many senders there are
-    /// as its value) and what Starred first being off means for them.
+    /// Appearance's switch and, while on, the row that opens the page (how many senders there
+    /// are as its value).
     pub(super) fn starred_senders_rows(
         &self,
         t: &Theme,
@@ -26,7 +26,6 @@ impl SettingsWindow {
     ) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let on = n.settings.starred_senders_on;
-        let starred_first = n.look.starred_first;
         let count = n.settings.starred_senders.len();
         let switch = self.toggle(
             t,
@@ -57,31 +56,6 @@ impl SettingsWindow {
             available = |n| n.settings.starred_senders_on
         );
         out.push(self.page_row(t, ROW, list, count, Self::open_starred_senders, cx));
-
-        if !starred_first {
-            let turn_on = t!("sender-list-turn-on");
-            let button = button(t, ButtonKind::Secondary, &turn_on, None)
-                .id("starred-senders-first")
-                .a11y_button(turn_on.clone())
-                .stop(self.stops.get("starred-senders-first", cx).round(9.), t)
-                .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.owner.update(cx, |n, cx| {
-                        let look = crate::list_look::ListLook {
-                            starred_first: true,
-                            ..n.look
-                        };
-                        n.set_look(look, cx);
-                    })
-                }));
-            let off = row(
-                t,
-                &t!("starred-senders-first-off"),
-                &t!("sender-list-first-off-what"),
-                button,
-            );
-            out.push(off);
-        }
         out
     }
 

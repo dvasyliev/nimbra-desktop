@@ -44,4 +44,3 @@ flag-senders-full = Puedes tener como máximo 500 remitentes con bandera
 flag-senders = Remitentes con bandera
 flag-senders-what = El correo nuevo de estas personas recibe una bandera.
 flag-senders-list = Lista de remitentes con bandera
-flag-senders-first-off = Con bandera primero está desactivado

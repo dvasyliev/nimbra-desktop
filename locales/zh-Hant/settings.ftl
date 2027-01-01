@@ -1120,6 +1120,3 @@ settings-starred-senders-list = 星號寄件人清單
 settings-sender-list-what = 查看清單中的人員並移除。
 sender-list-none = 尚無寄件人
 sender-list-how = 若要加入某人，請在對方的郵件上按右鍵，然後選擇「{ $action }」。
-starred-senders-first-off = 「已加星號優先」已關閉
-sender-list-first-off-what = 開啟後，這些人的郵件會顯示在收件匣頂端的獨立區段。
-sender-list-turn-on = 開啟

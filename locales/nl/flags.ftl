@@ -44,4 +44,3 @@ flag-senders-full = Je kunt maximaal 500 afzenders met vlag hebben
 flag-senders = Afzenders met vlag
 flag-senders-what = Nieuwe e-mail van deze mensen krijgt een vlag.
 flag-senders-list = Lijst van afzenders met vlag
-flag-senders-first-off = Met vlag eerst staat uit

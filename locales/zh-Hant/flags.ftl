@@ -40,4 +40,3 @@ flag-senders-full = 旗標寄件人最多 500 位
 flag-senders = 旗標寄件人
 flag-senders-what = 這些人寄來的新郵件會加上旗標。
 flag-senders-list = 旗標寄件人清單
-flag-senders-first-off = 「已加旗標優先」已關閉

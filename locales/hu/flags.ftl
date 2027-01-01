@@ -40,4 +40,3 @@ flag-senders-full = Legfeljebb 500 zászlós feladója lehet
 flag-senders = Zászlós feladók
 flag-senders-what = Az ő új leveleik zászlót kapnak.
 flag-senders-list = Zászlós feladók listája
-flag-senders-first-off = A Zászlósak elöl ki van kapcsolva

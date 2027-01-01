@@ -40,4 +40,3 @@ flag-senders-full = Du kan ha høyst 500 flaggede avsendere
 flag-senders = Flaggede avsendere
 flag-senders-what = Ny e-post fra disse personene får et flagg.
 flag-senders-list = Liste over flaggede avsendere
-flag-senders-first-off = Flagget først er av

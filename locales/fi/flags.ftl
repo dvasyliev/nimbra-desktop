@@ -40,4 +40,3 @@ flag-senders-full = Liputettuja lähettäjiä voi olla enintään 500
 flag-senders = Liputetut lähettäjät
 flag-senders-what = Näiden ihmisten uudet viestit saavat lipun.
 flag-senders-list = Liputettujen lähettäjien luettelo
-flag-senders-first-off = Liputetut ensin on pois päältä

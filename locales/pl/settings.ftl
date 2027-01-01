@@ -1199,6 +1199,3 @@ settings-starred-senders-list = Lista nadawców z gwiazdką
 settings-sender-list-what = Zobacz, kto jest na liście, i usuń te osoby.
 sender-list-none = Jeszcze nikogo
 sender-list-how = Aby kogoś dodać, kliknij prawym przyciskiem jedną z jego wiadomości i wybierz { $action }.
-starred-senders-first-off = Opcja Najpierw z gwiazdką jest wyłączona
-sender-list-first-off-what = Włącz ją, aby widzieć ich pocztę w osobnej sekcji na górze skrzynki odbiorczej.
-sender-list-turn-on = Włącz

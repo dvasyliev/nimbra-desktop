@@ -5521,7 +5521,21 @@ impl SettingsWindow {
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
         let presets = self.layout_presets(t, cx);
-        let mark_rows = std::iter::once(mark_row)
+        // The inbox's type heads the section: Starred first is where starred mail goes. Its
+        // declaration is only for search, the tiles say what they are.
+        let _ = setting!(
+            Appearance,
+            "inbox-type",
+            "settings-inbox-type",
+            keywords = ["starred first"],
+            target_id = |_| ("inbox-type", 0usize).into()
+        );
+        let inbox_row = div()
+            .debug_selector(|| "inbox-type".into())
+            .child(inbox_tiles)
+            .into_any_element();
+        let mark_rows = [inbox_row, mark_row]
+            .into_iter()
             .chain(self.starred_senders_rows(t, cx))
             .collect();
         // The section is named by the mark chosen, and found in search by that name.
@@ -5628,20 +5642,6 @@ impl SettingsWindow {
         .into_iter()
         .chain(icons)
         .chain([
-            group(
-                t,
-                Some(
-                    &setting!(
-                        Appearance,
-                        "inbox-type",
-                        "settings-inbox-type",
-                        keywords = ["starred first"],
-                        target_id = |_| ("inbox-type", 0usize).into()
-                    )
-                    .label(),
-                ),
-                vec![inbox_tiles],
-            ),
             presets,
             group(
                 t,

@@ -1169,6 +1169,3 @@ settings-starred-senders-list = Elenco dei mittenti speciali
 settings-sender-list-what = Vedi chi è nell’elenco e rimuovilo.
 sender-list-none = Ancora nessuno
 sender-list-how = Per aggiungere qualcuno, fai clic destro su una sua email e scegli { $action }.
-starred-senders-first-off = Prima gli Speciali è disattivato
-sender-list-first-off-what = Attivalo per vedere la loro posta in una sezione a parte in cima alla posta in arrivo.
-sender-list-turn-on = Attiva

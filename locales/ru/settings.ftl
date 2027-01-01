@@ -1210,6 +1210,3 @@ settings-starred-senders-list = Список помеченных отправи
 settings-sender-list-what = Посмотрите, кто в списке, и удалите лишних.
 sender-list-none = Пока никого
 sender-list-how = Чтобы добавить человека, щёлкните правой кнопкой по его письму и выберите «{ $action }».
-starred-senders-first-off = «Сначала помеченные» выключено
-sender-list-first-off-what = Включите, чтобы видеть их письма в отдельном разделе вверху входящих.
-sender-list-turn-on = Включить

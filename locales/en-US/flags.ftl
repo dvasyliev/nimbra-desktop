@@ -44,4 +44,3 @@ flag-senders-full = You can have at most 500 flagged senders
 flag-senders = Flagged senders
 flag-senders-what = New mail from these people gets a flag.
 flag-senders-list = Flagged sender list
-flag-senders-first-off = Flagged first is off

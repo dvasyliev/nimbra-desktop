@@ -1216,6 +1216,3 @@ settings-starred-senders-list = Список відправників із зі�
 settings-sender-list-what = Перегляньте, хто є в списку, і приберіть зайвих.
 sender-list-none = Поки нікого
 sender-list-how = Щоб додати людину, клацніть правою кнопкою на її листі й виберіть «{ $action }».
-starred-senders-first-off = «Спершу із зірочкою» вимкнено
-sender-list-first-off-what = Увімкніть, щоб бачити їхні листи в окремому розділі вгорі вхідних.
-sender-list-turn-on = Увімкнути

@@ -40,4 +40,3 @@ flag-senders-full = 플래그 지정된 보낸 사람은 최대 500명입니다
 flag-senders = 플래그 지정된 보낸 사람
 flag-senders-what = 이 사람들이 보낸 새 메일에는 플래그가 지정됩니다.
 flag-senders-list = 플래그 지정된 보낸 사람 목록
-flag-senders-first-off = ‘플래그 지정 우선’이 꺼져 있습니다

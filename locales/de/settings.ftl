@@ -1146,6 +1146,3 @@ settings-starred-senders-list = Liste der markierten Absender
 settings-sender-list-what = Sehen, wer auf der Liste steht, und Einträge entfernen.
 sender-list-none = Noch niemand
 sender-list-how = Um jemanden hinzuzufügen, klicke mit der rechten Maustaste auf eine seiner E-Mails und wähle „{ $action }“.
-starred-senders-first-off = „Markierte zuerst“ ist aus
-sender-list-first-off-what = Schalte es ein, um ihre E-Mails in einem eigenen Abschnitt oben im Posteingang zu sehen.
-sender-list-turn-on = Einschalten

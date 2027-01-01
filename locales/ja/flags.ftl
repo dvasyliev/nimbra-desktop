@@ -40,4 +40,3 @@ flag-senders-full = フラグ付き差出人は 500 件までです
 flag-senders = フラグ付き差出人
 flag-senders-what = この人たちからの新着メールにはフラグが付きます。
 flag-senders-list = フラグ付き差出人の一覧
-flag-senders-first-off = ［フラグ付きを先頭に］はオフです

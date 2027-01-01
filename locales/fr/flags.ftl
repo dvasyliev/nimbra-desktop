@@ -44,4 +44,3 @@ flag-senders-full = Vous pouvez avoir au plus 500 expéditeurs avec drapeau
 flag-senders = Expéditeurs avec drapeau
 flag-senders-what = Les nouveaux messages de ces personnes sont marqués d’un drapeau.
 flag-senders-list = Liste des expéditeurs avec drapeau
-flag-senders-first-off = Avec drapeau en premier est désactivé

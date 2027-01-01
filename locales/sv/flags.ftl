@@ -44,4 +44,3 @@ flag-senders-full = Du kan ha högst 500 flaggade avsändare
 flag-senders = Flaggade avsändare
 flag-senders-what = Ny e-post från de här personerna får en flagga.
 flag-senders-list = Lista över flaggade avsändare
-flag-senders-first-off = Flaggat först är avstängt

@@ -1150,6 +1150,3 @@ settings-starred-senders-list = Lista de remetentes com estrela
 settings-sender-list-what = Veja quem está na lista e remova.
 sender-list-none = Ninguém ainda
 sender-list-how = Para adicionar alguém, clique com o botão direito em um e-mail da pessoa e escolha { $action }.
-starred-senders-first-off = Com estrela primeiro está desativado
-sender-list-first-off-what = Ative para ver os e-mails dessas pessoas em uma seção própria no topo da caixa de entrada.
-sender-list-turn-on = Ativar

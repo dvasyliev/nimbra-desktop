@@ -1162,6 +1162,3 @@ settings-starred-senders-list = Tähdellisten lähettäjien luettelo
 settings-sender-list-what = Katso, keitä luettelossa on, ja poista heitä.
 sender-list-none = Ei vielä ketään
 sender-list-how = Lisää joku napsauttamalla hänen viestiään hiiren oikealla painikkeella ja valitsemalla { $action }.
-starred-senders-first-off = Tähdelliset ensin on pois päältä
-sender-list-first-off-what = Ota se käyttöön, niin heidän viestinsä näkyvät omassa osiossaan saapuneiden yläosassa.
-sender-list-turn-on = Ota käyttöön

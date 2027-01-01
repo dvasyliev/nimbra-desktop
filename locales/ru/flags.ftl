@@ -40,4 +40,3 @@ flag-senders-full = Отправителей с флажком может быт
 flag-senders = Отправители с флажком
 flag-senders-what = Новые письма от этих людей получают флажок.
 flag-senders-list = Список отправителей с флажком
-flag-senders-first-off = «Сначала с флажком» выключено

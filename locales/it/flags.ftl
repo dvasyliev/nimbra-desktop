@@ -44,4 +44,3 @@ flag-senders-full = Puoi avere al massimo 500 mittenti contrassegnati
 flag-senders = Mittenti contrassegnati
 flag-senders-what = La nuova posta di queste persone viene contrassegnata.
 flag-senders-list = Elenco dei mittenti contrassegnati
-flag-senders-first-off = Prima i contrassegnati è disattivato

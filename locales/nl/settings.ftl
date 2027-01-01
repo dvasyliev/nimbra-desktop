@@ -1146,6 +1146,3 @@ settings-starred-senders-list = Lijst van afzenders met ster
 settings-sender-list-what = Bekijk wie op de lijst staat en verwijder ze.
 sender-list-none = Nog niemand
 sender-list-how = Klik met de rechtermuisknop op een van hun e-mails en kies { $action } om iemand toe te voegen.
-starred-senders-first-off = Met ster eerst staat uit
-sender-list-first-off-what = Zet het aan om hun e-mail in een eigen gedeelte boven aan de inbox te zien.
-sender-list-turn-on = Aanzetten

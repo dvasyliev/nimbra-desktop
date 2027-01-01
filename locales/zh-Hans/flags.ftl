@@ -40,4 +40,3 @@ flag-senders-full = 旗标发件人最多 500 个
 flag-senders = 旗标发件人
 flag-senders-what = 这些人发来的新邮件会加上旗标。
 flag-senders-list = 旗标发件人列表
-flag-senders-first-off = “旗标优先”已关闭

@@ -40,4 +40,3 @@ flag-senders-full = Μπορείτε να έχετε το πολύ 500 αποσ�
 flag-senders = Αποστολείς με σημαία
 flag-senders-what = Τα νέα μηνύματα από αυτά τα άτομα παίρνουν σημαία.
 flag-senders-list = Λίστα αποστολέων με σημαία
-flag-senders-first-off = Το «Πρώτα με σημαία» είναι ανενεργό

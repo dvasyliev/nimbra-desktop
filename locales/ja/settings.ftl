@@ -1113,6 +1113,3 @@ settings-starred-senders-list = スター付き差出人の一覧
 settings-sender-list-what = 一覧にある人を確認して削除します。
 sender-list-none = まだ誰もいません
 sender-list-how = 追加するには、その人のメールを右クリックして［{ $action }］を選びます。
-starred-senders-first-off = ［スター付きを先頭に］はオフです
-sender-list-first-off-what = オンにすると、この人たちのメールが受信トレイの上部の専用セクションに表示されます。
-sender-list-turn-on = オンにする

@@ -44,4 +44,3 @@ flag-senders-full = Pode ter no máximo 500 remetentes sinalizados
 flag-senders = Remetentes sinalizados
 flag-senders-what = O novo correio destas pessoas é sinalizado.
 flag-senders-list = Lista de remetentes sinalizados
-flag-senders-first-off = Sinalizados primeiro está desativado
